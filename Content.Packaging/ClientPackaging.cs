@@ -70,7 +70,7 @@ public static class ClientPackaging
         AssetGraph.CalculateGraph([pass, dropSvgPass, ..graph.AllPasses], logger);
 
         var inputPass = graph.Input;
-        inputPass.InjectFileFromDisk("engine-compatibility.json", EngineCompatibility.MetadataPath);
+        inputPass.InjectFileFromDisk("engine-compatibility.json", EngineCompatibility.ResolveMetadataPath(contentDir));
 
         await RobustSharedPackaging.WriteContentAssemblies(
             inputPass,

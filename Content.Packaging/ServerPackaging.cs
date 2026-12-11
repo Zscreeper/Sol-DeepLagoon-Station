@@ -164,7 +164,7 @@ public static class ServerPackaging
         AssetGraph.CalculateGraph(passes, logger);
 
         var inputPassCore = graph.InputCore;
-        inputPassCore.InjectFileFromDisk("engine-compatibility.json", EngineCompatibility.MetadataPath);
+        inputPassCore.InjectFileFromDisk("engine-compatibility.json", EngineCompatibility.ResolveMetadataPath(contentDir));
         var inputPassResources = graph.InputResources;
 
         // Additional assemblies that need to be copied such as EFCore.

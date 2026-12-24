@@ -7,6 +7,8 @@ using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Item;
 using Content.Shared.Strip.Components;
+using Content.Shared.Popups;
+using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.GameStates;
 
@@ -14,6 +16,7 @@ namespace Content.Shared.Clothing.EntitySystems;
 
 public abstract partial class ClothingSystem : EntitySystem
 {
+    [Dependency] private SharedPopupSystem _fitPopup = default!;
     [Dependency] private SharedItemSystem _itemSys = default!;
     [Dependency] private SharedContainerSystem _containerSys = default!;
     [Dependency] private InventorySystem _invSystem = default!;
@@ -24,6 +27,7 @@ public abstract partial class ClothingSystem : EntitySystem
     {
         base.Initialize();
 
+        SubscribeLocalEvent<ClothingComponent, GetVerbsEvent<Verb>>(OnAdaptationVerb);
         SubscribeLocalEvent<ClothingComponent, UseInHandEvent>(OnUseInHand);
         SubscribeLocalEvent<ClothingComponent, ComponentGetState>(OnGetState);
         SubscribeLocalEvent<ClothingComponent, ComponentHandleState>(OnHandleState);
@@ -117,9 +121,36 @@ public abstract partial class ClothingSystem : EntitySystem
         component.InSlotFlag = null;
     }
 
+    private void OnAdaptationVerb(EntityUid uid, ClothingComponent clothing, GetVerbsEvent<Verb> args)
+    {
+        var user = args.User;
+        bool OwnsItem() => _handsSystem.IsHolding(user, uid, out _) ||
+            clothing.InSlot is { } slot && clothing.InSlotFlag is { } flags &&
+            (clothing.Slots & flags) != SlotFlags.NONE &&
+            _invSystem.TryGetSlotEntity(user, slot, out var item) && item == uid;
+
+        if (!args.CanAccess || !args.CanInteract || !OwnsItem())
+            return;
+
+        args.Verbs.Add(new Verb
+        {
+            Text = Loc.GetString("dl-clothing-adaptation"),
+            Message = Loc.GetString(clothing.AdaptationEnabled ? "dl-clothing-adaptation-on" : "dl-clothing-adaptation-off"),
+            Act = () =>
+            {
+                if (!OwnsItem()) return;
+                clothing.AdaptationEnabled = !clothing.AdaptationEnabled;
+                Dirty(uid, clothing);
+                _itemSys.VisualsChanged(uid);
+                _fitPopup.PopupClient(Loc.GetString(clothing.AdaptationEnabled
+                    ? "dl-clothing-adaptation-on" : "dl-clothing-adaptation-off"), user, user);
+            },
+        });
+    }
+
     private void OnGetState(EntityUid uid, ClothingComponent component, ref ComponentGetState args)
     {
-        args.State = new ClothingComponentState(component.EquippedPrefix);
+        args.State = new ClothingComponentState(component.EquippedPrefix, component.AdaptationEnabled);
     }
 
     private void OnHandleState(EntityUid uid, ClothingComponent component, ref ComponentHandleState args)
@@ -127,7 +158,12 @@ public abstract partial class ClothingSystem : EntitySystem
         if (args.Current is not ClothingComponentState state)
             return;
 
-        SetEquippedPrefix(uid, state.EquippedPrefix, component);
+        if (component.EquippedPrefix == state.EquippedPrefix && component.AdaptationEnabled == state.AdaptationEnabled)
+            return;
+
+        component.EquippedPrefix = state.EquippedPrefix;
+        component.AdaptationEnabled = state.AdaptationEnabled;
+        _itemSys.VisualsChanged(uid);
     }
 
     private void OnEquipDoAfter(Entity<ClothingComponent> ent, ref ClothingEquipDoAfterEvent args)

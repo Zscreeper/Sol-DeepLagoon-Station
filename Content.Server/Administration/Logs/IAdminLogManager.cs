@@ -19,6 +19,7 @@ public interface IAdminLogManager : ISharedAdminLogManager
     IAsyncEnumerable<string> AllMessages(LogFilter? filter = null);
     IAsyncEnumerable<JsonDocument> AllJson(LogFilter? filter = null);
     Task<Round> Round(int roundId);
+    Task<Dictionary<Guid, string>> LogPlayers(int roundId);
     Task<List<SharedAdminLog>> CurrentRoundLogs(LogFilter? filter = null);
     IAsyncEnumerable<string> CurrentRoundMessages(LogFilter? filter = null);
     IAsyncEnumerable<JsonDocument> CurrentRoundJson(LogFilter? filter = null);

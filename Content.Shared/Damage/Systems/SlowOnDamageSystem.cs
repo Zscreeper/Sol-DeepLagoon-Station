@@ -51,8 +51,26 @@ namespace Content.Shared.Damage
 
                 var ev = new ModifySlowOnDamageSpeedEvent(speed);
                 RaiseLocalEvent(uid, ref ev);
-                args.ModifySpeed(ev.Speed, ev.Speed);
+                // Reduce only the remaining injury penalty, after clothing and immunity.
+                var adjustedSpeed = ev.Speed < 1f
+                    ? ev.Speed + (1f - ev.Speed) * component.AnalgesicRelief
+                    : ev.Speed;
+                args.ModifySpeed(adjustedSpeed, adjustedSpeed);
             }
+        }
+
+        public void SetAnalgesicRelief(EntityUid uid, float relief)
+        {
+            if (!TryComp<SlowOnDamageComponent>(uid, out var component))
+                return;
+
+            relief = Math.Clamp(relief, 0f, 1f);
+            if (component.AnalgesicRelief == relief)
+                return;
+
+            component.AnalgesicRelief = relief;
+            Dirty(uid, component);
+            _movementSpeedModifierSystem.RefreshMovementSpeedModifiers(uid);
         }
 
         private void OnDamageChanged(EntityUid uid, SlowOnDamageComponent component, DamageChangedEvent args)

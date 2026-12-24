@@ -32,6 +32,7 @@ namespace Content.Server.Destructible.Thresholds.Behaviors
         public void Execute(EntityUid owner, DestructibleSystem system, EntityUid? cause = null)
         {
             var loot = system.EntityManager.System<Content.Server._DeepLagoon.Salvage.ExpeditionLootSystem>();
+            var salvage = system.EntityManager.System<Content.Server._DeepLagoon.Cleanup.AgeCleanupSystem>();
             var tSys = system.EntityManager.System<TransformSystem>();
             var position = tSys.GetMapCoordinates(owner);
 
@@ -60,6 +61,7 @@ namespace Content.Server.Destructible.Thresholds.Behaviors
                             ? loot.SpawnLootNextToOrDrop(owner, entityId)
                             : loot.SpawnLoot(owner, entityId, position.Offset(getRandomVector()));
                         system.StackSystem.SetCount(spawned, count);
+                        salvage.InheritDroneStock(owner, spawned);
 
                         TransferForensics(spawned, system, owner);
                     }
@@ -71,6 +73,7 @@ namespace Content.Server.Destructible.Thresholds.Behaviors
                                 ? loot.SpawnLootNextToOrDrop(owner, entityId)
                                 : loot.SpawnLoot(owner, entityId, position.Offset(getRandomVector()));
 
+                            salvage.InheritDroneStock(owner, spawned);
                             TransferForensics(spawned, system, owner);
                         }
                     }

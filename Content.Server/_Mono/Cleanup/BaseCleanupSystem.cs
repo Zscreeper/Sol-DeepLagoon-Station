@@ -10,7 +10,6 @@ public abstract partial class BaseCleanupSystem<TComp> : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
 
     protected TimeSpan _cleanupInterval = TimeSpan.FromSeconds(300);
     protected TimeSpan _debugCleanupInterval = TimeSpan.FromSeconds(15);
@@ -23,7 +22,8 @@ public abstract partial class BaseCleanupSystem<TComp> : EntitySystem
     private LinkedListNode<EntityUid>? _lastCandidate;
 
     private TimeSpan _nextCleanup = TimeSpan.Zero;
-    private int _delCount = 0;
+    private int _queuedCount;
+    private TimeSpan _nextSummary;
     // used to track when we should be cleaning up the next entry in our queue
     private TimeSpan _cleanupAccumulator = TimeSpan.Zero;
     private TimeSpan _cleanupDeferDuration;
@@ -74,6 +74,14 @@ public abstract partial class BaseCleanupSystem<TComp> : EntitySystem
 
     protected void UpdatePeriodicCleanup(float frameTime, ref int remaining, long deadline)
     {
+        if (_queuedCount > 0 && _timing.RealTime >= _nextSummary)
+        {
+            if (_doLog)
+                Log.Info($"Cleanup queued: system={GetType().Name} accepted={_queuedCount}");
+            _queuedCount = 0;
+            _nextSummary = _timing.RealTime + TimeSpan.FromMinutes(1);
+        }
+
         if (_nextCandidate != null)
         {
             _cleanupAccumulator += TimeSpan.FromSeconds(frameTime);
@@ -95,12 +103,6 @@ public abstract partial class BaseCleanupSystem<TComp> : EntitySystem
                 ProcessCleanupCandidate(uid);
             }
             return;
-        }
-
-        if (_delCount != 0)
-        {
-            Log.Info($"Deleted {_delCount} entities");
-            _delCount = 0;
         }
 
         // we appear to be done with previous queue so try get another
@@ -125,14 +127,9 @@ public abstract partial class BaseCleanupSystem<TComp> : EntitySystem
         if (!QueueCleanupEntity(uid))
             return false;
 
-        if (_doLog)
-        {
-            var coord = Transform(uid).Coordinates;
-            var world = _transform.ToMapCoordinates(coord);
-            Log.Info($"Cleanup deleting entity {ToPrettyString(uid)} at {coord} (world {world})");
-        }
-
-        _delCount += 1;
+        // Grid retirement can still be cancelled by ownership, cargo or a returning crew.
+        // Count admissions here. Only the retirement worker knows actual completions.
+        _queuedCount++;
         return true;
     }
 

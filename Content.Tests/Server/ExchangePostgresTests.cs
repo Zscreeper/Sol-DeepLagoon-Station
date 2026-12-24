@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Content.Server.Database;
 using Microsoft.EntityFrameworkCore;
@@ -109,5 +110,42 @@ public sealed class ExchangePostgresTests
         var batches = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(Mint)));
         Assert.That(batches.Sum(b => b.Length), Is.EqualTo(30));
         Assert.That(await Mint(), Is.Empty);
+    }
+
+    [Test]
+    public async Task DeepTradeHistoryBackfillUsesPostgresChronologicalAuditAndWalletRanges()
+    {
+        await using var db = new PostgresServerDbContext(_options);
+        await db.LagoonEconomyRecords.Where(row => row.Id.StartsWith("deeptrade:")).ExecuteDeleteAsync();
+        var now = DateTimeOffset.UtcNow;
+        var initial = await ExchangeOperations.Read(db, _user, 0, now.ToUnixTimeMilliseconds());
+        var wallet = await ExchangeOperations.LoginAccess(db, _user, 0,
+            new(initial.Address, "history-password", initial.ProfileId));
+        var id = Guid.NewGuid();
+        db.BankFinancialOperations.Add(new BankFinancialOperation
+        {
+            TransactionId = id,
+            CreatedAt = now.AddMinutes(-1).UtcDateTime,
+            Kind = "crypto_mining",
+            Character = "Miner",
+            UserId = _user,
+        });
+        db.LagoonEconomyRecords.Add(new LagoonEconomyRecord
+        {
+            Id = ExchangeOperations.AuditPrefix + id.ToString("N"),
+            UserId = _user,
+            Data = JsonSerializer.Serialize(new ExchangeAudit(Guid.NewGuid(), "contrib", 100, wallet.Address, 20, 120)),
+        });
+        await db.SaveChangesAsync();
+
+        for (var batch = 0; batch < 24; batch++)
+        {
+            if (!await ExchangeOperations.MaintainDeepTradeHistory(db, now.ToUnixTimeMilliseconds()))
+                break;
+        }
+        var loaded = await ExchangeOperations.ReadDeepTradeHistory(db, wallet.Address, wallet.Version,
+            now.ToUnixTimeMilliseconds(), "contrib", "mining", 0, 0, 0);
+        Assert.That(loaded.Indexing, Is.False);
+        Assert.That(loaded.Rows.Single().Balance, Is.EqualTo(120));
     }
 }

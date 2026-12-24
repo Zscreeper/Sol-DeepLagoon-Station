@@ -15,6 +15,8 @@
   - type: Insulated
   - type: CombatMode
   - type: InputMover
+  - type: Climbing
+    tableClimbMultiplier: 0.25
   - type: MobMover
   - type: HTN
     rootTask:

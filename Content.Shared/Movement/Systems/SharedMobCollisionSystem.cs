@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared.Buckle.Components;
 using Content.Shared.CCVar;
 using Content.Shared.Movement.Components;
 using Robust.Shared;
@@ -20,6 +21,7 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
     [Dependency] protected SharedPhysicsSystem Physics = default!;
     [Dependency] private   SharedTransformSystem _xformSystem = default!;
 
+    private EntityQuery<BuckleComponent> _buckleQuery;
     protected EntityQuery<MobCollisionComponent> MobQuery;
     protected EntityQuery<PhysicsComponent> PhysicsQuery;
 
@@ -64,6 +66,7 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
             }, true);
         Subs.CVar(CfgManager, CCVars.MovementPushMassCap, val => _massDiffCap = val, true);
 
+        _buckleQuery = GetEntityQuery<BuckleComponent>();
         MobQuery = GetEntityQuery<MobCollisionComponent>();
         PhysicsQuery = GetEntityQuery<PhysicsComponent>();
         SubscribeAllEvent<MobCollisionMessage>(OnCollision);
@@ -239,6 +242,10 @@ public abstract partial class SharedMobCollisionSystem : EntitySystem
             var other = contact.OtherEnt(entity.Owner);
 
             if (!MobQuery.TryComp(other, out var otherComp) || !PhysicsQuery.TryComp(other, out var otherPhysics))
+                continue;
+
+            // A passenger moves with the carrier. Their fixed overlap must not push the carrier back.
+            if (_buckleQuery.TryComp(other, out var passenger) && passenger.BuckledTo == entity.Owner)
                 continue;
 
             var velocityProduct = Vector2.Dot(ourVelocity, otherPhysics.LinearVelocity);

@@ -1,0 +1,343 @@
+- type: entity
+  parent: ClothingUnderTopBase
+  id: DLLustWishFishnetBra
+  name: fishnet bra
+  description: A mesh bra with an openwork panel.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/FishnetBra.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/FishnetBra.rsi
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderBottomBase
+  id: DLLustWishFishnetBriefs
+  name: fishnet briefs
+  description: Light briefs made of fine mesh.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/FishnetBriefs.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    bodyFit: Briefs
+    sprite: _DeepLagoon/LustWish/FishnetBriefs.rsi
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishFishnetKnee
+  name: fishnet knee socks
+  description: Knee-high fishnet socks.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/FishnetKnee.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/FishnetKnee.rsi
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishFishnetThigh
+  name: fishnet stockings
+  description: Thigh-high fishnet stockings.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/FishnetThigh.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/FishnetThigh.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishFishnetTights
+  name: fishnet tights
+  description: A pair of stretch mesh tights.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/FishnetTights.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/FishnetTights.rsi
+    bodyFit: Tights
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderTopBase
+  id: DLLustWishLatexBra
+  name: latex bra
+  description: A glossy latex bra.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/LatexBra.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/LatexBra.rsi
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderBottomBase
+  id: DLLustWishLatexBriefs
+  name: latex briefs
+  description: Close-fitting glossy latex briefs.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/LatexBriefs.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    bodyFit: Briefs
+    sprite: _DeepLagoon/LustWish/LatexBriefs.rsi
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishLatexThigh
+  name: latex stockings
+  description: Glossy thigh-high latex stockings.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/LatexThigh.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/LatexThigh.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishLatexTights
+  name: latex tights
+  description: Opaque, waist-high latex tights.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/LatexTights.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/LatexTights.rsi
+    bodyFit: Tights
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishGarterThin
+  name: sheer stockings with garters
+  description: The stockings and garter belt can be dyed separately.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/GarterThin.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+    - state: trim-icon
+      map: [lustwish-trim]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/GarterThin.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: trim-equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: trim-equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+    trimColor: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishGarterPlaid
+  name: plaid stockings with garters
+  description: The stockings and garter belt can be dyed separately.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/GarterPlaid.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+    - state: trim-icon
+      map: [lustwish-trim]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/GarterPlaid.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: trim-equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: trim-equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+    trimColor: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishGarterDotted
+  name: dotted stockings with garters
+  description: The stockings and garter belt can be dyed separately.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/GarterDotted.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+    - state: trim-icon
+      map: [lustwish-trim]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/GarterDotted.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: trim-equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: trim-equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+    trimColor: "#36353B"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUnderSocksBase
+  id: DLLustWishGarterFaux
+  name: faux knee-high stockings with garters
+  description: The stockings and garter belt can be dyed separately.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/GarterFaux.rsi
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
+    - state: trim-icon
+      map: [lustwish-trim]
+      color: "#36353B"
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/GarterFaux.rsi
+    bodyFit: Stockings
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: trim-equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: trim-equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
+    trimColor: "#36353B"
+  - type: StaticPrice
+    price: 25

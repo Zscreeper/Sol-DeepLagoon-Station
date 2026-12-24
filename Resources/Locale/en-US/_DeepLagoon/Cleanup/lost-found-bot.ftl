@@ -1,0 +1,16 @@
+ent-DLLostFoundBot = lost and found bot
+    .desc = Delivers unattended items to the lost and found in the central outpost lobby.
+dl-finder-countdown = The bot can collect this item in { $time }. Retrieve it at the lost and found in the lobby.
+dl-finder-due = The bot can take this item to the lost and found at any time.
+dl-finder-collected = Items sent to the lobby lost and found — { $count }.
+dl-finder-area-dock-one = Dock I
+dl-finder-area-dock-two = Dock II
+dl-finder-area-dock-three = Dock III
+dl-finder-area-dock-four = Dock IV
+dl-finder-area-dock-five = Dock V
+dl-finder-area-dock-six = Dock VI
+dl-finder-area-arrival = Cryo passage
+dl-finder-area-shipyard = Shipyard passage
+dl-finder-area-lobby = Lobby
+dl-finder-area-transit = Transit dock
+dl-finder-area-corridor = Public corridor

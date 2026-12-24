@@ -51,6 +51,7 @@
 - type: latheRecipePack
   id: SMSurgery
   recipes:
+  - DeepLagoonAutodocSurgicalAccessBoard
   - EnergyScalpel
   - EnergyCautery
   - AdvancedRetractor

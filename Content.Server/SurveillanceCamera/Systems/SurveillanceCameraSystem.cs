@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Shared.ActionBlocker;
@@ -18,6 +19,7 @@ namespace Content.Server.SurveillanceCamera;
 
 public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
     [Dependency] private ViewSubscriberSystem _viewSubscriberSystem = default!;
@@ -146,9 +148,12 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
             || string.IsNullOrEmpty(args.Name)
             || args.Name.Length > CameraNameLimit)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Камера · неверное имя или интерфейс");
             return;
         }
 
+        if (_trace.Enabled && component.CameraId != args.Name)
+            _trace.Record(TraceKind.Action, args.Actor, uid, detail: $"Камера · новое имя {args.Name}");
         component.CameraId = args.Name;
         component.NameSet = true;
         Dirty(uid, component);
@@ -161,20 +166,24 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         if (args.UiKey is not SurveillanceCameraSetupUiKey key
             || key != SurveillanceCameraSetupUiKey.Camera)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Камера · неверный интерфейс");
             return;
         }
         if (args.Network < 0 || args.Network >= component.AvailableNetworks.Count)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Камера · нет такой сети");
             return;
         }
 
         if (!_prototypeManager.TryIndex<DeviceFrequencyPrototype>(component.AvailableNetworks[args.Network],
                 out var frequency))
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Камера · частота недоступна");
             return;
         }
 
         _deviceNetworkSystem.SetReceiveFrequency(uid, frequency.Frequency);
+        _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Камера · подключение к сети настроено");
         component.NetworkSet = true;
         Dirty(uid, component);
         UpdateSetupInterface(uid, component);

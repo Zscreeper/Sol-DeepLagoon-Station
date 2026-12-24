@@ -1,0 +1,52 @@
+.gs { color: var(--lb-text); min-width: 0; overflow-wrap: anywhere; padding: 0; gap: 0 }
+.gs-catalogue { display: block; max-width: 990px; margin: auto; padding: 15px clamp(12px, 3cqw, 32px) 22px }
+.gs-heading {
+  display: block; height: auto; position: relative; isolation: isolate; overflow: hidden;
+  margin-bottom: 14px; padding: 15px 20px 17px; border: 0; border-radius: 12px;
+  background: linear-gradient(110deg, #10293d 0%, #134958 72%, #176665 100%);
+}
+.gs-heading::after {
+  content: ''; position: absolute; z-index: -1; width: 345px; height: 235px; right: -74px; bottom: -132px;
+  transform: rotate(-17deg); border-radius: 50%;
+  background: repeating-radial-gradient(ellipse at center, transparent 0 12px, #86fff126 13px 14px);
+}
+.gs-heading small { font: 600 11px/1.2 monospace; letter-spacing: .14em; color: #85ecda }
+.gs .gs-heading h1 { margin: 5px 0; color: #fff; font-size: clamp(22px, 3.5cqw, 30px) }
+.gs .gs-heading p { color: #d3efef; font-size: 13px }
+.gs-catalogue > .gs-row:empty, .gs-catalogue > .gs-status:empty { display: none }
+.gs-row, .gs-query, .gs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
+.gs-row:not(:empty), .gs-query { margin: 10px 0 }
+.gs-query[hidden] { display: none }
+.gs input, .gs textarea {
+  min-width: 0; border-radius: 6px; background: var(--lb-surface); color: var(--lb-text);
+  border: 1px solid var(--lb-line); padding: 8px; flex: 1; width: auto; font: inherit;
+}
+.gs button {
+  height: auto; min-height: 28px; padding: 6px 10px; font-size: 13px; border-radius: 6px;
+  background: var(--lb-surface); color: var(--lb-link); border: 1px solid var(--lb-line);
+}
+.gs button.gs-primary, .gs button:hover:enabled { color: var(--lb-primary-text); background: var(--lb-primary); border-color: transparent }
+.gs .gs-status { font-size: 12px; color: var(--lb-muted); overflow-wrap: anywhere }
+.gs-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; margin: 12px 0 }
+.gs-card {
+  display: flex; flex-direction: column; min-width: 0; gap: 7px; padding: 15px; border: 1px solid var(--lb-line);
+  border-radius: 10px; background: var(--lb-surface); box-shadow: 0 2px 6px var(--lb-shadow);
+}
+.gs-card small { color: var(--lb-accent); font: 12px/1.4 monospace }
+.gs-card h2 { font-size: 18px }
+.gs-card .gs-row { margin: auto 0 0; padding-top: 6px }
+.gs-player { display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative }
+.gs-bar {
+  flex: none; height: auto; padding: 7px 10px; color: var(--lb-warning); background: var(--lb-warning-bg);
+  border-bottom: 1px solid var(--lb-line); font-size: 12px; max-height: 48%; overflow: auto;
+}
+.gs-bar .gs-status { margin-right: auto; padding-left: 9px; border-left: 1px solid currentColor; color: inherit; max-width: 32ch }
+.gs-bar .gs-status:empty { border: 0 }
+.gs-bar button { padding: 4px 8px; font-size: 12px }
+.gs-surface { position: relative; flex: 1; isolation: isolate; overflow: auto; contain: strict; min-height: 0; background: var(--lb-surface) }
+.gs-surface > .lagoon-guest { height: 100% }
+.gs-dialog { border: 1px solid var(--lb-line); border-radius: 8px; padding: 12px; background: var(--lb-surface) }
+.gs-player .gs-dialog { position: absolute; z-index: 1; inset: 12% 10% auto; max-height: 76%; overflow: auto; box-shadow: 0 4px 22px var(--lb-shadow) }
+.gs-dialog textarea { display: block; width: 100%; resize: vertical; margin: 6px 0 }
+.gs-loading, .gs-failure { padding: 24px }
+.gs-failure { display: grid; gap: 12px; justify-items: start; color: var(--lb-warning) }

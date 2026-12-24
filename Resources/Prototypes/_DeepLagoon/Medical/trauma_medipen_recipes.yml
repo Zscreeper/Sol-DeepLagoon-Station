@@ -1,0 +1,26 @@
+- type: latheRecipe
+  id: DLIbuprofenMedipen
+  result: DLIbuprofenMedipen
+  completetime: 5
+  entities:
+    BlankMediPen: 1
+  reagents:
+    DLIbuprofen: 5
+
+- type: latheRecipe
+  id: DLTramadolMedipen
+  result: DLTramadolMedipen
+  completetime: 8
+  entities:
+    BlankMediPen: 1
+  reagents:
+    DLTramadol: 7
+
+- type: latheRecipe
+  id: DLMorphineMedipen
+  result: DLMorphineMedipen
+  completetime: 12
+  entities:
+    BlankMediPen: 1
+  reagents:
+    DLMorphine: 10

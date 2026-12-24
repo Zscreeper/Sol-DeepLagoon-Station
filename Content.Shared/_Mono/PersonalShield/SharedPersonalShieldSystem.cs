@@ -7,6 +7,7 @@ using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Projectiles;
+using Content.Shared.Silicons.Borgs.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
@@ -29,6 +30,7 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<PersonalShieldComponent, PersonalShieldActionEvent>(OnAction);
+        SubscribeLocalEvent<PersonalShieldComponent, BeforeDamageChangedEvent>(OnChassisDamage);
         SubscribeLocalEvent<PersonalShieldComponent, InventoryRelayedEvent<BeforeDamageChangedEvent>>(OnBeforeDamageChanged);
         SubscribeLocalEvent<PersonalShieldComponent, ItemToggleActivateAttemptEvent>(OnActivateAttempt);
         SubscribeLocalEvent<PersonalShieldComponent, GotUnequippedEvent>(OnUnequipped);
@@ -36,17 +38,63 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
         SubscribeLocalEvent<ProjectileComponent, ProjectileHitEvent>(OnProjectileHit);
     }
 
+    private bool IsChassisShield(Entity<PersonalShieldComponent> ent) =>
+        ent.Comp.Shield.RequiredSlot == SlotFlags.NONE && HasComp<BorgChassisComponent>(ent.Owner);
+
+    private bool Equipped(Entity<PersonalShieldComponent> ent) =>
+        IsChassisShield(ent) || _inventory.InSlotWithFlags(ent.Owner, ent.Comp.Shield.RequiredSlot);
+
+    private bool UsesEntityToggle(EntityUid uid)
+    {
+        return _itemToggleQuery.HasComp(uid) && !HasComp<BorgChassisComponent>(uid);
+    }
+
     private void OnAction(Entity<PersonalShieldComponent> ent, ref PersonalShieldActionEvent ev)
     {
-        _toggle.Toggle((ent, _itemToggleQuery.Comp(ent)), ev.Performer);
+        if (ev.Handled) return;
+        if (UsesEntityToggle(ent))
+        {
+            _toggle.Toggle((ent, _itemToggleQuery.Comp(ent)), ev.Performer);
+            return;
+        }
+
+        if (ent.Comp.Activated)
+        {
+            ent.Comp.Activated = false;
+            ev.Handled = true;
+            Dirty(ent);
+            return;
+        }
+
+        if (!Equipped(ent))
+            return;
+
+        var runtime = ent.Comp.Runtime;
+        if (runtime.Offline > 0f || runtime.Shatter > 0f)
+            return;
+
+        ev.Handled = true;
+        ent.Comp.Activated = true;
+        Dirty(ent);
     }
 
     private void OnBeforeDamageChanged(Entity<PersonalShieldComponent> ent, ref InventoryRelayedEvent<BeforeDamageChangedEvent> ev)
     {
-        ref var args = ref ev.Args;
+        if (!IsChassisShield(ent))
+            AbsorbDamage(ent, ref ev.Args);
+    }
+
+    private void OnChassisDamage(Entity<PersonalShieldComponent> ent, ref BeforeDamageChangedEvent args)
+    {
+        if (IsChassisShield(ent))
+            AbsorbDamage(ent, ref args);
+    }
+
+    private void AbsorbDamage(Entity<PersonalShieldComponent> ent, ref BeforeDamageChangedEvent args)
+    {
         var shield = ent.Comp;
         if (args.Cancelled || !args.Damage.AnyPositive() || !shield.IsUp ||
-            shield.Runtime.Charge <= 0f || !_inventory.InSlotWithFlags(ent.Owner, shield.Shield.RequiredSlot))
+            shield.Runtime.Charge <= 0f || !Equipped(ent))
             return;
 
         var forceShatter = args.Tool is { } tool && HasComp<PersonalShieldBreakerComponent>(tool);
@@ -100,6 +148,8 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
 
     private void OnActivateAttempt(Entity<PersonalShieldComponent> ent, ref ItemToggleActivateAttemptEvent args)
     {
+        // The chassis item toggle controls the borg itself, independently of its shield.
+        if (IsChassisShield(ent)) return;
         if (!_inventory.InSlotWithFlags(ent.Owner, ent.Comp.Shield.RequiredSlot))
         {
             args.Cancelled = true;
@@ -180,8 +230,10 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
                 continue;
             }
 
-            var running = _inventory.InSlotWithFlags(uid, shield.Shield.RequiredSlot)
-                          && (!_itemToggleQuery.TryComp(uid, out var toggle) || toggle.Activated)
+            var running = Equipped(ent)
+                          && (UsesEntityToggle(uid)
+                              ? _itemToggleQuery.Comp(uid).Activated
+                              : shield.Activated)
                           && TryDrawPower(ent, stats.PowerDraw, frameTime);
 
             var step = frameTime / MathF.Max(stats.SpinupTime, 0.01f);
@@ -226,8 +278,10 @@ public sealed partial class SharedPersonalShieldSystem : EntitySystem
         ent.Comp.Runtime.Shatter = float.Epsilon;
         ent.Comp.Runtime.Charge = 0f;
         ent.Comp.Runtime.Offline = GetStats(ent).BreakCooldown;
+        ent.Comp.Activated = false;
         Dirty(ent, ent.Comp);
-        _toggle.TryDeactivate(ent.Owner);
+        if (UsesEntityToggle(ent.Owner))
+            _toggle.TryDeactivate(ent.Owner);
     }
 
     private void DirtyIfChanged(Entity<PersonalShieldComponent> ent, PersonalShieldRuntime before)

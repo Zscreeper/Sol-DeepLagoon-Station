@@ -361,6 +361,9 @@ public sealed partial class NFAdventureRuleSystem : GameRuleSystem<NFAdventureRu
                 case "Optional":
                     optionalProtos.Add(location);
                     break;
+                case "LagoonNetworkRelay":
+                    // The sector relay ring is generated after the public POIs are placed.
+                    break;
                 // the remainder are done on a per-poi-per-group basis
                 default:
                 {
@@ -376,6 +379,8 @@ public sealed partial class NFAdventureRuleSystem : GameRuleSystem<NFAdventureRu
         _poi.GenerateRequireds(mapUid, requiredProtos, out component.RequiredPois);
         _poi.GenerateOptionals(mapUid, optionalProtos, out component.OptionalPois);
         _poi.GenerateUniques(mapUid, remainingUniqueProtosBySpawnGroup, out component.UniquePois);
+        _poi.GenerateLagoonNetworkRelays(mapUid, component.CargoDepots.Concat(component.MarketStations)
+            .Concat(component.RequiredPois).Concat(component.OptionalPois).Concat(component.UniquePois));
 
         base.Started(uid, component, gameRule, args);
 

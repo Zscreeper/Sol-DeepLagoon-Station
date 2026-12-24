@@ -1,5 +1,39 @@
 - type: entity
-  parent: BaseItem
+  abstract: true
+  parent: BaseStorageItem
+  id: DLLustWishCollarBase
+  components:
+  - type: Storage
+    maxItemSize: Tiny
+    grid:
+    - 0,0,0,0
+    - 2,0,2,0
+  - type: LustWishStudio
+    kind: Collar
+
+- type: entity
+  abstract: true
+  parent: DLLustWishCollarBase
+  id: DLLustWishTrimmedCollarBase
+  components:
+  - type: Clothing
+    slots: [NECK]
+    clothingVisuals:
+      neck:
+      - state: strap-equipped-NECK
+        color: "#242429"
+      - state: equipped-NECK
+      neck2:
+      - state: strap-equipped-NECK
+        color: "#242429"
+      - state: equipped-NECK
+      neck3:
+      - state: strap-equipped-NECK
+        color: "#242429"
+      - state: equipped-NECK
+
+- type: entity
+  parent: DLLustWishCollarBase
   id: DLLustWishCollar
   name: "pet collar"
   description: "It's for pets. Though you probably could wear it yourself, you'd doubtless be the subject of ridicule."
@@ -7,9 +41,11 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/Collar.rsi
     state: icon
+    color: "#242429"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#242429"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -21,7 +57,7 @@
     - NECK
     sprite: _DeepLagoon/LustWish/Collar.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishCollarBase
   id: DLLustWishChoker
   name: "choker"
   description: "Quite fashionable... if you're somebody who's just read their first BDSM-themed erotica novel."
@@ -29,9 +65,11 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/Choker.rsi
     state: icon
+    color: "#242429"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#242429"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -43,7 +81,7 @@
     - NECK
     sprite: _DeepLagoon/LustWish/Choker.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishCollarBase
   id: DLLustWishThinChoker
   name: "thin choker"
   description: "Like the normal one, but thinner!"
@@ -51,9 +89,11 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/ThinChoker.rsi
     state: icon
+    color: "#242429"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#242429"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -65,17 +105,24 @@
     - NECK
     sprite: _DeepLagoon/LustWish/ThinChoker.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishTrimmedCollarBase
   id: DLLustWishBellCollar
   name: "bell collar"
   description: "A loud and annoying collar for your little kitten!"
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/BellCollar.rsi
-    state: icon
+    layers:
+    - state: strap-icon
+      color: "#242429"
+    - state: icon
+      map: [lustwish-dye]
+      color: "#FFD05A"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#FFD05A"
+  - type: WearableBell
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -87,17 +134,24 @@
     - NECK
     sprite: _DeepLagoon/LustWish/BellCollar.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishTrimmedCollarBase
   id: DLLustWishCowCollar
   name: "cowbell collar"
   description: "Don't fear the reaper, now your pet doesn't have to."
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/CowCollar.rsi
-    state: icon
+    layers:
+    - state: strap-icon
+      color: "#242429"
+    - state: icon
+      map: [lustwish-dye]
+      color: "#FFD05A"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#FFD05A"
+  - type: WearableBell
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -109,17 +163,23 @@
     - NECK
     sprite: _DeepLagoon/LustWish/CowCollar.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishTrimmedCollarBase
   id: DLLustWishCrossCollar
   name: "cross collar"
   description: "A religious punishment, probably."
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/CrossCollar.rsi
-    state: icon
+    layers:
+    - state: strap-icon
+      color: "#242429"
+    - state: icon
+      map: [lustwish-dye]
+      color: "#D5DAE2"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#D5DAE2"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -131,17 +191,23 @@
     - NECK
     sprite: _DeepLagoon/LustWish/CrossCollar.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishTrimmedCollarBase
   id: DLLustWishSpikeCollar
   name: "spiked collar"
   description: "A collar for a moody pet. Or a pitbull."
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/SpikeCollar.rsi
-    state: icon
+    layers:
+    - state: strap-icon
+      color: "#242429"
+    - state: icon
+      map: [lustwish-dye]
+      color: "#FFFFFF"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#FFFFFF"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -153,17 +219,23 @@
     - NECK
     sprite: _DeepLagoon/LustWish/SpikeCollar.rsi
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishTrimmedCollarBase
   id: DLLustWishKinkCollar
   name: "collar"
   description: "A nice, tight collar. It fits snug to your skin"
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/KinkCollar.rsi
-    state: icon
+    layers:
+    - state: strap-icon
+      color: "#242429"
+    - state: icon
+      map: [lustwish-dye]
+      color: "#D5DAE2"
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#D5DAE2"
   - type: LustWishAccessory
     slot: neck
     inventorySlots:
@@ -203,10 +275,13 @@
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/HypnoGlasses.rsi
-    state: icon
+    layers:
+    - state: icon
+      map: [lustwish-hypno-display]
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#DC7EF4"
   - type: LustWishAccessory
     slot: eyes
     hypnosis: true
@@ -272,7 +347,7 @@
   description: "Coil of bondage ropes."
   components:
   - type: Sprite
-    sprite: _DeepLagoon/LustWish/Rope.rsi
+    sprite: _DeepLagoon/LustWish/Studio/Bindings.rsi
     state: icon
   - type: StaticPrice
     price: 25
@@ -280,6 +355,13 @@
   - type: LustWishAccessory
     slot: wrists
     restrictHands: true
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Bindings.rsi
+  - type: LustWishStudio
+    kind: Bindings
+    variants: [icon, icon, body]
+    labels: [wrists, ankles, torso]
+    variant: 0
 - type: entity
   parent: BaseItem
   id: DLLustWishAnkleRope
@@ -287,7 +369,7 @@
   description: "Coil of bondage ropes."
   components:
   - type: Sprite
-    sprite: _DeepLagoon/LustWish/AnkleRope.rsi
+    sprite: _DeepLagoon/LustWish/Studio/Bindings.rsi
     state: icon
   - type: StaticPrice
     price: 25
@@ -295,6 +377,13 @@
   - type: LustWishAccessory
     slot: ankles
     restrictLegs: true
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Bindings.rsi
+  - type: LustWishStudio
+    kind: Bindings
+    variants: [icon, icon, body]
+    labels: [wrists, ankles, torso]
+    variant: 1
 - type: entity
   parent: BaseItem
   id: DLLustWishLeash
@@ -336,6 +425,8 @@
   - type: StaticPrice
     price: 25
   - type: LustWishRemote
+  - type: LustWishStudio
+    kind: Remote
 - type: entity
   parent: BaseItem
   id: DLLustWishRemoteMassager
@@ -343,7 +434,7 @@
   description: "A vibrating sex toy with remote control capability. Use a signaller to turn it on."
   components:
   - type: Sprite
-    sprite: _DeepLagoon/LustWish/RemoteMassager.rsi
+    sprite: _DeepLagoon/LustWish/Studio/Signal.rsi
     state: icon
   - type: StaticPrice
     price: 25
@@ -364,11 +455,15 @@
         whitelist:
           components:
           - PowerCell
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Signal.rsi
+  - type: LustWishStudio
+    kind: Signal
 - type: entity
-  parent: BaseItem
+  parent: DLLustWishCollarBase
   id: DLLustWishShockCollar
   name: "shock collar"
-  description: "A reinforced metal collar. It has some sort of wiring near the front."
+  description: "A reinforced metal collar. Link it to a signal transmitter with a multitool to trigger a shock remotely. If someone else fits it on you, you need help or an OOC escape to remove it."
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/ShockCollar.rsi
@@ -383,6 +478,14 @@
     - neck
     - neck2
     - neck3
+  - type: DeviceLinkSink
+    ports:
+    - Trigger
+    activationOnly: true
+  - type: DeviceNetwork
+    deviceNetId: Wireless
+    receiveFrequencyId: BasicDevice
+  - type: WirelessNetworkConnection
   - type: PowerCellSlot
     cellSlotId: cell_slot
   - type: ContainerContainer
@@ -408,11 +511,23 @@
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/ColorMaid.rsi
-    state: icon
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#242429"
+    - state: trim-icon
+      map: [lustwish-trim]
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
+    color: "#242429"
+    trimColor: "#FFFFFF"
   - type: Clothing
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+        color: "#242429"
+      - state: trim-equipped-INNERCLOTHING
     sprite: _DeepLagoon/LustWish/ColorMaid.rsi
     slots:
     - INNERCLOTHING
@@ -429,6 +544,7 @@
     price: 25
   - type: LustWishPalette
   - type: Clothing
+    bodyFit: HighCut
     sprite: _DeepLagoon/LustWish/ColorClubSuit.rsi
     slots:
     - INNERCLOTHING
@@ -505,6 +621,8 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/XStand.rsi
     state: icon
+    drawdepth: BelowMobs
+  - type: LustWishXStand
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
@@ -569,6 +687,13 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/DancePole.rsi
     state: icon
+    noRot: true
+    drawdepth: BelowMobs
+    # Align the bottom of the 32x74 sprite with the bottom of the tile.
+    offset: 0, 0.65625
+  - type: Physics
+    canCollide: false
+  - type: LustWishDancePole
   - type: StaticPrice
     price: 25
   - type: LustWishPalette
@@ -589,6 +714,7 @@
     price: 25
   - type: LustWishFurnitureKit
     furniture: DLLustWishDancePole
+    allowOnTable: true
 - type: entity
   parent: ChemistryEmptyBottle01
   id: DLLustWishDLButtGrowthBottle

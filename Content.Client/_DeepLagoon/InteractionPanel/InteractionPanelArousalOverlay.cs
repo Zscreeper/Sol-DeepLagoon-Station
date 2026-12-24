@@ -27,8 +27,6 @@ public sealed partial class InteractionPanelArousalOverlay : Overlay
         if (!_entities.TryGetComponent(_players.LocalEntity, out EyeComponent? eye) || args.Viewport.Eye != eye.Eye) return;
         var fraction = _entities.TryGetComponent(_players.LocalEntity, out InteractionPanelArousalComponent? arousal) && arousal.Maximum > 0
             ? Math.Clamp(arousal.Current / arousal.Maximum, 0, 1) : 0;
-        if (_entities.TryGetComponent(_players.LocalEntity, out Content.Shared._DeepLagoon.LustWish.LustWishWornEffectsComponent? worn) && worn.Focused)
-            fraction = Math.Max(fraction, 0.45f);
         if (fraction <= 0) return;
         var settings = _prototypes.Index<InteractionPanelArousalPrototype>(new ProtoId<InteractionPanelArousalPrototype>("InteractionPanelArousal"));
         var width = args.ViewportBounds.Width;

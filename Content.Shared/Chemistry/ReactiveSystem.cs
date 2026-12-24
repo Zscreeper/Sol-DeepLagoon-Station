@@ -19,6 +19,11 @@ public sealed partial class ReactiveSystem : EntitySystem
 
     public void DoEntityReaction(EntityUid uid, Solution solution, ReactionMethod method)
     {
+        if (method == ReactionMethod.Touch && solution.Volume > 0)
+        {
+            var contact = new SolutionTouchEvent(solution.Volume);
+            RaiseLocalEvent(uid, ref contact);
+        }
         foreach (var reagent in solution.Contents.ToArray())
         {
             ReactionEntity(uid, method, reagent, solution);

@@ -109,10 +109,12 @@ public sealed class ShuttleParkingTests
                     .Array("ports", [new TguiData().String("id", "101").String("name", "Шлюз").String("status", status)]))
                 .Array("docks", [new TguiData().String("id", "101").String("name", "Шлюз")])
                 .Array("places", [new TguiData().String("id", slot).String("name", "Orion-P").Number("price", 0)
+                    .Number("fullPrice", 367799).Bool("upgradesAvailable", true)
                     .Number("returnWaitSeconds", wait).Number("returnReadyAtMs", wait > 0 ? readyAtMs : 0)]).ToString();
 
             static IEnumerable<Control> Descendants(Control control) => control.Children.SelectMany(child => Descendants(child).Prepend(child));
             Button ReturnButton() => Descendants(panel).OfType<Button>().Single(button => button.Text == "Вернуть бесплатно…");
+            Button FullButton() => Descendants(panel).OfType<Button>().Single(button => button.Text == "Полный выкуп · 367799 кр.");
 
             panel.UpdateState("ShuttleParking", State(65));
             var countdown = Descendants(panel).OfType<Robust.Client.UserInterface.Controls.RichTextLabel>()
@@ -125,12 +127,15 @@ public sealed class ShuttleParkingTests
             update.Invoke(countdown, [readyAtMs]);
             Assert.That(countdown.Text, Is.EqualTo("Бесплатный возврат через 0:00"));
             Assert.That(ReturnButton().Disabled, Is.True);
+            Assert.That(FullButton().Disabled, Is.False);
 
             panel.UpdateState("ShuttleParking", State(0));
             Assert.That(ReturnButton().Disabled, Is.False);
+            Assert.That(FullButton().Disabled, Is.False);
             Assert.That(Descendants(panel).Any(control => control.GetType().Name == "NativeParkingDockMap"), Is.True);
             panel.UpdateState("ShuttleParking", State(0, "blocked"));
             Assert.That(ReturnButton().Disabled, Is.True, "A selected port that no longer fits must disable the native return button.");
+            Assert.That(FullButton().Disabled, Is.True);
         });
         await pair.CleanReturnAsync();
     }

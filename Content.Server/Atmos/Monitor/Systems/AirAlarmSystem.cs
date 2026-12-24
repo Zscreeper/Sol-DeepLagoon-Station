@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Atmos.Monitor.Components;
 using Content.Server.Atmos.Piping.Components;
 using Content.Server.DeviceLinking.Systems;
@@ -36,6 +37,7 @@ namespace Content.Server.Atmos.Monitor.Systems;
 // response data in its data key.
 public sealed partial class AirAlarmSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private AtmosAlarmableSystem _atmosAlarmable = default!;
@@ -298,16 +300,22 @@ public sealed partial class AirAlarmSystem : EntitySystem
             }
 
             _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} changed {ToPrettyString(uid)} mode to {args.Mode}");
+            var previous = component.CurrentMode;
             SetMode(uid, addr, args.Mode, false);
+            if (_trace.Enabled && previous != component.CurrentMode)
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: $"Атмосфера · {previous} → {component.CurrentMode}");
         }
         else
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Режим атмосферы · нет доступа");
             UpdateUI(uid, component);
         }
     }
 
     private void OnUpdateAutoMode(EntityUid uid, AirAlarmComponent component, AirAlarmUpdateAutoModeMessage args)
     {
+        if (component.AutoMode != args.Enabled)
+            _trace.Record(TraceKind.Action, args.Actor, uid, detail: args.Enabled ? "Авторежим атмосферы включён" : "Авторежим атмосферы отключён");
         component.AutoMode = args.Enabled;
 
         _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} changed {ToPrettyString(uid)} auto mode to {args.Enabled}");
@@ -324,9 +332,17 @@ public sealed partial class AirAlarmSystem : EntitySystem
                 _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} changed {args.Address} {args.Type} threshold using {ToPrettyString(uid)}");
 
             SetThreshold(uid, args.Address, args.Type, args.Threshold, args.Gas);
+            if (_trace.Enabled)
+            {
+                var min = args.Threshold.LowerBound;
+                var max = args.Threshold.UpperBound;
+                _trace.Record(TraceKind.Action, args.Actor, uid,
+                    detail: $"Команда изменения порога · {args.Type} {args.Gas} · низ {(min.Enabled ? min.Value.ToString() : "откл.")} · верх {(max.Enabled ? max.Value.ToString() : "откл.")}");
+            }
         }
         else
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Порог атмосферы · нет доступа");
             UpdateUI(uid, component);
         }
     }
@@ -339,9 +355,20 @@ public sealed partial class AirAlarmSystem : EntitySystem
             _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} changed {args.Address} settings using {ToPrettyString(uid)}");
 
             SetDeviceData(uid, args.Address, args.Data);
+            if (_trace.Enabled)
+            {
+                var text = args.Data switch
+                {
+                    GasVentPumpData p => $"вентиляция · {p.PumpDirection} · {p.Enabled} · {p.ExternalPressureBound} кПа",
+                    GasVentScrubberData s => $"скруббер · {s.PumpDirection} · {s.Enabled} · {s.VolumeRate} л/с",
+                    _ => "датчик",
+                };
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: $"Команда настройки · {text}");
+            }
         }
         else
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Устройство атмосферы · нет доступа или адрес не задан");
             UpdateUI(uid, component);
         }
     }
@@ -350,13 +377,15 @@ public sealed partial class AirAlarmSystem : EntitySystem
     {
         if (!AccessCheck(uid, args.Actor, component))
         {
-           UpdateUI(uid, component);
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Копирование настроек атмосферы · нет доступа");
+            UpdateUI(uid, component);
             return;
         }
 
         switch (args.Data)
         {
             case GasVentPumpData ventData:
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Рассылка настроек · вентиляция", count: component.VentData.Count);
                 foreach (string addr in component.VentData.Keys)
                 {
                     _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} copied settings to vent {addr}");
@@ -365,6 +394,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
                 break;
 
             case GasVentScrubberData scrubberData:
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Рассылка настроек · скрубберы", count: component.ScrubberData.Count);
                 foreach (string addr in component.ScrubberData.Keys)
                 {
                     _adminLogger.Add(LogType.AtmosDeviceSetting, LogImpact.Medium, $"{ToPrettyString(args.Actor)} copied settings to scrubber {addr}");
@@ -373,6 +403,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
                 break;
 
             case AtmosSensorData sensorData:
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Рассылка настроек · датчики", count: component.SensorData.Count);
                 foreach (string addr in component.SensorData.Keys)
                 {
                     SetAllThresholds(uid, addr, sensorData);

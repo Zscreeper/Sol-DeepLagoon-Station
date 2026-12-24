@@ -1,0 +1,51 @@
+- type: accessLevel
+  id: DLReservedStaff
+  name: dl-reserved-access-staff
+
+- type: accessLevel
+  id: DLReservedService
+  name: dl-reserved-access-service
+
+- type: accessLevel
+  id: DLReservedMedical
+  name: dl-reserved-access-medical
+
+- type: accessLevel
+  id: DLReservedSecurity
+  name: dl-reserved-access-security
+
+- type: accessLevel
+  id: DLReservedManagement
+  name: dl-reserved-access-management
+
+- type: entity
+  parent: DoorElectronics
+  id: DoorElectronicsDLReservedService
+  suffix: Laguna, Service
+  components:
+  - type: AccessReader
+    access: [[DLReservedService]]
+
+- type: entity
+  parent: DoorElectronics
+  id: DoorElectronicsDLReservedSecurity
+  suffix: Laguna, Security
+  components:
+  - type: AccessReader
+    access: [[DLReservedSecurity]]
+
+- type: entity
+  parent: DoorElectronics
+  id: DoorElectronicsDLReservedMedical
+  suffix: Laguna, Medical
+  components:
+  - type: AccessReader
+    access: [[DLReservedMedical]]
+
+- type: entity
+  parent: DoorElectronics
+  id: DoorElectronicsDLReservedManagement
+  suffix: Laguna, Management
+  components:
+  - type: AccessReader
+    access: [[DLReservedManagement]]

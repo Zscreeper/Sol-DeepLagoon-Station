@@ -42,7 +42,6 @@ public partial class TraumaSystem
         SubscribeLocalEvent<TraumaComponent, ComponentGetState>(OnComponentGet);
         SubscribeLocalEvent<TraumaComponent, ComponentHandleState>(OnComponentHandleState);
         SubscribeLocalEvent<TraumaInflicterComponent, WoundSeverityPointChangedEvent>(OnWoundSeverityPointChanged);
-        SubscribeLocalEvent<TraumaInflicterComponent, WoundHealAttemptEvent>(OnWoundHealAttempt);
         SubscribeLocalEvent<WoundableComponent, ApplyTraumaEvent>(OnApplyTrauma);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
 
@@ -62,7 +61,7 @@ public partial class TraumaSystem
 
         foreach (var proto in _prototype.EnumeratePrototypes<TraumaTypePrototype>())
         {
-            if (proto.Causes == null)
+            if (proto.ID == NerveDamage.Id || proto.Causes == null)
                 continue;
 
             foreach (var cause in proto.Causes)
@@ -221,27 +220,25 @@ public partial class TraumaSystem
         ApplyTraumas((woundable, woundableComp), woundEnt, traumasToInduce, delta);
     }
 
-    private void OnWoundHealAttempt(Entity<TraumaInflicterComponent> inflicter, ref WoundHealAttemptEvent args)
+    private bool IsCurrentTrauma(TraumaComponent trauma)
     {
-        if (args.IgnoreBlockers)
-            return;
+        if (trauma.TraumaTarget is not { } target || TerminatingOrDeleted(target))
+            return false;
 
-        foreach (var trauma in GetAllWoundTraumas(inflicter, inflicter))
-        {
-            if (!TraumaBlocksHealing(trauma.Comp.TraumaType))
-                continue;
+        if (trauma.TraumaType == OrganDamage && TryComp<OrganComponent>(target, out var organ))
+            return organ.OrganIntegrity < organ.IntegrityCap && organ.Body != null
+                && TryComp<BodyPartComponent>(trauma.HoldingWoundable, out var site) && site.Body == organ.Body;
 
+        return trauma.TraumaType != BoneDamage || !TryComp<BoneComponent>(target, out var bone)
+            || bone.BoneIntegrity < bone.IntegrityCap;
+    }
 
-            var floor = GetTraumaHealFloor(trauma);
-            if (floor == null)
-            {
-                args.Cancelled = true;
-                continue;
-            }
-
-            if (floor.Value > args.SeverityFloor)
-                args.SeverityFloor = floor.Value;
-        }
+    public void PruneObsoleteTraumas(EntityUid part)
+    {
+        foreach (var wound in _wound.GetWoundableWounds(part).ToArray())
+            foreach (var trauma in GetAllWoundTraumas(wound).ToArray())
+                if (!IsCurrentTrauma(trauma.Comp))
+                    RemoveTrauma(trauma);
     }
 
     private FixedPoint2? GetTraumaHealFloor(Entity<TraumaComponent> trauma)
@@ -269,7 +266,8 @@ public partial class TraumaSystem
 
         foreach (var trauma in component.TraumaContainer.ContainedEntities)
         {
-            if (TryComp<TraumaComponent>(trauma, out var traumaComp))
+            if (!TerminatingOrDeleted(trauma) && (!_net.IsServer || !EntityManager.IsQueuedForDeletion(trauma))
+                && TryComp<TraumaComponent>(trauma, out var traumaComp))
                 yield return (trauma, traumaComp);
         }
     }
@@ -288,7 +286,7 @@ public partial class TraumaSystem
 
         foreach (var trauma in GetAllWoundTraumas(woundInflicter, component))
         {
-            if (trauma.Comp.TraumaTarget == null)
+            if (!IsCurrentTrauma(trauma.Comp))
                 continue;
 
             if (trauma.Comp.TraumaType != traumaType && traumaType != null)
@@ -323,7 +321,7 @@ public partial class TraumaSystem
         traumas = new List<Entity<TraumaComponent>>();
         foreach (var trauma in GetAllWoundTraumas(woundInflicter, component))
         {
-            if (trauma.Comp.TraumaTarget == null)
+            if (!IsCurrentTrauma(trauma.Comp))
                 continue;
 
             if (trauma.Comp.TraumaType != traumaType && traumaType != null)
@@ -427,6 +425,7 @@ public partial class TraumaSystem
             foreach (var entry in eligible)
                 TryRollWoundTrauma(entry, target, woundable, woundInflicter, severity, partType, traumaList);
 
+        traumaList.RemoveAll(trauma => trauma == NerveDamage);
         return traumaList;
     }
 
@@ -476,7 +475,7 @@ public partial class TraumaSystem
                 * (1f - Math.Clamp((float) deduction, 0f, 0.95f));
             if (HasComp<DeepLagoonReinforcedBonesComponent>(cutBody))
                 cutChance *= 0.75f;
-            if (_random.Prob(cutChance))
+            if (_random.Prob(cutChance * 0.75f))
                 traumaList.Add(entry.Id);
             return;
         }
@@ -507,7 +506,7 @@ public partial class TraumaSystem
 
             if (HasComp<DeepLagoonReinforcedBonesComponent>(boneBody))
                 boneChance *= 0.75f;
-            if (_random.Prob(Math.Clamp(boneChance, 0f, 0.98f)))
+            if (_random.Prob(Math.Clamp(boneChance, 0f, 0.98f) * 0.75f))
                 traumaList.Add(entry.Id);
             return;
         }
@@ -549,8 +548,14 @@ public partial class TraumaSystem
             return;
 
         var chance = GetWoundTraumaChance(entry, (target, woundable), woundInflicter, severity);
+        var blastDismemberment = false;
         if (entry.Id == Dismemberment)
         {
+            blastDismemberment = _wound.IsExplosionWoundDamage(target, out var canSever);
+            if (blastDismemberment && (!canSever || !TryComp<BodyPartComponent>(target, out var blastPart)
+                || blastPart.Body == null || !blastPart.CanSever
+                || HasComp<Content.Shared._Shitmed.Medical.Surgery.Steps.Parts.BodyPartReattachedComponent>(target)))
+                return;
             // Keep the existing mangled-part requirement and make the final traumatic
             // detachment progressively less likely for larger parts.
             var minimumImpact = partType switch
@@ -578,12 +583,15 @@ public partial class TraumaSystem
             if (entry.Id == Dismemberment && HasComp<DeepLagoonReinforcedLigamentsComponent>(reinforcedBody))
                 chance *= 0.70f;
         }
-        // Reduce the final vessel-injury probability without changing the bleeding rate.
-        // Clamp before scaling so even a saturated chance is reduced.
+        // Preserve the existing vessel balance before scaling the final roll.
         if (vessel)
             chance = FixedPoint2.Clamp(chance, 0, 1) * 0.70f;
 
-        if (chance > 0 && _random.Prob((float) FixedPoint2.Clamp(chance, 0, 1)))
+        var finalChance = (float) FixedPoint2.Clamp(chance, 0, 1);
+        finalChance *= vessel ? 0.90f : entry.Id == BoneDamage ? 0.75f : 1f;
+        if (blastDismemberment)
+            finalChance = MathF.Min(1f, finalChance * 1.10f);
+        if (finalChance > 0f && _random.Prob(finalChance))
             traumaList.Add(entry.Id);
     }
 
@@ -718,7 +726,7 @@ public partial class TraumaSystem
         FixedPoint2 severity,
         (BodyPartType, BodyPartSymmetry)? targetType = null)
     {
-        if (TerminatingOrDeleted(inflicter))
+        if (traumaType == NerveDamage || TerminatingOrDeleted(inflicter))
             return EntityUid.Invalid;
 
         foreach (var trauma in inflicter.Comp.TraumaContainer.ContainedEntities)
@@ -851,7 +859,7 @@ public partial class TraumaSystem
     /// </summary>
     public bool TryInflictTrauma(Entity<WoundableComponent> woundable, ProtoId<TraumaTypePrototype> traumaType, FixedPoint2 severity)
     {
-        if (_net.IsClient
+        if (traumaType == NerveDamage || _net.IsClient
             || !_cfg.GetCVar(SurgeryCVars.DeepLagoonSurgeryEnabled)
             || Comp<BodyPartComponent>(woundable).Body == null
             || !_wound.TryInduceWound(woundable, "Blunt", 0f, out var hostWound))
@@ -867,7 +875,7 @@ public partial class TraumaSystem
     /// </summary>
     public bool TryInflictOrganTrauma(Entity<WoundableComponent> woundable, EntityUid organ, ProtoId<TraumaTypePrototype> traumaType, FixedPoint2 severity)
     {
-        if (_net.IsClient
+        if (traumaType == NerveDamage || _net.IsClient
             || Comp<BodyPartComponent>(woundable).Body == null
             || !_wound.TryInduceWound(woundable, "Blunt", 0f, out var hostWound))
             return false;
@@ -988,7 +996,7 @@ public partial class TraumaSystem
                 {
                     var impact = (float) severity;
                     var fractureChance = bluntImpact
-                        ? Math.Clamp(0.015f + impact * 0.0035f, 0f, 0.15f)
+                        ? Math.Clamp(0.018f + impact * 0.0042f, 0f, 0.18f)
                         : piercingImpact
                             ? Math.Clamp(0.01f + impact * 0.0025f, 0f, 0.12f)
                             : 0f;
@@ -1057,25 +1065,15 @@ public partial class TraumaSystem
         else if (args.TraumaType == NerveDamage)
         {
             args.Handled = true;
-            if (_net.IsClient || !HasComp<NerveComponent>(target.Owner)
-                || !_dlNerveEffects.IsOrganicPart(target.Owner, target.Comp))
-                return;
-
-            // One persistent repairable trauma per part, with cumulative loss of sensitivity.
-            if (!HasWoundableTrauma(target.Owner, NerveDamage, target.Comp)
-                && !AddTrauma(targetChosen, target, inflicter, NerveDamage, severity).IsValid())
-                return;
-
-            var loss = Math.Clamp(_dlNerveEffects.GetInjury(target.Owner)
-                + Math.Clamp((float) severity / 100f, 0.12f, 0.30f), 0f, 1f);
-            if (!_pain.TryChangePainFeelsModifier(target.Owner, DeepLagoonNerveEffectsSystem.InjuryModifier,
-                    target.Owner, -loss))
-                _pain.TryAddPainFeelsModifier(target.Owner, DeepLagoonNerveEffectsSystem.InjuryModifier,
-                    target.Owner, -loss);
-            _dlNerveEffects.TrackPart(target.Owner);
+            return;
         }
         else if (args.TraumaType == Dismemberment)
         {
+            if (_wound.IsExplosionWoundDamage(target, out _) && bodyPart.Body == null)
+            {
+                args.Handled = true;
+                return;
+            }
             if (!_wound.IsWoundableRoot(target)
                 && _wound.TryInduceWound(targetChosen, "Blunt", 0f, out var woundInduced)) // We need this to add the trauma into.
             {

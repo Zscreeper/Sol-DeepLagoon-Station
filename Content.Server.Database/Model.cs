@@ -19,6 +19,7 @@ namespace Content.Server.Database
         {
         }
 
+        public DbSet<PrivateLoadoutChange> PrivateLoadoutChanges { get; set; } = null!;
         public DbSet<Preference> Preference { get; set; } = null!;
         public DbSet<ArchivedArtwork> ArchivedArtworks { get; set; } = null!;
         public DbSet<LagoonCoinOperation> LagoonCoinOperations { get; set; } = null!;
@@ -52,10 +53,13 @@ namespace Content.Server.Database
         public DbSet<IPIntelCache> IPIntelCache { get; set; } = null!;
         public DbSet<CompanyMember> CompanyMembers { get; set; } = null!;
         public DbSet<WayfarerSafetyDepositBox> WayfarerSafetyDepositBox { get; set; } = null!;
+        public DbSet<SafetyDepositPart> SafetyDepositParts { get; set; } = null!;
         public DbSet<WayfarerSafetyDepositBoxItem> WayfarerSafetyDepositBoxItem { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<PrivateLoadoutChange>().HasKey(p => new { p.Item, p.Revision });
+            modelBuilder.Entity<PrivateLoadoutChange>().HasIndex(p => new { p.UserId, p.Item, p.Revision });
             modelBuilder.Entity<LagoonEconomyRecord>().HasKey(p => p.Id);
             modelBuilder.Entity<LagoonEconomyRecord>().Property(p => p.Id).HasMaxLength(200);
             modelBuilder.Entity<LagoonEconomyRecord>().HasIndex(p => p.UserId);
@@ -431,6 +435,12 @@ namespace Content.Server.Database
 
             modelBuilder.Entity<WayfarerSafetyDepositBoxItem>()
                 .HasIndex(i => i.BoxId);
+
+            modelBuilder.Entity<SafetyDepositPart>().HasKey(p => new { p.ItemId, p.Part });
+            modelBuilder.Entity<SafetyDepositPart>()
+                .HasOne<WayfarerSafetyDepositBoxItem>().WithMany(i => i.Parts)
+                .HasForeignKey(p => p.ItemId).OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_safety_deposit_parts_item");
         }
 
         public virtual IQueryable<AdminLog> SearchLogs(IQueryable<AdminLog> query, string searchText)
@@ -1538,5 +1548,16 @@ namespace Content.Server.Database
         /// When this item was deposited
         /// </summary>
         public DateTime DepositDate { get; set; }
+
+        // Do not eager-load media when listing a character's boxes.
+        public List<SafetyDepositPart> Parts { get; set; } = new();
+    }
+
+    public sealed class SafetyDepositPart
+    {
+        public int ItemId { get; set; }
+        public int Part { get; set; }
+        public int Size { get; set; }
+        public byte[] Data { get; set; } = null!;
     }
 }

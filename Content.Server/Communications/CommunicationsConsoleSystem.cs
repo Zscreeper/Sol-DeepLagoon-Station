@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Administration.Logs;
 using Content.Server.AlertLevel;
 using Content.Server.Chat.Systems;
@@ -25,6 +26,7 @@ namespace Content.Server.Communications
 {
     public sealed partial class CommunicationsConsoleSystem : EntitySystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private AccessReaderSystem _accessReaderSystem = default!;
         [Dependency] private AlertLevelSystem _alertLevelSystem = default!;
         [Dependency] private ChatSystem _chatSystem = default!;
@@ -213,13 +215,17 @@ namespace Content.Server.Communications
         private void OnSelectAlertLevelMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleSelectAlertLevelMessage message)
         {
             if (!comp.CanChangeAlertLevel)
+            {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Консоль связи · смена уровня тревоги недоступна");
                 return;
+            }
 
             if (message.Actor is not { Valid: true } mob)
                 return;
 
             if (!CanUse(mob, uid))
             {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Уровень тревоги · нет доступа");
                 _popupSystem.PopupCursor(Loc.GetString("comms-console-permission-denied"), message.Actor, PopupType.Medium);
                 return;
             }
@@ -227,8 +233,18 @@ namespace Content.Server.Communications
             var stationUid = _stationSystem.GetOwningStation(uid);
             if (stationUid != null)
             {
+                var previous = _trace.Enabled ? _alertLevelSystem.GetLevel(stationUid.Value) : null;
                 _alertLevelSystem.SetLevel(stationUid.Value, message.Level, true, true);
+                if (previous != null)
+                {
+                    var current = _alertLevelSystem.GetLevel(stationUid.Value);
+                    var changed = current != previous;
+                    _trace.Record(changed ? TraceKind.Action : TraceKind.Refusal, mob, uid, stationUid,
+                        detail: changed ? $"Уровень тревоги · {previous} → {current}" : "Уровень тревоги не изменён");
+                }
             }
+            else
+                _trace.Record(TraceKind.Refusal, mob, uid, detail: "Уровень тревоги · станция недоступна");
         }
 
         private void OnAnnounceMessage(EntityUid uid, CommunicationsConsoleComponent comp,
@@ -241,11 +257,13 @@ namespace Content.Server.Communications
             {
                 if (!CanAnnounce(comp))
                 {
+                    _trace.Record(TraceKind.Refusal, mob, uid, detail: "Консоль связи · объявления временно недоступны");
                     return;
                 }
 
                 if (!CanUse(mob, uid))
                 {
+                    _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Консоль связи · нет доступа");
                     _popupSystem.PopupEntity(Loc.GetString("comms-console-permission-denied"), uid, message.Actor);
                     return;
                 }
@@ -268,13 +286,14 @@ namespace Content.Server.Communications
             msg += "\n" + Loc.GetString("comms-console-announcement-sent-by") + " " + author;
             if (comp.Global)
             {
-                _chatSystem.DispatchGlobalAnnouncement(msg, title, announcementSound: comp.Sound, colorOverride: comp.Color);
+                _chatSystem.DispatchGlobalAnnouncement(msg, title, announcementSound: comp.Sound, colorOverride: comp.Color,
+                    issuer: message.Actor, console: uid);
 
                 _adminLogger.Add(LogType.Chat, LogImpact.Low, $"{ToPrettyString(message.Actor):player} has sent the following global announcement: {msg}");
                 return;
             }
 
-            _chatSystem.DispatchStationAnnouncement(uid, msg, title, colorOverride: comp.Color);
+            _chatSystem.DispatchStationAnnouncement(uid, msg, title, colorOverride: comp.Color, issuer: message.Actor);
 
             _adminLogger.Add(LogType.Chat, LogImpact.Low, $"{ToPrettyString(message.Actor):player} has sent the following station announcement: {msg}");
 
@@ -283,13 +302,17 @@ namespace Content.Server.Communications
         private void OnBroadcastMessage(EntityUid uid, CommunicationsConsoleComponent component, CommunicationsConsoleBroadcastMessage message)
         {
             if (!TryComp<DeviceNetworkComponent>(uid, out var net))
+            {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Объявление · сеть недоступна");
                 return;
+            }
 
             // Frontier: check access for broadcast
             if (message.Actor is { Valid: true } mob)
             {
                 if (!CanUse(mob, uid))
                 {
+                    _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Консоль связи · нет доступа");
                     _popupSystem.PopupEntity(Loc.GetString("comms-console-permission-denied"), uid, message.Actor);
                     return;
                 }
@@ -302,6 +325,7 @@ namespace Content.Server.Communications
             };
 
             _deviceNetworkSystem.QueuePacket(uid, null, payload, net.TransmitFrequency);
+            _trace.Record(TraceKind.Announcement, message.Actor, uid, detail: message.Message);
 
             _adminLogger.Add(LogType.DeviceNetwork, LogImpact.Low, $"{ToPrettyString(message.Actor):player} has sent the following broadcast: {message.Message:msg}");
         }
@@ -309,12 +333,16 @@ namespace Content.Server.Communications
         private void OnCallShuttleMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleCallEmergencyShuttleMessage message)
         {
             if (!CanCallOrRecall(comp))
+            {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Эвакуационный шаттл · команда сейчас недоступна");
                 return;
+            }
 
             var mob = message.Actor;
 
             if (!CanUse(mob, uid))
             {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Эвакуационный шаттл · нет доступа");
                 _popupSystem.PopupEntity(Loc.GetString("comms-console-permission-denied"), uid, message.Actor);
                 return;
             }
@@ -323,26 +351,33 @@ namespace Content.Server.Communications
             RaiseLocalEvent(ref ev);
             if (ev.Cancelled)
             {
+                _trace.Record(TraceKind.Refusal, mob, uid, detail: ev.Reason ?? "Эвакуационный шаттл недоступен");
                 _popupSystem.PopupEntity(ev.Reason ?? Loc.GetString("comms-console-shuttle-unavailable"), uid, message.Actor);
                 return;
             }
 
             _roundEndSystem.RequestRoundEnd(uid);
+            _trace.Record(TraceKind.Action, mob, uid, detail: "Запрошен эвакуационный шаттл");
             _adminLogger.Add(LogType.Action, LogImpact.Extreme, $"{ToPrettyString(mob):player} has called the shuttle.");
         }
 
         private void OnRecallShuttleMessage(EntityUid uid, CommunicationsConsoleComponent comp, CommunicationsConsoleRecallEmergencyShuttleMessage message)
         {
             if (!CanCallOrRecall(comp))
+            {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Эвакуационный шаттл · команда сейчас недоступна");
                 return;
+            }
 
             if (!CanUse(message.Actor, uid))
             {
+                _trace.Record(TraceKind.Refusal, message.Actor, uid, detail: "Эвакуационный шаттл · нет доступа");
                 _popupSystem.PopupEntity(Loc.GetString("comms-console-permission-denied"), uid, message.Actor);
                 return;
             }
 
             _roundEndSystem.CancelRoundEndCountdown(uid);
+            _trace.Record(TraceKind.Action, message.Actor, uid, detail: "Отзыв эвакуационного шаттла");
             _adminLogger.Add(LogType.Action, LogImpact.Extreme, $"{ToPrettyString(message.Actor):player} has recalled the shuttle.");
         }
     }

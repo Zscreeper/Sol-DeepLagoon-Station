@@ -30,6 +30,7 @@
     Hokkaido:
       stationProto: RecordsFrontierOutpostCargo
       gridComponents:
+        - type: LagoonNetworkStation
         - type: DeleteNearbyDrones
       components:
         - type: StationNameSetup

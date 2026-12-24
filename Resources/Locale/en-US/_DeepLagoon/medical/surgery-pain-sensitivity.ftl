@@ -1,0 +1,10 @@
+ent-DLSurgeryReducePainSensitivity = Reduce pain sensitivity
+    .desc = Permanently reduces perceived pain by 50%. Does not heal injuries.
+ent-DLSurgeryStepReducePainSensitivity = Reduce pain sensitivity
+surgery-popup-step-DLSurgeryStepReducePainSensitivity = { $user } reduces pain sensitivity in { $target }.
+dl-autodoc-reduce-pain = Reduce pain sensitivity
+dl-surgery-marker-incision = Open incision
+dl-surgery-marker-fracture = Cracked or broken bone
+dl-surgery-marker-internal-bleeding = Internal vessel injury
+dl-surgery-marker-shrapnel = Embedded shrapnel
+dl-surgery-marker-external-bleeding = External bleeding

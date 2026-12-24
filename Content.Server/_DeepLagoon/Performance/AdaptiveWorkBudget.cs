@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Content.Server._DeepLagoon.Performance;
 
-public enum AdaptiveWorkKind { Generation, NpcPlanning, MapDeletion, Appraisal }
+public enum AdaptiveWorkKind { Generation, NpcPlanning, MapDeletion, Appraisal, CleanupManager, LostFound }
 
 /// <summary>
 /// Shared tick-thread deadline for cooperative background work. Each lane owns a
@@ -13,9 +13,19 @@ public enum AdaptiveWorkKind { Generation, NpcPlanning, MapDeletion, Appraisal }
 public sealed class AdaptiveWorkBudget(Func<long>? timestamp = null)
 {
     private readonly Func<long> _timestamp = timestamp ?? Stopwatch.GetTimestamp;
-    private readonly long[] _spent = new long[4];
-    private readonly bool[] _running = new bool[4];
-    private readonly double[] _sliceSeconds = new double[4];
+    // Keep generation and retirement at 1/4 each. The two small maintenance
+    // reservations come from planning and appraisal, not from extra tick time.
+    private static readonly int[] Shares = [4, 3, 4, 3, 1, 1];
+    private static readonly AdaptiveWorkKind[] ProgressOrder =
+    [
+        AdaptiveWorkKind.Generation, AdaptiveWorkKind.NpcPlanning,
+        AdaptiveWorkKind.MapDeletion, AdaptiveWorkKind.CleanupManager,
+        AdaptiveWorkKind.Generation, AdaptiveWorkKind.Appraisal,
+        AdaptiveWorkKind.MapDeletion, AdaptiveWorkKind.LostFound,
+    ];
+    private readonly long[] _spent = new long[Shares.Length];
+    private readonly bool[] _running = new bool[Shares.Length];
+    private readonly double[] _sliceSeconds = new double[Shares.Length];
     private long _sequence;
     private long _allowance, _used, _tickDeadline;
     private bool _enabled;
@@ -23,6 +33,10 @@ public sealed class AdaptiveWorkBudget(Func<long>? timestamp = null)
     public double UsedMilliseconds => _used * 1000.0 / Stopwatch.Frequency;
     public double BudgetMilliseconds => _allowance * 1000.0 / Stopwatch.Frequency;
     public int Deferred { get; private set; }
+    // Keep normal one-step progress independent of this condition. Extra grid
+    // finalizations also need real headroom in the current simulation tick,
+    // even if adaptive throttling is disabled or its trailing average is low.
+    internal bool HasBatchHeadroom => _tickDeadline - _timestamp() > Stopwatch.Frequency / 500;
 
     public void Begin(bool enabled, double factor, double measuredTickMs)
     {
@@ -46,11 +60,11 @@ public sealed class AdaptiveWorkBudget(Func<long>? timestamp = null)
         if (_running[index]) throw new InvalidOperationException("Background lane cannot be re-entered");
         var requested = (long)(normalSeconds * Stopwatch.Frequency);
         var available = !_enabled ? requested : Math.Min(requested,
-            Math.Min(_allowance - _used, Math.Min(_allowance / 4 - _spent[index], _tickDeadline - start)));
+            Math.Min(_allowance - _used, Math.Min(_allowance * Shares[index] / 16 - _spent[index], _tickDeadline - start)));
         // Even when core simulation has already overrun this tick, give one lane
-        // a rotating 0.1 ms progress slice. Each lane gets a turn every four
-        // ticks; an expired deadline must not strand cancelled map loads forever.
-        if (_enabled && available <= 0 && _spent[index] == 0 && _sequence % 4 == index)
+        // a rotating 0.1 ms progress slice. Generation and retirement keep
+        // their four-tick cadence. Other lanes get a turn every eight ticks.
+        if (_enabled && available <= 0 && _spent[index] == 0 && ProgressOrder[_sequence % ProgressOrder.Length] == kind)
             available = Math.Min(requested, Math.Max(1, Stopwatch.Frequency / 10000));
         if (available <= 0) { Deferred++; return default; }
         _running[index] = true;

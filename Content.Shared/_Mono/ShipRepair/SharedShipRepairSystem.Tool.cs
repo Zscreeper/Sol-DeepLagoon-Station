@@ -21,7 +21,10 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
     private void OnAfterInteract(Entity<ShipRepairToolComponent> ent, ref AfterInteractEvent args)
     {
         if (!args.CanReach)
+        {
+            AuditToolRepair(ent, args.User, null, default, null, 0, "rejected", "out-of-reach");
             return;
+        }
 
         var ourXform = Transform(ent);
         var clickPos = args.ClickLocation;
@@ -29,7 +32,10 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
         var grids = new List<Entity<MapGridComponent>>();
         _mapMan.FindGridsIntersecting(ourXform.MapID, Box2.CenteredAround(clickWorld, new Vector2(1.5f, 1.5f)), ref grids, false, false);
         if (grids.Count == 0 && ourXform.GridUid == null)
+        {
+            AuditToolRepair(ent, args.User, null, default, null, 0, "rejected", "no-target-grid");
             return;
+        }
 
         var targetGrid = ourXform.GridUid == null ? grids[0] : (ourXform.GridUid.Value, Comp<MapGridComponent>(ourXform.GridUid.Value));
 
@@ -37,22 +43,31 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
             && _whitelist.IsWhitelistFail(restrict.ToolWhitelist, ent))
         {
             _popup.PopupClient(Loc.GetString("ship-repair-tool-fail-whitelist"), ent, args.User, PopupType.MediumCaution);
+            AuditToolRepair(ent, args.User, targetGrid, default, null, 0, "rejected", "tool-not-allowed");
             return;
         }
 
         if (!TryComp<ShipRepairDataComponent>(targetGrid, out var repairData))
         {
             _popup.PopupClient(Loc.GetString("ship-repair-tool-no-data"), ent, args.User, PopupType.MediumCaution);
+            AuditToolRepair(ent, args.User, targetGrid, default, null, 0, "rejected", "no-blueprint");
             return;
         }
 
-        if (repairData.ShipyardLocked) return;
+        if (repairData.ShipyardLocked)
+        {
+            AuditToolRepair(ent, args.User, targetGrid, default, null, 0, "rejected", "shipyard-locked");
+            return;
+        }
 
         var gridClick = _transform.WithEntityId(clickPos, targetGrid);
         var gridIndices = _map.CoordinatesToTile(targetGrid, targetGrid.Comp, gridClick);
 
         if (!TryGetChunk(repairData, gridIndices, out var chunk))
+        {
+            AuditToolRepair(ent, args.User, targetGrid, gridIndices, null, 0, "rejected", "no-blueprint-chunk");
             return;
+        }
 
         _toRemoveIds.Clear();
         foreach (var id in ent.Comp.DoAfters)
@@ -83,6 +98,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
         var unknownOrigin = false;
         var notEnoughCharges = false;
         var mostCharges = 0;
+        int? insufficientId = null, unknownId = null, existingId = null;
         // try entity repair if we haven't done tile repair
         if (ent.Comp.EnableEntityRepair)
         {
@@ -104,7 +120,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
                 if ((spec.LocalPosition - gridClick.Position).Length() > ent.Comp.EntitySearchRadius)
                     continue;
 
-                if (!CanReconstruct(spec)) { unknownOrigin = true; continue; }
+                if (!CanReconstruct(spec)) { unknownOrigin = true; unknownId = id; continue; }
 
                 var needsRepair = true;
                 if (TryGetOriginal(spec, out var origUid))
@@ -115,6 +131,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
                     if (!ev.Handled && IsAtRepairLocation(origUid, targetGrid, spec))
                     {
                         alreadyExists = true;
+                        existingId = id;
                         continue;
                     }
                     needsRepair = ev.Repairable;
@@ -142,6 +159,7 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
 
                 var enough = !_charges.HasInsufficientCharges(ent, cost);
                 notEnoughCharges |= !enough;
+                if (!enough) insufficientId = id;
                 if (needsRepair && enough)
                 {
                     StartRepair(ent, args.User, targetGrid, gridIndices, delay, cost, id);
@@ -158,6 +176,9 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("ship-repair-lineage-unknown"), ent, args.User);
         else if (alreadyExists && _net.IsServer && ent.Comp.CheckPreExistingEntities) // else we show it once or twice depending on whether it's in PVS
             _popup.PopupEntity(Loc.GetString("ship-repair-tool-entity-exists"), ent, args.User, PopupType.SmallCaution);
+        AuditToolRepair(ent, args.User, targetGrid, gridIndices,
+            notEnoughCharges ? insufficientId : unknownOrigin ? unknownId : existingId, mostCharges, "rejected",
+            notEnoughCharges ? "insufficient-charges" : unknownOrigin ? "unknown-lineage" : alreadyExists ? "already-exists" : "no-eligible-target");
     }
 
     private void StartRepair(Entity<ShipRepairToolComponent> tool, EntityUid user, Entity<MapGridComponent> grid, Vector2i tileIndices, float delay, int cost, int? repairId = null)
@@ -192,22 +213,53 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
                 _parent.SetForceParent(effect, new EntityCoordinates(grid, _map.TileCenterToVector(grid, tileIndices)));
             }
         }
+        else
+            AuditToolRepair(tool, user, grid, tileIndices, repairId, cost, "rejected", "do-after-not-started");
     }
 
     private void OnRepairDoAfter(Entity<ShipRepairToolComponent> ent, ref ShipRepairDoAfterEvent args)
     {
         ent.Comp.DoAfters.Remove(args.DoAfter.Id);
-
-        if (args.Cancelled || args.Handled)
+        if (args.Handled)
             return;
+        using var audit = BeginToolRepairAudit(ent, args);
+        try
+        {
+            CompleteToolRepair(ent, ref args, out var outcome, out var reason, out var entity);
+            AuditToolRepair(ent, args.User, args.TargetGrid, args.TargetGridIndices, args.RepairId, args.Cost,
+                outcome, reason, entity);
+        }
+        catch
+        {
+            AuditToolRepair(ent, args.User, args.TargetGrid, args.TargetGridIndices, args.RepairId, args.Cost,
+                "failed", "exception");
+            throw;
+        }
+    }
+
+    private void CompleteToolRepair(Entity<ShipRepairToolComponent> ent, ref ShipRepairDoAfterEvent args,
+        out string outcome, out string reason, out EntityUid? restored)
+    {
+        outcome = "rejected";
+        reason = "target-grid-or-blueprint-missing";
+        restored = null;
+        if (args.Cancelled)
+        {
+            outcome = "cancelled";
+            reason = "do-after-cancelled";
+            return;
+        }
 
         if (args.TargetGrid is not { } targetGrid || !TryComp<ShipRepairDataComponent>(targetGrid, out var repairData))
             return;
+        reason = "shipyard-locked";
         if (repairData.ShipyardLocked) return;
 
+        reason = "blueprint-chunk-missing";
         if (!TryGetChunk(repairData, args.TargetGridIndices, out var chunk))
             return;
 
+        reason = "insufficient-charges";
         if (_charges.HasInsufficientCharges(ent, args.Cost))
         {
             _popup.PopupEntity(Loc.GetString("ship-repair-tool-insufficient-ammo", ("cost", args.Cost)), ent, args.User);
@@ -216,11 +268,14 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
 
         if (args.RepairId != null)
         {
+            reason = "blueprint-entity-missing";
             if (_net.IsClient || !chunk.Entities.TryGetValue(args.RepairId.Value, out var spec))
                 return;
 
+            reason = "retired-prototype";
             if (Content.Shared._DeepLagoon.Mining.LaserDrillAvailability.IsRetiredPrototype(_proto, repairData.EntityPalette[spec.ProtoIndex])) return;
 
+            reason = "target-grid-missing";
             if (!TryComp<MapGridComponent>(targetGrid, out var grid))
                 return;
 
@@ -231,13 +286,19 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
                 if (!ev.Handled)
                 {
                     var original = Transform(origUid);
+                    reason = "already-exists";
                     if (IsAtRepairLocation(origUid, targetGrid, spec)) return;
                     if (CanRestoreFragment(original, targetGrid))
                     {
+                        reason = "fragment-return-failed";
                         if (TryRestoreFragment(origUid, original, (targetGrid, grid), args.TargetGridIndices, spec))
                         {
                             _charges.UseCharges(ent, args.Cost);
                             args.Handled = true;
+                            restored = origUid;
+                            outcome = "fragment-returned";
+                            reason = "completed";
+                            OnRepairFragmentReturned(targetGrid, origUid);
                         }
 
                         return;
@@ -245,12 +306,16 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
 
                 }
                 else if (!ev.Repairable)
+                {
+                    reason = "reinstate-query-rejected";
                     return;
+                }
             }
 
             var protoId = repairData.EntityPalette[spec.ProtoIndex];
             if (!TryReconstructEntity(targetGrid, spec, protoId, out var spawned, out var error))
             {
+                reason = error;
                 _popup.PopupEntity(Loc.GetString(error), ent, args.User);
                 return;
             }
@@ -260,15 +325,28 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
 
             var dirtMsg = new RepairEntityMessage(GetNetEntity(targetGrid), args.TargetGridIndices, args.RepairId.Value, spec);
             RaiseNetworkEvent(dirtMsg);
+            restored = spawned;
+            outcome = "tool-completed";
         }
         else
         {
-            TryRepairTileTile((targetGrid, repairData), args.TargetGridIndices);
+            var before = TryComp<MapGridComponent>(targetGrid, out var tileGrid)
+                ? _map.GetTileRef(targetGrid, tileGrid, args.TargetGridIndices).Tile.TypeId : (int?) null;
+            var applied = TryRepairTileTile((targetGrid, repairData), args.TargetGridIndices);
+            var changed = applied && tileGrid != null && before != _map.GetTileRef(targetGrid, tileGrid, args.TargetGridIndices).Tile.TypeId;
+            outcome = changed ? "tile-restored" : "rejected";
+            reason = changed ? "completed" : "tile-unchanged-or-missing";
         }
 
         _charges.UseCharges(ent, args.Cost);
         args.Handled = true;
+        if (restored != null) reason = "completed";
     }
+
+    protected virtual IDisposable? BeginToolRepairAudit(EntityUid tool, ShipRepairDoAfterEvent args) => null;
+
+    protected virtual void AuditToolRepair(EntityUid tool, EntityUid user, EntityUid? grid, Vector2i indices,
+        int? repairId, int cost, string outcome, string reason, EntityUid? entity = null) { }
 
     protected virtual bool CanReconstruct(ShipRepairEntitySpecifier spec)
         => spec.RepairLineage != Guid.Empty || spec.ParkingOriginalIdentity != Guid.Empty || spec.OriginalEntity != null;
@@ -280,7 +358,9 @@ public abstract partial class SharedShipRepairSystem : EntitySystem
         return false;
     }
 
-    private bool IsAtRepairLocation(EntityUid original, EntityUid grid, ShipRepairEntitySpecifier spec)
+    protected virtual void OnRepairFragmentReturned(EntityUid grid, EntityUid original) { }
+
+    protected bool IsAtRepairLocation(EntityUid original, EntityUid grid, ShipRepairEntitySpecifier spec)
     {
         var transform = Transform(original);
         return transform.Anchored && transform.ParentUid == grid &&

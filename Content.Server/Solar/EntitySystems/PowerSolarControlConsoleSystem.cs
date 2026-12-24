@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Solar.Components;
 using Content.Server.UserInterface;
 using Content.Shared.Solar;
@@ -14,6 +15,7 @@ namespace Content.Server.Solar.EntitySystems
     [UsedImplicitly]
     internal sealed partial class PowerSolarControlConsoleSystem : EntitySystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private NFPowerSolarSystem _powerSolarSystem = default!; // Frontier: use NF variant.
         [Dependency] private UserInterfaceSystem _uiSystem = default!;
 
@@ -59,9 +61,12 @@ namespace Content.Server.Solar.EntitySystems
                 || xform.GridUid == null
                 || !TryComp(xform.GridUid, out SolarPoweredGridComponent? powerComp))
             {
+                _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Солнечные панели · сеть недоступна");
                 return;
             }
             // End Frontier
+            var previousAngle = powerComp.TargetPanelRotation;
+            var previousSpeed = powerComp.TargetPanelVelocity;
 
             if (double.IsFinite(msg.Rotation))
             {
@@ -73,6 +78,9 @@ namespace Content.Server.Solar.EntitySystems
                 degrees = Math.Clamp(degrees, -PowerSolarSystem.MaxPanelVelocityDegrees, PowerSolarSystem.MaxPanelVelocityDegrees);
                 powerComp.TargetPanelVelocity = Angle.FromDegrees(degrees); // Frontier: _powerSolarSystem<powerComp
             }
+            if (_trace.Enabled && (previousAngle != powerComp.TargetPanelRotation || previousSpeed != powerComp.TargetPanelVelocity))
+                _trace.Record(TraceKind.Action, msg.Actor, uid, xform.GridUid,
+                    detail: $"Солнечные панели · {powerComp.TargetPanelRotation.Degrees:0.##}° · {powerComp.TargetPanelVelocity.Degrees:0.##}°/с");
         }
 
     }

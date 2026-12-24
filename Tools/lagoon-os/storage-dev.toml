@@ -1,0 +1,14 @@
+# Local example only. Use separate data / archive / cache paths per instance.
+# The same base allocations are divided by 16 once by the server.
+# This leaves 4.375 GB for Drive and 625 MB for additional content.
+# Personal limits, the deposit system and gameplay rules stay unchanged.
+[lagoon]
+test_storage = true
+storage_gb = 300
+drive_gb = 70
+extra_gb = 10
+plan_rules = '{}'
+
+[deeptube]
+archive_gb = 160
+cache_gb = 35

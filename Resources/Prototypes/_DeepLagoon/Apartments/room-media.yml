@@ -1,0 +1,102 @@
+- type: entity
+  parent: BaseItem
+  id: DLLagoonRoomFrameKit
+  name: digital photo frame kit
+  description: Use this kit on a wall in your apartment to mount a Lagoon Drive photo frame.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Art/supplies.rsi
+    state: frame
+  - type: LagoonRoomMediaKit
+    kind: Frame
+
+- type: entity
+  parent: BaseItem
+  id: DLLagoonRoomTelevisionKit
+  name: wall television kit
+  description: Use this kit on a wall in your apartment to mount a DeepTube television.
+  components:
+  - type: Sprite
+    sprite: Structures/Wallmounts/flatscreentv.rsi
+    state: television_wall
+  - type: LagoonRoomMediaKit
+    kind: Television
+
+- type: entity
+  parent: BaseSign
+  id: DLLagoonRoomFrame
+  name: Lagoon Drive photo frame
+  description: Displays a photo chosen by the apartment owner.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Art/supplies.rsi
+    drawdepth: WallMountedItems
+    layers:
+    - state: frame
+    - state: canvas
+      map: [art-image]
+      visible: false
+    - state: frame
+  - type: ArtDisplay
+    drawingSize: 23, 23
+  - type: Transform
+    anchored: true
+  - type: WallMount
+    arc: 360
+  - type: ApcPowerReceiver
+    powerLoad: 5
+  - type: LagoonRoomMedia
+    kind: Frame
+  - type: DigitalCameraGallery
+    capacityBytes: 0
+  - type: ActivatableUI
+    key: enum.DigitalCameraUiKey.Key
+    singleUser: true
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Key:
+        type: DigitalCameraBoundUserInterface
+
+- type: entity
+  parent: BaseSign
+  id: DLLagoonRoomTelevision
+  name: DeepTube wall television
+  description: A wall-mounted LagoonNet television for DeepTube and music collections.
+  components:
+  - type: Sprite
+    drawdepth: WallMountedItems
+    sprite: Structures/Wallmounts/flatscreentv.rsi
+    layers:
+    - state: television_wall
+    - state: television_wallscreen
+  - type: Transform
+    anchored: true
+  - type: WallMount
+    arc: 360
+  - type: ApcPowerReceiver
+    powerLoad: 70
+  - type: LagoonRoomMedia
+    kind: Television
+  - type: DigitalCameraGallery
+    capacityBytes: 0
+  - type: ActivatableUI
+    key: enum.DigitalCameraUiKey.Key
+    singleUser: true
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Key:
+        type: DigitalCameraBoundUserInterface
+
+- type: apartmentItem
+  id: DLAptLagoonRoomFrame
+  entity: DLLagoonRoomFrameKit
+  category: Картины
+  price: 1
+
+- type: apartmentItem
+  id: DLAptLagoonRoomTelevision
+  entity: DLLagoonRoomTelevisionKit
+  category: Декор
+  price: 1

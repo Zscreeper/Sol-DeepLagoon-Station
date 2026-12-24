@@ -11,15 +11,17 @@ namespace Content.Server.Database;
 
 /// <summary>Small, private catalog; the snapshot is deliberately stored in a separate PK-addressed row.</summary>
 public sealed record PersonalStoredItem(Guid Id, string Prototype, string Name, int Quantity, int Entities,
-    string Checksum, string State = "stored", Guid Claim = default, Guid ClaimRun = default);
+    string Checksum, string State = "stored", Guid Claim = default, Guid ClaimRun = default,
+    PersonalStoredContent[]? Contents = null);
+public sealed record PersonalStoredContent(string Prototype, string Name, int Quantity);
 public sealed record PersonalStorageAccount(Guid Run, Guid Generation, long Epoch, bool Purchased = false,
-    int Capacity = 50, PersonalStoredItem[]? Items = null, Guid BoxDelivery = default, bool CrashVoucher = false,
+    int Capacity = 100, PersonalStoredItem[]? Items = null, Guid BoxDelivery = default, bool CrashVoucher = false,
     Guid RecoveryOrigin = default, Guid[]? RecoveryItems = null, bool RecoveryBoxPending = false, Guid PendingBoxClaim = default,
     bool TransactionBoxPending = false)
 {
     [System.Text.Json.Serialization.JsonIgnore] public PersonalStoredItem[] Catalog => Items ?? [];
 }
-public sealed record PersonalStorageSnapshot(PersonalStoredItem Item, string Data, int Version = 1);
+public sealed record PersonalStorageSnapshot(PersonalStoredItem Item, string Data, int Version = 1, Guid SavedRun = default);
 public sealed record PersonalStorageReceipt(Guid Request, string Kind, Guid Generation, int Profile = 0);
 public sealed record PersonalStorageUpgrades(int ExtraSlots = 0);
 
@@ -30,7 +32,7 @@ public sealed record PersonalStorageUpgrades(int ExtraSlots = 0);
 /// </summary>
 public static partial class PersonalStorageOperations
 {
-    public const int InitialCapacity = 50;
+    public const int InitialCapacity = 100;
     public const int ExpansionSlots = 10;
     public const long ExpansionCoins = 5;
     public const long PurchaseCredits = 100000;

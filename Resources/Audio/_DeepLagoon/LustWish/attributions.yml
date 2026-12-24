@@ -1,0 +1,28 @@
+- files: ["hug.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/sound/interactions/hug.ogg"
+- files: ["devicevibrator1.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/devicevibrator1.ogg"
+- files: ["devicevibrator2.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/devicevibrator2.ogg"
+- files: ["devicevibrator3.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/devicevibrator3.ogg"
+- files: ["magicwand1.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/magicwand1.ogg"
+- files: ["magicwand2.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/magicwand2.ogg"
+- files: ["magicwand3.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/sound/items/lewd/toys/magicwand3.ogg"

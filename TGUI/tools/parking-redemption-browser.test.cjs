@@ -77,6 +77,19 @@ const resources = path.resolve(__dirname, '../../Resources/Web/DeepLagoon');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     assert.doesNotMatch(await page.locator('.ShuttleParking').innerText(), /4[.,]5|модификатор|множитель/i);
+    Object.assign(place, { price: 0, returnWaitSeconds: 65 });
+    await publish();
+    assert.equal(await page.getByRole('button', { name: 'Вернуть бесплатно…', exact: true }).isDisabled(), true);
+    const sameShiftFull = page.getByRole('button', { name: 'Полный выкуп · 367799 кр.', exact: true });
+    assert.equal(await sameShiftFull.isDisabled(), false, 'Full redemption is available during the free return cooldown.');
+    await sameShiftFull.click();
+    await page.locator('.ShuttleParking__confirm').filter({ has: sameShiftFull })
+      .getByRole('button', { name: 'Подтвердить', exact: true }).click();
+    assert.deepEqual((await sent()).at(-1), { slot: 'slot', dock: 'dock', preserveUpgrades: true });
+    place.returnWaitSeconds = 0;
+    await publish();
+    assert.equal(await page.getByRole('button', { name: 'Вернуть бесплатно…', exact: true }).isDisabled(), false);
+    assert.equal(await sameShiftFull.isDisabled(), false);
     Object.assign(place, { recovering: true, paid: true, preserveUpgrades: true, price: 367799 });
     await publish();
     await page.getByRole('button', { name: 'Получить оплаченный шаттл…', exact: true }).click();

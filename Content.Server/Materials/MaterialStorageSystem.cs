@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text;
 using Content.Server.Administration.Logs;
 using Content.Shared.Materials;
 using Content.Shared.Popups;
@@ -6,19 +7,49 @@ using Content.Shared.Stacks;
 using Content.Server.Storage.Components; // Frontier
 using Content.Server.Cargo.Systems; // Frontier
 using Content.Server.Power.Components;
+using Content.Server.Cargo.Components;
+using Content.Server.Physics.Controllers;
+using Content.Shared._DeepLagoon.Salvage;
+using Content.Shared.Shuttles.Components;
+using Robust.Server.Physics;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics;
 using Content.Server.Stack;
+using Content.Server.Worldgen.Systems.Debris;
+using Content.Server._DeepLagoon.CrashRecovery;
+using Content.Server._DeepLagoon.PersonalStorage;
+using Content.Server._DeepLagoon.ShuttleParking;
+using Content.Server._DeepLagoon.SpaceEnvironment;
+using Content.Server._Mono.GridClaimer;
+using Content.Shared._NF.Shipyard.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Construction;
 using Content.Shared.Database;
+using Content.Shared.Station.Components;
 using JetBrains.Annotations;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
+using Robust.Shared.Timing;
 
 // Mono
 using Content.Shared.Destructible;
 
 namespace Content.Server.Materials;
+
+[RegisterComponent]
+public sealed partial class MiningFragmentComponent : Component;
+
+// Transient feedback belongs to the receiving silo, even if a magnet is disconnected.
+[RegisterComponent, UnsavedComponent, AutoGenerateComponentPause]
+public sealed partial class OreMagnetSummaryComponent : Component
+{
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan ShowAt;
+
+    public readonly Dictionary<(ProtoId<StackPrototype>? Stack, string? Item), long> Counts = new();
+}
 
 /// <summary>
 /// This handles <see cref="SharedMaterialStorageSystem"/>
@@ -31,6 +62,16 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StackSystem _stackSystem = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+
+    private static readonly TimeSpan OreSummaryDelay = TimeSpan.FromSeconds(3);
+    // Display order only. Other materials follow the known pairs, sorted by name.
+    private static readonly string[] OreSummaryOrder =
+    [
+        "SteelOre", "ScrapOre", "CopperOre", "LithiumOre", "GoldOre", "SilverOre",
+        "DiamondOre", "SpaceQuartz", "UraniumOre", "PlasmaOre", "BananiumOre", "BluespaceOre",
+        "Coal", "SaltOre",
+    ];
 
     public override void Initialize()
     {
@@ -40,6 +81,7 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
         SubscribeLocalEvent<MaterialStorageComponent, PriceCalculationEvent>(OnPriceCalculation); // Frontier
 
         SubscribeAllEvent<EjectMaterialMessage>(OnEjectMessage);
+        SubscribeLocalEvent<PostGridSplitEvent>(OnGridSplit);
     }
 
     private void OnDeconstructed(EntityUid uid, MaterialStorageComponent component, MachineDeconstructedEvent args)
@@ -61,6 +103,10 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
 
     // Start Frontier: add value of contents to appraisal price
     private void OnPriceCalculation(EntityUid uid, MaterialStorageComponent component, ref PriceCalculationEvent ev)
+        => ev.Price = AddLocalMaterialValue(component, ev.Price);
+
+    // Keep the existing accumulation order for sale prices. Network clients do not own the silo's stock.
+    internal double AddLocalMaterialValue(MaterialStorageComponent component, double price)
     {
         foreach (var (materialProto, amount) in component.Storage)
         {
@@ -69,8 +115,10 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
                 Log.Error("Failed to index material prototype " + materialProto);
                 continue;
             }
-            ev.Price += material.Price * amount;
+            price += material.Price * amount;
         }
+
+        return price;
     }
     // End Frontier: add value of contents to appraisal price
 
@@ -124,33 +172,124 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
         }
     }
 
+    // A fragment is salvage, not a new worldgen encounter. Do not copy the
+    // parent's generation markers, quotas, ownership or orbital tracking.
+    private void OnGridSplit(ref PostGridSplitEvent args)
+    {
+        if (IsMiningGrid(args.OldGrid, includeDebris: true))
+            EnsureComp<MiningFragmentComponent>(args.Grid);
+    }
+
+    public override bool IsOnSalePallet(EntityUid grid, EntityUid item, TransformComponent xform)
+    {
+        if (!TryComp<MapGridComponent>(grid, out var mapGrid))
+            return false;
+
+        foreach (var anchored in _spillMap.GetAnchoredEntities(grid, mapGrid, xform.Coordinates))
+        {
+            if (TryComp<CargoPalletComponent>(anchored, out var pallet) && (pallet.PalletType & BuySellType.Sell) != 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    // Only the expedition ground itself qualifies, never a visiting grid on that map.
+    protected override bool IsMiningGrid(EntityUid grid, bool includeDebris)
+    {
+        if (!HasComp<WorldgenAsteroidComponent>(grid) && !HasComp<SpaceChromiteAsteroidComponent>(grid) &&
+            !(includeDebris && (HasComp<WorldgenWreckComponent>(grid) || HasComp<SpaceBlueWreckComponent>(grid) ||
+                               HasComp<SpaceScrapPileComponent>(grid) || HasComp<MiningFragmentComponent>(grid) ||
+                               (HasComp<ExpeditionGroundComponent>(grid) && HasComp<MapComponent>(grid)))))
+            return false;
+
+        // A generated grid can later be claimed or incorporated into a station.
+        if (HasComp<StationMemberComponent>(grid) ||
+            TryComp<ClaimableGridComponent>(grid, out var claim) && claim.Claimed ||
+            HasComp<ShipOwnershipComponent>(grid) || HasComp<ShuttleDeedComponent>(grid) ||
+            HasComp<ParkingShuttleComponent>(grid) || HasComp<RecoveryShipOwnerComponent>(grid))
+            return false;
+
+        // All free grids, including raw asteroids, have ShuttleComponent.
+        return !includeDebris || !(HasComp<ShipGridLockComponent>(grid) ||
+            TryComp<PilotedShuttleComponent>(grid, out var pilots) && (pilots.ActiveSources > 0 || pilots.InputSources.Count > 0) ||
+            HasComp<FTLComponent>(grid) ||
+            HasComp<ParkingStagingSnapshotComponent>(grid) || HasComp<RecoveryShipIdentityComponent>(grid) ||
+            TryComp<JointComponent>(grid, out var joints) && joints.JointCount > 0);
+    }
+
+    private void UpdateOreMagnetSummaries()
+    {
+        var now = _gameTiming.CurTime;
+        var query = EntityQueryEnumerator<OreMagnetSummaryComponent>();
+        while (query.MoveNext(out var silo, out var summary))
+        {
+            if (now < summary.ShowAt)
+                continue;
+
+            var items = new List<(int Order, string? Name, long Count)>(summary.Counts.Count);
+            foreach (var ((stack, item), count) in summary.Counts)
+            {
+                var name = stack is { } id ? Loc.GetString(_prototypeManager.Index(id).Name) : item;
+                var order = Array.IndexOf(OreSummaryOrder, stack?.Id);
+                items.Add((order < 0 ? int.MaxValue : order, name, count));
+            }
+
+            items.Sort(static (a, b) => a.Order != b.Order
+                ? a.Order.CompareTo(b.Order)
+                : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+            var message = new StringBuilder();
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (i > 0)
+                    message.Append(i % 2 == 0 ? "\n" : "  ·  ");
+                message.Append(items[i].Name).Append(" × ").Append(items[i].Count);
+            }
+
+            RemComp(silo, summary);
+            _popup.PopupEntity(message.ToString(), silo, PopupType.Summary);
+        }
+    }
+
     public override bool TryInsertMaterialEntity(EntityUid user,
         EntityUid toInsert,
         EntityUid receiver,
         MaterialStorageComponent? storage = null,
         MaterialComponent? material = null,
-        PhysicalCompositionComponent? composition = null)
+        PhysicalCompositionComponent? composition = null,
+        bool fromOreMagnet = false)
     {
         if (!Resolve(receiver, ref storage) || !Resolve(toInsert, ref material, ref composition, false))
             return false;
         if (TryComp<ApcPowerReceiverComponent>(receiver, out var power) && !power.Powered)
             return false;
-        if (!base.TryInsertMaterialEntity(user, toInsert, receiver, storage, material, composition))
+        if (!base.TryInsertMaterialEntity(user, toInsert, receiver, storage, material, composition, fromOreMagnet))
             return false;
         _audio.PlayPvs(storage.InsertingSound, receiver);
-        _popup.PopupEntity(Loc.GetString("machine-insert-item",
-                ("user", user),
-                ("machine", receiver),
-                ("item", toInsert)),
-            receiver);
+        TryComp<StackComponent>(toInsert, out var stack);
+        var count = stack?.Count ?? 1;
+        if (fromOreMagnet)
+        {
+            // Count units across stack sizes and magnets. Only a successful transfer extends the deadline.
+            var summary = EnsureComp<OreMagnetSummaryComponent>(receiver);
+            var key = (stack?.StackTypeId, stack == null ? Name(toInsert) : null);
+            summary.Counts[key] = summary.Counts.GetValueOrDefault(key) + count;
+            summary.ShowAt = _gameTiming.CurTime + OreSummaryDelay;
+        }
+        else
+        {
+            _popup.PopupEntity(Loc.GetString("machine-insert-item",
+                    ("user", user),
+                    ("machine", receiver),
+                    ("item", toInsert)),
+                receiver);
+        }
         if (user != receiver) // Goobstation - for automation to not spam popups
             _popup.PopupEntity(Loc.GetString("machine-insert-item", ("user", user), ("machine", receiver),
                 ("item", toInsert)), receiver);
         //QueueDel(toInsert); // Frontier
 
         // Logging
-        TryComp<StackComponent>(toInsert, out var stack);
-        var count = stack?.Count ?? 1;
         _adminLogger.Add(LogType.Action,
             LogImpact.Low,
             $"{ToPrettyString(user):player} inserted {count} {ToPrettyString(toInsert):inserted} into {ToPrettyString(receiver):receiver}");
@@ -239,21 +378,22 @@ public sealed partial class MaterialStorageSystem : SharedMaterialStorageSystem
     /// </summary>
     public List<EntityUid> SpawnMultipleFromMaterial(int amount, MaterialPrototype materialProto, EntityCoordinates coordinates, out int overflowMaterial)
     {
-        overflowMaterial = 0;
-
-        if (amount <= 0 || materialProto.StackEntity == null)
+        var count = GetMaterialUnits(amount, materialProto, out overflowMaterial);
+        if (count == 0 || materialProto.StackEntity is not { } prototype)
             return new List<EntityUid>();
 
-        if (!TryGetMaterialPerSheet(materialProto, out var materialPerStack))
-            return new List<EntityUid>();
+        return _stackSystem.SpawnMultiple(prototype, count, coordinates);
+    }
 
-        var amountToSpawn = amount / materialPerStack;
-        overflowMaterial = amount - amountToSpawn * materialPerStack;
+    // Keep the existing zero overflow for materials without a physical output.
+    internal int GetMaterialUnits(int amount, MaterialPrototype material, out int overflow)
+    {
+        overflow = 0;
+        if (amount <= 0 || !TryGetMaterialPerSheet(material, out var perUnit))
+            return 0;
 
-        if (amountToSpawn == 0)
-            return new List<EntityUid>();
-
-        return _stackSystem.SpawnMultiple(materialProto.StackEntity, amountToSpawn, coordinates);
+        overflow = amount % perUnit;
+        return amount / perUnit;
     }
 
     private bool TryGetMaterialPerSheet(MaterialPrototype material, out int volume)

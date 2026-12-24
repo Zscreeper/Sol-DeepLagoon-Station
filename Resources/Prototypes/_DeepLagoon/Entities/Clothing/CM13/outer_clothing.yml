@@ -1,0 +1,5415 @@
+# Sprite attribution/license: see each RSI meta.json.
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterArmoredVest
+  name: "armored vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/armored_vest.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/armored_vest.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterBulletproofBadge
+  name: "bulletproof badge"
+  description: "A badge backed by a ballistic plate. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/bulletproof/badge.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/bulletproof/badge.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.4
+        Heat: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.8
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterBulletproofVest
+  name: "bulletproof vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/bulletproof/vest.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/bulletproof/vest.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.4
+        Heat: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.8
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterBase
+  id: DLClothingOuterDutchBandolier
+  name: "Dutch bandolier"
+  description: "Keeps spare ammunition within easy reach."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/dutch/bandolier.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/dutch/bandolier.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterDutchVest
+  name: "Dutch vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/dutch/vest.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/dutch/vest.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterIoClassic
+  name: "IO vest (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterIoDesert
+  name: "IO vest (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterIoJungle
+  name: "IO vest (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterIoSnow
+  name: "IO vest (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterIoUrban
+  name: "IO vest (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/io/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsApronDailyGrind
+  name: "Daily Grind apron"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/apron_daily_grind.rsi
+    # This apron has the same inventory icon in both positions.
+    layers:
+    - state: icon
+      map: [unfoldedLayer]
+    - state: icon
+      map: [foldedLayer]
+      visible: false
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/apron_daily_grind.rsi
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsBrown
+  name: "brown lab coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/brown.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/brown.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsCmolabcoat
+  name: "chief medical officer's lab coat"
+  description: "DeltaCorp equipment. A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/cmolabcoat.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/cmolabcoat.rsi
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsLabcoat
+  name: "lab coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/labcoat.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/labcoat.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsLong
+  name: "long lab coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/long.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/long.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsMedicalapron
+  name: "medical apron"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/medicalapron.rsi
+    # This apron has the same inventory icon in both positions.
+    layers:
+    - state: icon
+      map: [unfoldedLayer]
+    - state: icon
+      map: [foldedLayer]
+      visible: false
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/medicalapron.rsi
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsSciencecoat
+  name: "research coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/sciencecoat.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/sciencecoat.rsi
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsShort
+  name: "short lab coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/short.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/short.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterStorageFoldableBase
+  id: DLClothingOuterLabcoatsVirology
+  name: "virology coat"
+  description: "A protective layer for laboratory work, with pockets for tools and samples."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/virology.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/labcoats/virology.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2Mp
+  name: "M2 military police vest (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2MpClassic
+  name: "M2 military police vest (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2MpDesert
+  name: "M2 military police vest (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2MpJungle
+  name: "M2 military police vest (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2MpSnow
+  name: "M2 military police vest (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2MpUrban
+  name: "M2 military police vest (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/mp/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM2Officer
+  name: "M2 officer's vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/officer.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m2/officer.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35
+  name: "M35 body armor"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35Classic
+  name: "M35 vest (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35Desert
+  name: "M35 vest (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35Jungle
+  name: "M35 vest (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35Snow
+  name: "M35 vest (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM35Urban
+  name: "M35 vest (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m35/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12
+  name: "M3 B12 body armor (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12Classic
+  name: "M3 B12 body armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12Desert
+  name: "M3 B12 body armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12Jungle
+  name: "M3 B12 body armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12Snow
+  name: "M3 B12 body armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3B12Urban
+  name: "M3 B12 body armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/b12/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Ceremonial
+  name: "M3 ceremonial armor"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/ceremonial.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/ceremonial.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Co
+  name: "M3 command armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3CoClassic
+  name: "M3 command armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/classic.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3CoDesert
+  name: "M3 command armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/desert.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3CoJungle
+  name: "M3 command armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/jungle.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3CoSnow
+  name: "M3 command armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/snow.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3CoUrban
+  name: "M3 command armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/co/urban.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Eod
+  name: "M3 EOD armor (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrier
+  name: "M3 EOD carrier (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_carrier.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_carrier.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrierClassic
+  name: "M3 EOD carrier (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrierDesert
+  name: "M3 EOD carrier (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrierJungle
+  name: "M3 EOD carrier (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrierSnow
+  name: "M3 EOD carrier (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodCarrierUrban
+  name: "M3 EOD carrier (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/carrier/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPaddedClassic
+  name: "M3 EOD padded armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPaddedDesert
+  name: "M3 EOD padded armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPaddedJungle
+  name: "M3 EOD padded armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPaddedSnow
+  name: "M3 EOD padded armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPaddedUrban
+  name: "M3 EOD padded armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padded/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadless
+  name: "M3 EOD armor without pads (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_padless.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_padless.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadlessClassic
+  name: "M3 EOD armor without pads (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadlessDesert
+  name: "M3 EOD armor without pads (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadlessJungle
+  name: "M3 EOD armor without pads (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadlessSnow
+  name: "M3 EOD armor without pads (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodPadlessUrban
+  name: "M3 EOD armor without pads (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/padless/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidged
+  name: "M3 EOD ridged armor (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_ridged.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_ridged.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidgedClassic
+  name: "M3 EOD ridged armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidgedDesert
+  name: "M3 EOD ridged armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidgedJungle
+  name: "M3 EOD ridged armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidgedSnow
+  name: "M3 EOD ridged armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodRidgedUrban
+  name: "M3 EOD ridged armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/ridged/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkull
+  name: "M3 EOD skull armor (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_skull.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_skull.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkullClassic
+  name: "M3 EOD skull armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkullDesert
+  name: "M3 EOD skull armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkullJungle
+  name: "M3 EOD skull armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkullSnow
+  name: "M3 EOD skull armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSkullUrban
+  name: "M3 EOD skull armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/skull/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmooth
+  name: "M3 EOD smooth armor (universal)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_smooth.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod_smooth.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmoothClassic
+  name: "M3 EOD smooth armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmoothDesert
+  name: "M3 EOD smooth armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmoothJungle
+  name: "M3 EOD smooth armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmoothSnow
+  name: "M3 EOD smooth armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3EodSmoothUrban
+  name: "M3 EOD smooth armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/eod/smooth/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightCommandingOfficerClassic
+  name: "M3 extra-light command armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/classic.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightCommandingOfficerDesert
+  name: "M3 extra-light command armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/desert.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightCommandingOfficerJungle
+  name: "M3 extra-light command armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/jungle.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightCommandingOfficerSnow
+  name: "M3 extra-light command armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/snow.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightCommandingOfficerUrban
+  name: "M3 extra-light command armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/commanding_officer/urban.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightMp
+  name: "M3 extra-light military police armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/mp.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/mp.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightOfficerClassicJungle
+  name: "M3 extra-light officer's armor (classic, jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/officer/classic_jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/officer/classic_jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightOfficerDesertSnowUrban
+  name: "M3 extra-light officer's armor (desert, winter, urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/officer/desert_snow_urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/officer/desert_snow_urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightStandardClassic
+  name: "M3 extra-light armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightStandardDesert
+  name: "M3 extra-light armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightStandardJungle
+  name: "M3 extra-light armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightStandardSnow
+  name: "M3 extra-light armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ExtraLightStandardUrban
+  name: "M3 extra-light armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/extra_light/standard/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4
+  name: "M3 G4 body armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4Classic
+  name: "M3 G4 body armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4Desert
+  name: "M3 G4 body armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4Jungle
+  name: "M3 G4 body armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4Snow
+  name: "M3 G4 body armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3G4Urban
+  name: "M3 G4 body armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/g4/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Light
+  name: "M3 light armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrier
+  name: "M3 light carrier (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_carrier.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_carrier.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrierClassic
+  name: "M3 light carrier (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrierDesert
+  name: "M3 light carrier (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrierJungle
+  name: "M3 light carrier (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrierSnow
+  name: "M3 light carrier (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightCarrierUrban
+  name: "M3 light carrier (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/carrier/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPaddedClassic
+  name: "M3 light padded armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPaddedDesert
+  name: "M3 light padded armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPaddedJungle
+  name: "M3 light padded armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPaddedSnow
+  name: "M3 light padded armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPaddedUrban
+  name: "M3 light padded armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padded/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadless
+  name: "M3 light armor without pads (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_padless.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_padless.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadlessClassic
+  name: "M3 light armor without pads (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadlessDesert
+  name: "M3 light armor without pads (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadlessJungle
+  name: "M3 light armor without pads (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadlessSnow
+  name: "M3 light armor without pads (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightPadlessUrban
+  name: "M3 light armor without pads (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/padless/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidged
+  name: "M3 light ridged armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_ridged.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_ridged.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidgedClassic
+  name: "M3 light ridged armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidgedDesert
+  name: "M3 light ridged armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidgedJungle
+  name: "M3 light ridged armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidgedSnow
+  name: "M3 light ridged armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightRidgedUrban
+  name: "M3 light ridged armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/ridged/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkull
+  name: "M3 light skull armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_skull.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_skull.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkullClassic
+  name: "M3 light skull armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkullDesert
+  name: "M3 light skull armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkullJungle
+  name: "M3 light skull armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkullSnow
+  name: "M3 light skull armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSkullUrban
+  name: "M3 light skull armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/skull/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmooth
+  name: "M3 light smooth armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_smooth.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light_smooth.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmoothClassic
+  name: "M3 light smooth armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmoothDesert
+  name: "M3 light smooth armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmoothJungle
+  name: "M3 light smooth armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmoothSnow
+  name: "M3 light smooth armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3LightSmoothUrban
+  name: "M3 light smooth armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/light/smooth/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3OfficerClassic
+  name: "M3 officer's armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/classic.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3OfficerDesert
+  name: "M3 officer's armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/desert.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3OfficerJungle
+  name: "M3 officer's armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/jungle.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3OfficerSnow
+  name: "M3 officer's armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/snow.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3OfficerUrban
+  name: "M3 officer's armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/officer/urban.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Scout
+  name: "M3 scout armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ScoutClassic
+  name: "M3 scout armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ScoutDesert
+  name: "M3 scout armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ScoutJungle
+  name: "M3 scout armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ScoutSnow
+  name: "M3 scout armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3ScoutUrban
+  name: "M3 scout armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/scout/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Standard
+  name: "M3 standard armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrier
+  name: "M3 standard carrier (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_carrier.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_carrier.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrierClassic
+  name: "M3 standard carrier (classic)"
+  description: "DeltaCorp equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrierDesert
+  name: "M3 standard carrier (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrierJungle
+  name: "M3 standard carrier (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrierSnow
+  name: "M3 standard carrier (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardCarrierUrban
+  name: "M3 standard carrier (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/carrier/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPaddedClassic
+  name: "M3 standard padded armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPaddedDesert
+  name: "M3 standard padded armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPaddedJungle
+  name: "M3 standard padded armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPaddedSnow
+  name: "M3 standard padded armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPaddedUrban
+  name: "M3 standard padded armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padded/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadless
+  name: "M3 standard armor without pads (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_padless.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_padless.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadlessClassic
+  name: "M3 standard armor without pads (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadlessDesert
+  name: "M3 standard armor without pads (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadlessJungle
+  name: "M3 standard armor without pads (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadlessSnow
+  name: "M3 standard armor without pads (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardPadlessUrban
+  name: "M3 standard armor without pads (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/padless/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidged
+  name: "M3 standard ridged armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_ridged.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_ridged.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidgedClassic
+  name: "M3 standard ridged armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidgedDesert
+  name: "M3 standard ridged armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidgedJungle
+  name: "M3 standard ridged armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidgedSnow
+  name: "M3 standard ridged armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardRidgedUrban
+  name: "M3 standard ridged armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/ridged/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkull
+  name: "M3 standard skull armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_skull.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_skull.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkullClassic
+  name: "M3 standard skull armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkullDesert
+  name: "M3 standard skull armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkullJungle
+  name: "M3 standard skull armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkullSnow
+  name: "M3 standard skull armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSkullUrban
+  name: "M3 standard skull armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/skull/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmooth
+  name: "M3 standard smooth armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_smooth.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard_smooth.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmoothClassic
+  name: "M3 standard smooth armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmoothDesert
+  name: "M3 standard smooth armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmoothJungle
+  name: "M3 standard smooth armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmoothSnow
+  name: "M3 standard smooth armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3StandardSmoothUrban
+  name: "M3 standard smooth armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/standard/smooth/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3T
+  name: "M3 T body armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TClassic
+  name: "M3 T body armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TDesert
+  name: "M3 T body armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TJungle
+  name: "M3 T body armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TSnow
+  name: "M3 T body armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TUrban
+  name: "M3 T body armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/t/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TankerClassic
+  name: "M3 tanker armor (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TankerDesert
+  name: "M3 tanker armor (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TankerJungle
+  name: "M3 tanker armor (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TankerSnow
+  name: "M3 tanker armor (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3TankerUrban
+  name: "M3 tanker armor (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/tanker/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3UnM1BodyArmor
+  name: "M3 UN M1 body armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/un_m1_body_armor.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/un_m1_body_armor.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.4
+        Heat: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.8
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Vl
+  name: "M3 VL body armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlFlak
+  name: "M3 VL flak armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_flak.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_flak.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynCamo
+  name: "M3 VL synthetic armor (camouflage)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_syn_camo.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_syn_camo.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynthClassic
+  name: "M3 VL synthetic armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynthDesert
+  name: "M3 VL synthetic armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynthJungle
+  name: "M3 VL synthetic armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynthSnow
+  name: "M3 VL synthetic armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3VlSynthUrban
+  name: "M3 VL synthetic armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/vl_synth/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Warden
+  name: "M3 warden's armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WardenClassic
+  name: "M3 warden's armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WardenDesert
+  name: "M3 warden's armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WardenJungle
+  name: "M3 warden's armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WardenSnow
+  name: "M3 warden's armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WardenUrban
+  name: "M3 warden's armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/warden/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3Wo
+  name: "M3 WO body armor (universal)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WoClassic
+  name: "M3 WO body armor (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WoDesert
+  name: "M3 WO body armor (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WoJungle
+  name: "M3 WO body armor (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WoSnow
+  name: "M3 WO body armor (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM3WoUrban
+  name: "M3 WO body armor (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m3/wo/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4
+  name: "M4 body armor"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4Classic
+  name: "M4 vest (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4Desert
+  name: "M4 vest (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4Jungle
+  name: "M4 vest (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4Snow
+  name: "M4 vest (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterM4Urban
+  name: "M4 vest (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/m4/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMarsoc
+  name: "MARSOC vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/marsoc.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/marsoc.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66a
+  name: "ML66A body armor"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66aClassic
+  name: "ML66A vest (classic)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66aDesert
+  name: "ML66A vest (desert)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66aJungle
+  name: "ML66A vest (jungle)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66aSnow
+  name: "ML66A vest (winter)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterMl66aUrban
+  name: "ML66A vest (urban)"
+  description: "Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/ml66a/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterOldRiot
+  name: "old riot vest"
+  description: "Riot protection against blunt impacts and slashes. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/old_riot.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/old_riot.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.4
+        Slash: 0.4
+        Piercing: 0.7
+        Heat: 0.9
+        Caustic: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.9
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilot
+  name: "pilot's vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilotClassic
+  name: "pilot's vest (classic)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/classic.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilotDesert
+  name: "pilot's vest (desert)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/desert.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilotJungle
+  name: "pilot's vest (jungle)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/jungle.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilotSnow
+  name: "pilot's vest (winter)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/snow.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPilotUrban
+  name: "pilot's vest (urban)"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pilot/urban.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcBulletproof
+  name: "bulletproof PMC vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/bulletproof.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/bulletproof.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.4
+        Heat: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.8
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcCommando
+  name: "PMC commando vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/commando.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/commando.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcCorporate
+  name: "corporate PMC vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/corporate.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/corporate.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcCorporateLead
+  name: "senior corporate PMC vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/corporate_lead.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/corporate_lead.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcDirector
+  name: "PMC director's vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/director.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/director.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcEngineer
+  name: "PMC engineer's vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/engineer.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/engineer.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcHeavy
+  name: "heavy PMC vest"
+  description: "WhiteGroup equipment. Heavy armor against gunfire and blasts. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/heavy.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/heavy.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.6
+        Slash: 0.6
+        Piercing: 0.5
+        Heat: 0.7
+        Caustic: 0.75
+  - type: ExplosionResistance
+    damageCoefficient: 0.7
+  - type: StaminaDamageResistance
+    coefficient: 0.1
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcOfficer
+  name: "PMC officer's vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/officer.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/officer.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcPmc
+  name: "standard PMC vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/pmc.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/pmc.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPmcSniper
+  name: "PMC sniper vest"
+  description: "WhiteGroup equipment. Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/sniper.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/pmc/sniper.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterPress
+  name: "press vest"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/press.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/press.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterRiot
+  name: "riot vest"
+  description: "Riot protection against blunt impacts and slashes. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/riot.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/riot.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.4
+        Slash: 0.4
+        Piercing: 0.7
+        Heat: 0.9
+        Caustic: 0.9
+  - type: ExplosionResistance
+    damageCoefficient: 0.9
+  - type: StaminaDamageResistance
+    coefficient: 0.2
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: DLClothingOuterSecurityArmor
+  name: "security armor"
+  description: "Protection against gunfire and shrapnel. Reduces walking and running speed by 10%."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/security_armor.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/OuterClothing/security_armor.rsi
+  - type: ClothingSpeedModifier
+    walkModifier: 0.9
+    sprintModifier: 0.9

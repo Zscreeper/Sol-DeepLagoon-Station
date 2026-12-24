@@ -135,24 +135,23 @@ public sealed partial class VoyageSystem
             else
             {
                 order = Orders().FirstOrDefault(o => o.View.Id == group[0].Order && o.View.Destination == sector) ?? throw new InvalidOperationException("Заказ уже недоступен");
+                order = PersonalOrder(order, user, account.Profile, requireAgreement: true);
+                order = PriceActualCargo(console, order, Math.Max(replacement, crewType.Cost), reservedGoods);
                 if (!_cargo.PlanVoyageCargo(console, order.Prototype, out var materials, reservedGoods)) throw new InvalidOperationException("На поддонах недостаточно груза для «" + order.View.Manifest + "»");
                 foreach (var (item, units) in materials) reservedGoods[item] = reservedGoods.GetValueOrDefault(item) + units;
-                var pricing = EntityManager.System<PricingSystem>();
-                var appraisal = materials.Sum(p => pricing.GetPrice(p.Key) * p.Value /
-                    (TryComp<StackComponent>(p.Key, out var stack) ? Math.Max(1, stack.Count) : 1));
+                var appraisal = _cargo.AppraiseVoyageCargo(console, materials);
                 goods = (long)Math.Clamp(Math.Ceiling(double.IsFinite(appraisal) ? appraisal : 0), 0, int.MaxValue);
-                var margin = Math.Max(1000, goods * .15 + duration / 60000d * 25);
-                reward = Math.Max(order.View.Reward, (long)Math.Ceiling((goods + crewAllowance + margin) / Math.Max(.05, 1 - risk)));
+                reward = order.View.Reward;
                 if (reward > int.MaxValue) throw new InvalidOperationException("Заказ превышает допустимый бюджет рейса");
                 manifest = order.View.Manifest;
                 expected += (long)Math.Floor((1 - risk) * reward - goods - crewAllowance);
             }
             goodsTotal = checked(goodsTotal + goods);
             var now = Now;
-            jobs.Add(new(Guid.NewGuid(), user, account.Profile, account.Slot, crew.Id, order?.View.Id ?? "", sector, origin, path, manifest,
+            jobs.Add(WithContact(new(Guid.NewGuid(), user, account.Profile, account.Slot, crew.Id, order?.View.Id ?? "", sector, origin, path, manifest,
                 reward, (byte)(order?.Payer ?? Content.Shared._NF.Bank.Components.SectorBankAccount.Invalid), now, now + duration, now + duration * 2, false,
                 Cycle: _world.Cycle, Kind: imports ? 2 : 0, Product: cargo?.FirstOrDefault()?.Prototype ?? "", Quantity: cargo?.Sum(l => l.Quantity) ?? 0,
-                PurchaseCost: cost, LegRisk: _world.Risk(path, now, crew.Level, false), Cargo: cargo));
+                PurchaseCost: cost, LegRisk: _world.Risk(path, now, crew.Level, false), Cargo: cargo), order));
             orders.Add(order);
             views.Add(new(sector, node.Name, manifest, crewType.Name, crew.Level, duration * 2 / 1000d, risk, cost, reward, goods));
         }
@@ -190,8 +189,7 @@ public sealed partial class VoyageSystem
             foreach (var launch in work.Works)
             {
                 _jobs.TryAdd(launch.Job.Id, launch.Job);
-                if (launch.Order is { } order) _bounties[launch.Job.Id] = (order.Station, order.Data);
-                if (launch.Job.Kind == 2) _arrivalConsoles[launch.Job.Id] = work.Quote.Console;
+                RecordLaunchFunding(launch);
                 QueueDel(launch.Escrow);
             }
             _lastCartCommitted[(work.Quote.User, work.Quote.Profile)] = work.Quote.Id;

@@ -1,0 +1,30 @@
+[Unit]
+Description=Deep Lagoon read-only reconstruction viewer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dl-evidence
+Group=dl-evidence
+WorkingDirectory=/opt/deeplagoon-evidence
+EnvironmentFile=/etc/deeplagoon/evidence.env
+ExecStart=/opt/deeplagoon-evidence/venv/bin/python -B evidence.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

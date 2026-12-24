@@ -44,16 +44,16 @@ public sealed partial class VoyagePrototypeWindow
         if (_cartPending) return;
         var key = _selected + ":" + product.Id;
         var quantity = Math.Min(5, (_importCart.GetValueOrDefault(key)?.Line.Quantity ?? 0) + _supplyAmount.Value);
-        if (!_importCart.ContainsKey(key) && _importCart.Count >= 32) { _result.Text = "Не более 32 позиций в корзине"; return; }
+        if (!_importCart.ContainsKey(key) && _importCart.Count >= 32) { SetResult("Не более 32 позиций в корзине"); return; }
         _importCart[key] = new(new(_selected, product.Id, "", quantity), product.Name, product.Prototype);
-        CartChanged(); _result.Text = "Добавлено в корзину закупок";
+        CartChanged(); SetResult("Добавлено в корзину закупок");
     }
     private void AddDelivery(VoyageOrder order)
     {
         if (_cartPending) return;
-        if (!_deliveryCart.ContainsKey(order.Id) && _deliveryCart.Count >= 8) { _result.Text = "Не более восьми доставок в корзине"; return; }
+        if (!_deliveryCart.ContainsKey(order.Id) && _deliveryCart.Count >= 8) { SetResult("Не более восьми доставок в корзине"); return; }
         _deliveryCart[order.Id] = new(new(_selected, "", order.Id), Model.Manifests.GetValueOrDefault(order.Id, order.Name), order.Prototype);
-        CartChanged(); _result.Text = "Добавлено в корзину доставок"; RenderOrders();
+        CartChanged(); SetResult("Добавлено в корзину доставок"); RenderOrders();
     }
     private void RenderBaskets()
     {
@@ -75,12 +75,13 @@ public sealed partial class VoyagePrototypeWindow
             }
         }
         _details.SetTabTitle(4, "Корзины · " + (_importCart.Count + _deliveryCart.Count));
+        RefreshSectionTabs();
     }
     private void QuoteBasket(bool imports)
     {
         if (Console is not { } console || _cartPending) return;
         var cart = imports ? _importCart : _deliveryCart;
-        if (cart.Count == 0) { _result.Text = "Корзина пуста"; return; }
+        if (cart.Count == 0) { SetResult("Корзина пуста"); return; }
         _waitingCart = true; _waitingImports = imports; _quotedVersion = _cartVersion;
         _requestedCart = Guid.NewGuid();
         Request?.Invoke(new() { Console = console, Action = imports ? VoyageAction.QuoteImportCart : VoyageAction.QuoteDeliveryCart,
@@ -138,7 +139,7 @@ public sealed partial class VoyagePrototypeWindow
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _cartConfirmation?.Close(); _cartConfirmation = null; }
+        if (disposing) { CloseContact(); CloseFlightSetup(); CloseCrewDismissal(); _cartConfirmation?.Close(); _cartConfirmation = null; }
         base.Dispose(disposing);
     }
 }

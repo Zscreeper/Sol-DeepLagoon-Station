@@ -33,21 +33,24 @@ public sealed partial class BountyEntry : BoxContainer
             return;
 
         var items = new List<string>();
-        foreach (var entry in bountyPrototype.Entries)
+        foreach (var entry in Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(bountyPrototype))
         {
             items.Add(Loc.GetString("bounty-console-manifest-entry",
                 ("amount", entry.Amount),
                 ("item", Loc.GetString(entry.Name))));
         }
         ManifestLabel.SetMarkup(Loc.GetString("bounty-console-manifest-label", ("item", string.Join(", ", items))));
-        RewardLabel.SetMarkup(BountyPresentation.Reward(_prototype, bountyPrototype, bounty.FundedReward));
+        RewardLabel.SetMarkup(BountyPresentation.Reward(_prototype, bountyPrototype, bounty.FundedReward, bounty.Instance, bounty.VoyageReward));
         if (bounty.FundedReward >= 0 && bounty.FoodAccount != Content.Shared._NF.Bank.Components.SectorBankAccount.Invalid)
         {
             FundingLabel.SetMarkup(Loc.GetString("dl-economy-food-customer",
                 ("customer", Loc.GetString($"ledger-tab-{bounty.FoodAccount}"))));
             FundingLabel.Visible = true;
         }
-        DescriptionLabel.SetMarkup(Loc.GetString("bounty-console-description-label", ("description", Loc.GetString(bountyPrototype.Description))));
+        var story = Content.Shared._DeepLagoon.Voyages.VoyageOrderStories.Select(bountyPrototype, bounty.Instance);
+        var description = story == null ? Loc.GetString(bountyPrototype.Description) :
+            Loc.GetString("dl-voyage-story-" + story.Id + "-title") + "\n" + Loc.GetString("dl-voyage-story-" + story.Id + "-description");
+        DescriptionLabel.SetMarkup(Loc.GetString("bounty-console-description-label", ("description", description)));
         IdLabel.SetMarkup(Loc.GetString("bounty-console-id-label", ("id", bounty.Id)));
 
         PrintButton.OnPressed += _ => OnLabelButtonPressed?.Invoke();

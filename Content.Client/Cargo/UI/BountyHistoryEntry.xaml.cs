@@ -23,7 +23,7 @@ public sealed partial class BountyHistoryEntry : BoxContainer
             return;
 
         var items = new List<string>();
-        foreach (var entry in bountyPrototype.Entries)
+        foreach (var entry in Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(bountyPrototype))
         {
             items.Add(Loc.GetString("bounty-console-manifest-entry",
                 ("amount", entry.Amount),
@@ -31,7 +31,7 @@ public sealed partial class BountyHistoryEntry : BoxContainer
         }
 
         ManifestLabel.SetMarkup(Loc.GetString("bounty-console-manifest-label", ("item", string.Join(", ", items))));
-        RewardLabel.SetMarkup(BountyPresentation.Reward(_prototype, bountyPrototype, bounty.FundedReward));
+        RewardLabel.SetMarkup(BountyPresentation.Reward(_prototype, bountyPrototype, bounty.FundedReward, bounty.Instance, bounty.VoyageReward));
         IdLabel.SetMarkup(Loc.GetString("bounty-console-id-label", ("id", bounty.Id)));
 
         TimestampLabel.SetMarkup(bounty.Timestamp.ToString(@"hh\:mm\:ss"));

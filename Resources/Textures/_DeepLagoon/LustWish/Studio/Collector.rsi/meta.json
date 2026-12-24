@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'milking_pink_off'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | low: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'milking_pink_low'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | medium: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'milking_pink_medium'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | high: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'milking_pink_hard'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | kit: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'milkbuild_pink'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | level1: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'indicator_low'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | level2: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'indicator_medium'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | level3: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_structures/milking_machine.dmi (state 'indicator_high'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "low",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "medium",
+      "delays": [
+        [
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ]
+      ]
+    },
+    {
+      "name": "high",
+      "delays": [
+        [
+          0.06,
+          0.06,
+          0.06,
+          0.06,
+          0.06,
+          0.06,
+          0.06,
+          0.06
+        ]
+      ]
+    },
+    {
+      "name": "kit"
+    },
+    {
+      "name": "level1"
+    },
+    {
+      "name": "level2"
+    },
+    {
+      "name": "level3"
+    }
+  ]
+}

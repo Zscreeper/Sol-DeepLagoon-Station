@@ -7,6 +7,7 @@
                 <Label Text="{Loc 'dl-options-interface'}" StyleClasses="LabelKeyText" />
                 <ui:OptionDropDown Name="DropDownInterfaceStyle" Title="{Loc 'dl-ui-style-title'}" />
                 <RichTextLabel Text="{Loc 'dl-ui-style-hint'}" />
+                <ui:OptionDropDown Name="CharacterEditorStyle" Title="{Loc 'dl-editor-style-title'}" />
                 <CheckBox Name="VanillaChat" Text="{Loc 'ui-options-vanilla-chat'}" />
                 <CheckBox Name="LobbyAnimatedBackgroundCheckBox" Text="{Loc 'deeplagoon-options-lobby-animation'}"
                           ToolTip="{Loc 'deeplagoon-options-lobby-animation-tooltip'}" />
@@ -18,8 +19,8 @@
                                  ToolTip="{Loc 'dl-options-prediction-strength-tooltip'}" />
                 <ui:OptionSlider Name="PredictionLagSlider" Title="{Loc 'dl-options-prediction-lag'}"
                                  ToolTip="{Loc 'dl-options-prediction-lag-tooltip'}" />
-                <ui:OptionSlider Name="PredictionSmoothingSlider" Title="{Loc 'dl-options-prediction-smoothing'}"
-                                 ToolTip="{Loc 'dl-options-prediction-smoothing-tooltip'}" />
+                <CheckBox Name="InterpolateStatesCheckBox" Text="{Loc 'dl-options-state-interpolation'}"
+                                 ToolTip="{Loc 'dl-options-state-interpolation-tooltip'}" />
 
                 <Label Text="{Loc 'dl-options-graphics'}" StyleClasses="LabelKeyText" />
                 <CheckBox Name="LightBloomCheckBox" Text="{Loc 'ui-options-light-bloom'}" />

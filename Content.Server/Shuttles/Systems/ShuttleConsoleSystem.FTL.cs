@@ -1,9 +1,12 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Power.EntitySystems; // Mono
+using Content.Server.Salvage;
 using Content.Server.Shuttles.Components;
 using Content.Server._DeepLagoon.SpaceEnvironment;
 using Content.Server.Shuttles.Events;
 using Content.Shared._Mono.Ships;
 using Content.Shared.Popups;
+using Content.Shared.Salvage.Expeditions;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Events;
 using Content.Shared.Shuttles.UI.MapObjects;
@@ -19,6 +22,7 @@ namespace Content.Server.Shuttles.Systems;
 public sealed partial class ShuttleConsoleSystem
 {
     private SharedMapSystem _mapManager => Robust.Shared.IoC.IoCManager.Resolve<Robust.Shared.GameObjects.IEntityManager>().System<SharedMapSystem>();
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
     private const float ShuttleFTLRange = 1536f; // Mono 512 -> 1536
@@ -73,13 +77,14 @@ public sealed partial class ShuttleConsoleSystem
         // Check target exists
         if (!_shuttle.CanFTLBeacon(nCoordinates))
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, beaconEnt, detail: "FTL · маяк недоступен");
             return;
         }
 
         var angle = args.Angle.Reduced();
         var targetCoordinates = new EntityCoordinates(targetXform.MapUid!.Value, _transform.GetWorldPosition(targetXform));
 
-        ConsoleFTL(ent, targetCoordinates, angle, targetXform.MapID);
+        ConsoleFTL(ent, targetCoordinates, angle, targetXform.MapID, args.Actor);
     }
 
     private void OnPositionFTLMessage(Entity<ShuttleConsoleComponent> entity, ref ShuttleConsoleFTLPositionMessage args)
@@ -89,12 +94,26 @@ public sealed partial class ShuttleConsoleSystem
         // If it's beacons only block all position messages.
         if (!Exists(mapUid) || _shuttle.IsBeaconMap(mapUid))
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, entity.Owner, detail: "FTL · точка назначения недоступна");
             return;
         }
 
         var targetCoordinates = new EntityCoordinates(mapUid, args.Coordinates.Position);
         var angle = args.Angle.Reduced();
-        ConsoleFTL(entity, targetCoordinates, angle, args.Coordinates.MapId);
+        ConsoleFTL(entity, targetCoordinates, angle, args.Coordinates.MapId, args.Actor);
+    }
+
+    private void OnFinishExpeditionMessage(Entity<ShuttleConsoleComponent> entity, ref FinishSalvageMessage args)
+    {
+        if (GetDroneConsole(entity.Owner) is not { } console ||
+            !_xformQuery.TryGetComponent(console, out var transform) || transform.GridUid is not { } shuttle ||
+            !TryComp<ShuttleComponent>(shuttle, out var component) || !component.Enabled)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, entity.Owner, detail: "Возврат · корабль недоступен");
+            return;
+        }
+
+        EntityManager.System<SalvageSystem>().TryFinishOutpostExpedition(shuttle, args.Actor);
     }
 
     private void GetBeacons(ref List<ShuttleBeaconObject>? beacons)
@@ -153,7 +172,7 @@ public sealed partial class ShuttleConsoleSystem
     /// <summary>
     /// Handles shuttle console FTLs.
     /// </summary>
-    private void ConsoleFTL(Entity<ShuttleConsoleComponent> ent, EntityCoordinates targetCoordinates, Angle targetAngle, MapId targetMap)
+    private void ConsoleFTL(Entity<ShuttleConsoleComponent> ent, EntityCoordinates targetCoordinates, Angle targetAngle, MapId targetMap, EntityUid actor)
     {
         var consoleUid = GetDroneConsole(ent.Owner);
 
@@ -171,7 +190,9 @@ public sealed partial class ShuttleConsoleSystem
         // Check shuttle can even FTL
         if (!_shuttle.CanFTL(shuttleUid.Value, out var reason))
         {
-            // TODO: Session popup
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: reason ?? "FTL недоступен");
+            if (!string.IsNullOrEmpty(reason))
+                _popup.PopupCursor(reason, actor, PopupType.MediumCaution);
             return;
         }
 
@@ -179,22 +200,41 @@ public sealed partial class ShuttleConsoleSystem
         if (Transform(shuttleUid.Value).MapID != targetMap && _mapSystem.TryGetMap(targetMap, out var researchMap) &&
             HasComp<Content.Server._DeepLagoon.Voyages.SectorExpeditionMapComponent>(researchMap))
         {
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: "FTL · требуется заявка на экспедицию");
             _popup.PopupEntity("Для перелёта в исследовательский сектор возьмите заявку в консоли экспедиций", ent.Owner, PopupType.Medium);
             return;
         }
         // Check shuttle can FTL to this target.
         if (!_shuttle.CanFTLTo(shuttleUid.Value, targetMap, ent))
         {
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: "FTL · сектор недоступен");
             return;
         }
 
-        targetCoordinates = _shuttle.ClampCoordinatesToFTLRange(shuttleUid.Value, targetCoordinates);
+        var expeditionReturn = _shuttle.TryGetOutpostExpeditionReturn(shuttleUid.Value, out var returnCoordinates, out var returnAngle);
+        if (expeditionReturn)
+        {
+            // A normal-map request is an early return, not a way to select a new landing point.
+            if (_transform.GetMap(returnCoordinates) != _mapSystem.GetMap(targetMap))
+                return;
+
+            if (_shuttle.GetFTLRange(shuttleUid.Value) <= 0f)
+                return;
+
+            targetCoordinates = returnCoordinates;
+            targetAngle = returnAngle;
+        }
+        else
+        {
+            targetCoordinates = _shuttle.ClampCoordinatesToFTLRange(shuttleUid.Value, targetCoordinates);
+        }
 
         var sectorDestination = _transform.ToMapCoordinates(targetCoordinates);
         if (_mapSystem.TryGetMap(sectorDestination.MapId, out var sectorMap)
             && EntityManager.System<Content.Server._DeepLagoon.SpaceEnvironment.SpaceEnvironmentSystem>()
                 .BlocksFtl(sectorMap.Value, sectorDestination.Position))
         {
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: "FTL · опасная зона", to: sectorDestination);
             _popup.PopupEntity(Loc.GetString("space-environment-ftl-blocked"), ent.Owner, PopupType.Medium);
             return;
         }
@@ -202,8 +242,10 @@ public sealed partial class ShuttleConsoleSystem
         List<ShuttleExclusionObject>? exclusions = null;
         GetExclusions(ref exclusions);
 
-        if (!_shuttle.FTLFree(shuttleUid.Value, targetCoordinates, targetAngle, exclusions))
+        // Expedition returns use the same hull-aware arrival search as timed evacuation.
+        if (!expeditionReturn && !_shuttle.FTLFree(shuttleUid.Value, targetCoordinates, targetAngle, exclusions))
         {
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: "FTL · место прибытия недоступно", to: sectorDestination);
             return;
         }
 
@@ -240,6 +282,7 @@ public sealed partial class ShuttleConsoleSystem
             if (distanceSquared > blockingRange * blockingRange)
                 continue;
 
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, console, "FTL · рядом другой корабль", to: sectorDestination);
             _popup.PopupEntity(Loc.GetString("shuttle-ftl-proximity"), ent.Owner, PopupType.Medium);
             _audio.PlayPvs(new SoundPathSpecifier("/Audio/Machines/custom_deny.ogg"), ent.Owner);
             UpdateConsoles(shuttleUid.Value);
@@ -247,7 +290,9 @@ public sealed partial class ShuttleConsoleSystem
         }
 
         // Client sends the "adjusted" coordinates and we adjust it back to get the actual transform coordinates.
-        var adjustedCoordinates = targetCoordinates.Offset(targetAngle.RotateVec(-shuttlePhysics.LocalCenter));
+        var adjustedCoordinates = expeditionReturn
+            ? targetCoordinates
+            : targetCoordinates.Offset(targetAngle.RotateVec(-shuttlePhysics.LocalCenter));
 
         var tagEv = new FTLTagEvent();
         RaiseLocalEvent(shuttleUid.Value, ref tagEv);
@@ -260,8 +305,12 @@ public sealed partial class ShuttleConsoleSystem
                 drive,
                 out var massAdjustedStartupTime,
                 out var massAdjustedHyperSpaceTime);
-            _shuttle.FTLToCoordinates(shuttleUid.Value, shuttleComp, adjustedCoordinates, targetAngle, massAdjustedStartupTime, massAdjustedHyperSpaceTime);
+            _trace.Record(TraceKind.Action, actor, ent.Owner, shuttleUid, detail: "FTL · команда на прыжок", from: shuttleCoordinates, to: sectorDestination);
+            _shuttle.FTLToCoordinates(shuttleUid.Value, shuttleComp, adjustedCoordinates, targetAngle, massAdjustedStartupTime, massAdjustedHyperSpaceTime,
+                safeExpeditionReturn: expeditionReturn);
         }
+        else
+            _trace.Record(TraceKind.Refusal, actor, ent.Owner, shuttleUid, detail: "FTL · нет двигателя");
     }
 
     // Mono Begin

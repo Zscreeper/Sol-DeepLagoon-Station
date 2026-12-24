@@ -65,6 +65,8 @@ public sealed partial class GridCleanupSystem
         using var slice = EntityManager.System<AdaptiveLoadSystem>().BackgroundWork.Acquire(AdaptiveWorkKind.Appraisal, .001);
         if (!slice.Granted) return;
         var deadline = slice.Deadline;
+        EntityManager.System<WorldDebrisCleanupSystem>().ProcessDue(
+            Math.Min(deadline, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 5000));
         var remaining = 512;
         UpdatePeriodicCleanup(frameTime, ref remaining, deadline);
         while (remaining-- > 0 && Stopwatch.GetTimestamp() < deadline)
@@ -73,11 +75,10 @@ public sealed partial class GridCleanupSystem
             {
                 if (!_appraisalQueue.TryDequeue(out var uid)) break;
                 _queuedAppraisals.Remove(uid);
-                if (TryComp<NpcDroneCleanupComponent>(uid, out var drone) && drone.Defeated)
-                {
-                    if (_ageCleanup.IsDue(uid)) CleanupEnt(uid);
-                    continue;
-                }
+                // Drone deadlines have their own age pass and incremental cargo
+                // inspection. IsDue here would walk an entire hull synchronously.
+                if (EntityManager.System<WorldDebrisCleanupSystem>().ReservedFromGenericCleanup(uid) ||
+                    _ageCleanup.UsesDroneCleanup(uid)) continue;
                 if (!TryPrepareCleanup(uid, out var state, out var scale)) continue;
                 if (state.IgnorePrice)
                 {
@@ -183,8 +184,6 @@ public sealed partial class GridCleanupSystem
     protected override bool QueueCleanupEntity(EntityUid uid)
     {
         var removals = EntityManager.System<StagedMapDeletionSystem>();
-        if (removals.IsPending(uid) || EntityManager.IsQueuedForDeletion(uid)) return false;
-        removals.Queue(uid);
-        return removals.IsPending(uid);
+        return removals.QueueGridCleanup(uid);
     }
 }

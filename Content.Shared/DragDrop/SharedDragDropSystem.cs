@@ -1,4 +1,6 @@
 ﻿using Content.Shared.ActionBlocker;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Climbing.Systems;
 using Content.Shared.Interaction;
 
 namespace Content.Shared.DragDrop;
@@ -7,6 +9,7 @@ public abstract partial class SharedDragDropSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] protected readonly ClimbSystem TableClimbing = default!;
 
     public override void Initialize()
     {
@@ -23,6 +26,14 @@ public abstract partial class SharedDragDropSystem : EntitySystem
             return;
 
         var user = args.SenderSession.AttachedEntity;
+
+        // Route only self-drops here. In particular a cuffed climber must never reach
+        // the general drag handlers for the table or an item sitting on it.
+        if (user == dragged && TryComp<ClimbableComponent>(target, out var surface) && surface.IsTable)
+        {
+            TableClimbing.TryClimbTable(dragged, target, surface);
+            return;
+        }
 
         if (user == null || !_actionBlockerSystem.CanInteract(user.Value, target))
             return;

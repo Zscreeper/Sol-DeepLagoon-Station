@@ -152,12 +152,16 @@
   - type: SolutionContainerManager
     solutions:
       pen:
-        maxVol: 15
+        maxVol: 23
         reagents:
         - ReagentId: Epinephrine
           Quantity: 12
         - ReagentId: TranexamicAcid
           Quantity: 3
+        - ReagentId: DLIbuprofen
+          Quantity: 8
+  - type: Hypospray
+    transferAmount: 23
   - type: Tag # Mono
     tags: [SurvivalBox]
 

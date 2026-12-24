@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Numerics;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
@@ -35,6 +36,7 @@ namespace Content.Shared._RMC14.Vendors;
 
 public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
@@ -196,8 +198,11 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
         var comp = vendor.Comp;
         var sections = comp.Sections.Count;
         var actor = args.Actor;
+        void Reject(string reason) => _trace.Record(TraceKind.Refusal, actor, vendor.Owner, detail: reason);
+
         if (args.Section < 0 || args.Section >= sections)
         {
+            Reject("Автомат снаряжения · раздел не найден");
             Log.Error($"{ToPrettyString(actor)} sent an invalid vend section: {args.Section}. Max: {sections}");
             return;
         }
@@ -206,16 +211,21 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
         var entries = section.Entries.Count;
         if (args.Entry < 0 || args.Entry >= entries)
         {
+            Reject("Автомат снаряжения · товар не найден");
             Log.Error($"{ToPrettyString(actor)} sent an invalid vend entry: {args.Entry}. Max: {entries}");
             return;
         }
 
         var entry = section.Entries[args.Entry];
         if (entry.Amount is <= 0)
+        {
+            Reject("Автомат снаряжения · товар закончился");
             return;
+        }
 
         if (!_prototypes.TryIndex(entry.Id, out var entity))
         {
+            Reject("Автомат снаряжения · нет прототипа товара");
             Log.Error($"Tried to vend non-existent entity: {entry.Id}");
             return;
         }
@@ -226,6 +236,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
             user = EnsureComp<CMVendorUserComponent>(actor);
             if (!user.TakeAll.Add((takeAll, entry.Id)))
             {
+                Reject("Автомат снаряжения · набор уже получен");
                 Log.Error($"{ToPrettyString(actor)} tried to buy too many take-alls.");
                 return;
             }
@@ -238,6 +249,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
             user = EnsureComp<CMVendorUserComponent>(actor);
             if (!user.TakeOne.Add(takeOne))
             {
+                Reject("Автомат снаряжения · предмет уже выбран");
                 Log.Error($"{ToPrettyString(actor)} tried to buy too many take-ones.");
                 return;
             }
@@ -257,6 +269,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
 
             if (playerChoices >= choices.Amount)
             {
+                Reject("Автомат снаряжения · лимит выбора исчерпан");
                 Log.Error($"{ToPrettyString(actor)} tried to buy too many choices.");
                 return;
             }
@@ -282,6 +295,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
                     vendCount >= globalLimit)
                 {
                     // FIXME
+                    Reject("Автомат снаряжения · лимит специализации исчерпан");
                     ResetChoices();
                     _popup.PopupEntity(Loc.GetString("cm-vending-machine-specialist-max"), vendor, actor);
                     return;
@@ -307,6 +321,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
 
                 if (allVendorsTotal >= globalLimit)
                 {
+                    Reject("Автомат снаряжения · лимит специализации исчерпан");
                     ResetChoices();
                     _popup.PopupEntity(Loc.GetString("cm-vending-machine-specialist-max"), vendor.Owner, actor);
                     return;
@@ -328,6 +343,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
         {
             if (user == null)
             {
+                Reject("Автомат снаряжения · нет баллов");
                 Log.Error(
                     $"{ToPrettyString(actor)} tried to buy {entry.Id} for {entry.Points} points without having points.");
                 return;
@@ -338,6 +354,7 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
                 : user.ExtraPoints?.GetValueOrDefault(vendor.Comp.PointsType) ?? 0;
             if (userPoints < entry.Points)
             {
+                Reject("Автомат снаряжения · недостаточно баллов");
                 Log.Error(
                     $"{ToPrettyString(actor)} with {user.Points} tried to buy {entry.Id} for {entry.Points} points without having enough points.");
                 return;
@@ -379,6 +396,11 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
                 AmountUpdated(vendor, entry);
             }
         }
+        var link = _trace.Enabled ? _trace.NewLink() : 0;
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Order, actor, vendor.Owner, detail: $"Автомат снаряжения · {entry.Id}",
+                count: entry.Spawn, value: entry.Points ?? 0, link: link);
+
         var min = comp.MinOffset;
         var max = comp.MaxOffset;
         for (var i = 0; i < entry.Spawn; i++)
@@ -388,12 +410,12 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
             {
                 foreach (var bundled in bundle.Bundle)
                 {
-                    Vend(vendor, actor, bundled, offset, entry.ReplaceSlot);
+                    Vend(vendor, actor, bundled, offset, link, entry.ReplaceSlot);
                 }
             }
             else
             {
-                Vend(vendor, actor, entry.Id, offset, entry.ReplaceSlot);
+                Vend(vendor, actor, entry.Id, offset, link, entry.ReplaceSlot);
             }
         }
 
@@ -404,11 +426,11 @@ public abstract partial class SharedCMAutomatedVendorSystem : EntitySystem
         }
     }
 
-    private void Vend(EntityUid vendor, EntityUid player, EntProtoId toVend, Vector2 offset, SlotFlags? replaceSlot = null)
+    private void Vend(EntityUid vendor, EntityUid player, EntProtoId toVend, Vector2 offset, long link, SlotFlags? replaceSlot = null)
     {
-
-            var spawn = SpawnNextToOrDrop(toVend, vendor);
-            AfterVend(spawn, player, vendor, offset, replaceSlot: replaceSlot);
+        var spawn = SpawnNextToOrDrop(toVend, vendor);
+        _trace.Record(TraceKind.Dispense, player, spawn, vendor, detail: toVend.Id, link: link);
+        AfterVend(spawn, player, vendor, offset, replaceSlot: replaceSlot);
     }
 
     private void AfterVend(EntityUid spawn, EntityUid player, EntityUid vendor, Vector2 offset, bool vended = false, SlotFlags? replaceSlot = null)

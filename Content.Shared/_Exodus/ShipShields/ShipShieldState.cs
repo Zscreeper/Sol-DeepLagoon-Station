@@ -13,4 +13,9 @@ public struct ShipShieldState
     public float HealthFraction;
     public bool Active;
     public bool Powered;
+
+    // DeepLagoon start
+    public float GridPowerBonus;
+    public float GridSurplus;
+    // DeepLagoon end
 }

@@ -113,7 +113,7 @@ namespace Content.Server.Spawners.EntitySystems
 
         private void Spawn(EntityUid uid, RandomSpawnerComponent component)
         {
-            SpawnRandom(uid, component, Transform(uid).Coordinates);
+            component.SpawnedEntity = SpawnRandom(uid, component, Transform(uid).Coordinates);
         }
 
         /// <summary>
@@ -187,13 +187,14 @@ namespace Content.Server.Spawners.EntitySystems
             var coords = Transform(ent).Coordinates;
 
             var spawns = _entityTable.GetSpawns(ent.Comp.Table);
+            ent.Comp.SpawnedEntities.Clear();
             foreach (var proto in spawns)
             {
                 var xOffset = _robustRandom.NextFloat(-ent.Comp.Offset, ent.Comp.Offset);
                 var yOffset = _robustRandom.NextFloat(-ent.Comp.Offset, ent.Comp.Offset);
                 var trueCoords = coords.Offset(new Vector2(xOffset, yOffset));
 
-                _expeditionLoot.SpawnLoot(ent, proto, trueCoords);
+                ent.Comp.SpawnedEntities.Add(_expeditionLoot.SpawnLoot(ent, proto, trueCoords));
             }
         }
     }

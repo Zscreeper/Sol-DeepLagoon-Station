@@ -203,6 +203,9 @@ public abstract partial class SharedStrippableSystem : EntitySystem
             return;
         }
 
+        if (_inventorySystem.TryStartLustWishChange(user, target, held, slot, equip: true))
+            return;
+
         var (time, stealth) = GetStripTimeModifiers(user, target, held, slotDef.StripTime);
 
         if (!stealth)
@@ -290,6 +293,9 @@ public abstract partial class SharedStrippableSystem : EntitySystem
             Log.Error($"{ToPrettyString(user)} attempted to take an item from a non-existent inventory slot ({slot}) on {ToPrettyString(target)}");
             return;
         }
+
+        if (_inventorySystem.TryStartLustWishChange(user, target, item, slot, equip: false))
+            return;
 
         var (time, stealth) = GetStripTimeModifiers(user, target, item, slotDef.StripTime);
 

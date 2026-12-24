@@ -1,8 +1,10 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Server.PDA;
 using Content.Shared.CartridgeLoader;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DeviceNetwork.Events;
 using Content.Shared.Interaction;
 using Robust.Server.Containers;
@@ -15,7 +17,9 @@ namespace Content.Server.CartridgeLoader;
 
 public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private ContainerSystem _containerSystem = default!;
+    [Dependency] private ItemSlotsSystem _slots = default!;
     [Dependency] private UserInterfaceSystem _userInterfaceSystem = default!;
     [Dependency] private PdaSystem _pda = default!;
 
@@ -154,6 +158,23 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
     }
 
     /// <summary>
+    /// Check the slot as for manual insertion, keeping it free for the next starting cartridge.
+    /// A failed installation leaves the original item available for normal loadout placement.
+    /// </summary>
+    public bool TryInstallStartingCartridge(EntityUid loaderUid, EntityUid cartridgeUid)
+    {
+        if (!TryComp<CartridgeLoaderComponent>(loaderUid, out var loader) ||
+            !TryComp<CartridgeComponent>(cartridgeUid, out var cartridge) ||
+            !cartridge.AutoInstall || !cartridge.Disposable ||
+            EntityManager.IsQueuedForDeletion(loaderUid) || EntityManager.IsQueuedForDeletion(cartridgeUid) ||
+            _containerSystem.IsEntityInContainer(cartridgeUid) ||
+            !_slots.CanInsert(loaderUid, cartridgeUid, null, loader.CartridgeSlot))
+            return false;
+
+        return InstallFromCartridge(loaderUid, cartridgeUid, loader, cartridge);
+    }
+
+    /// <summary>
     /// Installs a cartridge by spawning an invisible version of the cartridges prototype into the cartridge loaders program container program container
     /// </summary>
     /// <param name="loaderUid">The cartridge loader uid</param>
@@ -165,9 +186,14 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
         if (!Resolve(loaderUid, ref loader))
             return false;
 
-        if (!TryComp(cartridgeUid, out CartridgeComponent? loadedCartridge))
+        if (loader.CartridgeSlot.Item != cartridgeUid || !TryComp(cartridgeUid, out CartridgeComponent? loadedCartridge))
             return false;
 
+        return InstallFromCartridge(loaderUid, cartridgeUid, loader, loadedCartridge);
+    }
+
+    private bool InstallFromCartridge(EntityUid loaderUid, EntityUid cartridgeUid, CartridgeLoaderComponent loader, CartridgeComponent loadedCartridge)
+    {
         foreach (var program in GetInstalled(loaderUid))
         {
             if (TryComp(program, out CartridgeComponent? installedCartridge) && installedCartridge.ProgramName == loadedCartridge.ProgramName)
@@ -179,7 +205,13 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
 
         // For anyone stumbling onto this: Do not do this or I will cut you.
         var prototypeId = Prototype(cartridgeUid)?.ID;
-        return prototypeId != null && InstallProgram(loaderUid, prototypeId, loader: loader);
+        if (prototypeId == null || !InstallProgram(loaderUid, prototypeId, loader: loader))
+            return false;
+
+        if (loadedCartridge.Disposable)
+            QueueDel(cartridgeUid);
+
+        return true;
     }
 
     /// <summary>
@@ -208,10 +240,12 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
             return false;
 
         var installedProgram = Spawn(prototype, new EntityCoordinates(loaderUid, 0, 0));
-        if (!TryComp(installedProgram, out CartridgeComponent? cartridge))
+        if (!TryComp(installedProgram, out CartridgeComponent? cartridge) ||
+            !_containerSystem.Insert(installedProgram, container) || !container.Contains(installedProgram))
+        {
+            QueueDel(installedProgram);
             return false;
-
-        _containerSystem.Insert(installedProgram, container);
+        }
 
         UpdateCartridgeInstallationStatus(installedProgram, deinstallable ? InstallationStatus.Installed : InstallationStatus.Readonly, cartridge);
         cartridge.LoaderUid = loaderUid;
@@ -221,9 +255,6 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
 
         if (cartridge.Readonly) // Frontier: Block uninstall
             cartridge.InstallationStatus = InstallationStatus.Readonly; // Frontier
-
-        if (cartridge.Disposable) // Frontier: Delete the cartridge after install if its disposable.
-            QueueDel(loader.CartridgeSlot.ContainerSlot!.ContainedEntity); // Frontier
 
         return true;
     }
@@ -416,15 +447,24 @@ public sealed partial class CartridgeLoaderSystem : SharedCartridgeLoaderSystem
         {
             case CartridgeUiMessageAction.Activate:
                 ActivateProgram(loaderUid, cartridge, component);
+                _trace.Record(component.ActiveProgram == cartridge ? TraceKind.Open : TraceKind.Refusal,
+                    message.Actor, cartridge, source: loaderUid, detail: "Запуск программы КПК");
                 break;
             case CartridgeUiMessageAction.Deactivate:
+                var active = component.ActiveProgram == cartridge;
                 DeactivateProgram(loaderUid, cartridge, component);
+                _trace.Record(active && component.ActiveProgram != cartridge ? TraceKind.Close : TraceKind.Refusal,
+                    message.Actor, cartridge, source: loaderUid, detail: "Закрытие программы КПК");
                 break;
             case CartridgeUiMessageAction.Install:
-                InstallCartridge(loaderUid, cartridge, component);
+                var installed = InstallCartridge(loaderUid, cartridge, component);
+                _trace.Record(installed ? TraceKind.Action : TraceKind.Refusal, message.Actor, cartridge,
+                    source: loaderUid, detail: "Установка программы КПК");
                 break;
             case CartridgeUiMessageAction.Uninstall:
-                UninstallProgram(loaderUid, cartridge, component);
+                var removed = UninstallProgram(loaderUid, cartridge, component);
+                _trace.Record(removed ? TraceKind.Action : TraceKind.Refusal, message.Actor, cartridge,
+                    source: loaderUid, detail: "Удаление программы КПК");
                 break;
             case CartridgeUiMessageAction.UIReady:
                 if (component.ActiveProgram.HasValue)

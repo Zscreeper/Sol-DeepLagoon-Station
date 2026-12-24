@@ -60,6 +60,11 @@ export const ShipRadarConsole = () => {
         {shield.present && <section><Plate>Состояние щита</Plate><div className="ShuttleConsole__status">{shield.status}</div>
           <progress className="ShuttleConsole__progress" max="1" value={shield.health || 0} aria-label="Прочность щита" />
           <div>{Math.round((shield.health || 0) * 100)}% · {shield.load}</div>
+          {/* DeepLagoon start */}
+          {shield.gridBonus > 0 && <div className="ShuttleConsole__status">
+            {`Запас сети: +${Math.round(shield.gridBonus * 100)}% · ${Math.round((shield.gridSurplus || 0) / 1000)} кВт свободно`}
+          </div>}
+          {/* DeepLagoon end */}
         </section>}
       </aside>
     </main>

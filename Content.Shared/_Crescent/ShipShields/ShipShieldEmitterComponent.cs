@@ -48,6 +48,14 @@ public sealed partial class ShipShieldEmitterComponent : Component
     [DataField]
     public float MaxDraw = 150000f;
 
+    // DeepLagoon start
+    [DataField]
+    public float MaxDrawMultiplier = 1f;
+
+    [DataField]
+    public float DamageLimitMultiplier = 1f;
+    // DeepLagoon end
+
     /// <summary>
     /// Base power consumption of the emitter when undamaged, in watts.
     /// </summary>

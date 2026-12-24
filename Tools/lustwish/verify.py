@@ -4,7 +4,8 @@ import json
 import re
 import yaml
 from PIL import Image
-from import_items import render_locale
+from import_items import render_locale, station_description
+from lingerie import STATION, MOLOT
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,7 +28,7 @@ def verify():
     for key, data in snapshot['items'].items():
         actual = prototypes[key]
         assert actual.get('name') == data['name'], key + ' name'
-        assert actual.get('description') == data['description'], key + ' description'
+        assert actual.get('description') == station_description(key, data), key + ' description'
     descriptions = json.loads((folder / 'descriptions.ru.json').read_text(encoding='utf-8'))
     assert descriptions.keys() == snapshot['items'].keys()
     for key, data in snapshot['items'].items():
@@ -47,16 +48,36 @@ def verify():
         assert set(flags if isinstance(flags,list) else flags.replace(' ','').split(',')) == set(mapping['nativeFlags']), key
         if 'LustWishAccessory' in components:
             assert components['LustWishAccessory']['inventorySlots'] == mapping['nativeSlots'], key
-    assets = json.loads((folder / 'assets.json').read_text(encoding='utf-8'))
+    manifests = [json.loads((folder / name).read_text(encoding='utf-8'))
+                 for name in ('assets.json', 'assets-molot.json')]
+    entries = [(asset, manifest['revision']) for manifest in manifests for asset in manifest['assets']]
+    for item, source in STATION.items():
+        path = ROOT / f'Resources/Textures/_DeepLagoon/Clothing/Under/{source}.rsi/meta.json'
+        native = json.loads(path.read_text(encoding='utf-8-sig'))
+        states = [s['name'] for s in native['states']]
+        states += ['foot-' + state for state in states if state.startswith('equipped-SOCKS')]
+        entries.append(({'id': item, 'states': states}, source))
+    for item in MOLOT:
+        states = ['icon', 'equipped-SOCKS', 'equipped-SOCKS-reptilian']
+        if item.startswith('Garter'):
+            states += ['trim-' + state for state in states]
+        states += ['foot-' + state for state in states if state.startswith('equipped-SOCKS')]
+        entries.append(({'id': item, 'states': states}, manifests[1]['revision']))
+    # Studio sprites have per-state provenance and can combine several pinned sources.
+    for path in (ROOT / 'Resources/Textures/_DeepLagoon/LustWish/Studio').glob('*.rsi'):
+        meta = json.loads((path / 'meta.json').read_text(encoding='utf-8'))
+        assert re.search(r'/blob/[a-f0-9]{40}/', meta['copyright']), path
+        entries.append(({'id': 'Studio/' + path.stem, 'states': [s['name'] for s in meta['states']]}, 'https://github.com/'))
+    assert len({asset['id'] for asset, _ in entries}) == len(entries)
     count = 0
     rsi_states = {}
-    for asset in assets['assets']:
+    for asset, attribution in entries:
         rsi = ROOT / f"Resources/Textures/_DeepLagoon/LustWish/{asset['id']}.rsi"
         meta = json.loads((rsi / 'meta.json').read_text(encoding='utf-8'))
         rsi_states[f"_DeepLagoon/LustWish/{asset['id']}.rsi"] = set(asset['states'])
         assert set(asset['states']) == {state['name'] for state in meta['states']}, rsi
         assert {path.stem for path in rsi.glob('*.png')} == set(asset['states']), rsi
-        assert meta['license'] == 'CC-BY-SA-3.0' and assets['revision'] in meta['copyright'], rsi
+        assert meta['license'] == 'CC-BY-SA-3.0' and attribution in meta['copyright'], rsi
         for state in meta['states']:
             with Image.open(rsi / (state['name']+'.png')) as image:
                 w,h = meta['size']['x'],meta['size']['y']
@@ -71,10 +92,21 @@ def verify():
             path = layer.get('sprite', sprite.get('sprite'))
             if path in rsi_states and 'state' in layer:
                 assert layer['state'] in rsi_states[path], f"{key}: missing state {layer['state']}"
+        if studio := components.get('LustWishStudio'):
+            states = studio.get('variants', [])
+            assert len(states) == len(studio.get('labels', [])), key
+            if states:
+                assert 0 <= studio.get('variant', 0) < len(states), key
+                assert set(states) <= rsi_states[sprite['sprite']], key
+        clothing = components.get('Clothing', {})
+        if (path := clothing.get('sprite')) in rsi_states:
+            for layers in clothing.get('clothingVisuals', {}).values():
+                for layer in layers:
+                    assert layer['state'] in rsi_states[path], (key, layer['state'])
         vendor = components.get('VendingMachine', {})
         if sprite.get('sprite') in rsi_states:
             for field in ('offState','normalState','brokenState'):
                 if field in vendor: assert vendor[field] in rsi_states[sprite['sprite']], key + ' ' + field
-    print(f"PASS: {len(snapshot['items'])} original prototype metadata and English locale, Russian description translations, {len(slots)} native slot mappings, {len(assets['assets'])} RSIs/{count} states")
+    print(f"PASS: {len(snapshot['items'])} original prototype metadata and English locale, Russian description translations, {len(slots)} native slot mappings, {len(entries)} RSIs/{count} states")
 
 if __name__ == '__main__': verify()

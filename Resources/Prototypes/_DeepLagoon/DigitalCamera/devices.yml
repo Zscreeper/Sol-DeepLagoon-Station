@@ -1,0 +1,178 @@
+- type: entity
+  id: BaseDLDigitalCamera
+  abstract: true
+  parent: [BaseItem, PowerCellSlotSmallItem]
+  components:
+  - type: DigitalCamera
+  - type: DigitalCameraGallery
+    capacityBytes: 67108864
+  - type: Item
+    size: Small
+  - type: Appearance
+  - type: ActivatableUI
+    key: enum.DigitalCameraUiKey.Key
+    inHandsOnly: true
+    requireActiveHand: true
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Key:
+        type: DigitalCameraBoundUserInterface
+
+- type: entity
+  id: DLPhotoCamera
+  parent: BaseDLDigitalCamera
+  name: photo camera
+  description: A battery-powered camera for taking pictures by hand or on a tripod.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_photo_camera.rsi
+    state: idle
+  - type: StaticPrice
+    price: 0
+    vendPrice: 5000
+
+- type: entity
+  id: DLVideoCamera
+  parent: BaseDLDigitalCamera
+  name: video camera
+  description: A battery-powered camera that takes photographs and records video.
+  components:
+  - type: DigitalCamera
+    canRecord: true
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_video_camera.rsi
+    layers:
+    - state: idle
+      map: [camera]
+  - type: GenericVisualizer
+    visuals:
+      enum.DigitalCameraVisuals.Recording:
+        camera:
+          True: { state: recording }
+          False: { state: idle }
+
+- type: entity
+  id: DLDigitalCamera
+  parent: BaseDLDigitalCamera
+  name: studio camera
+  description: A battery-powered camera for photos, video, and live broadcasts from a tripod.
+  components:
+  - type: DigitalCamera
+    canRecord: true
+    canBroadcast: true
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_camera.rsi
+    layers:
+    - state: idle
+      map: [camera]
+  - type: GenericVisualizer
+    visuals:
+      enum.DigitalCameraVisuals.Recording:
+        camera:
+          True: { state: recording }
+          False: { state: idle }
+
+- type: entity
+  id: DLGalleryComputer
+  parent: BaseComputer
+  name: Lagoon OS computer
+  description: A desktop computer with local applications and 256 Qb of storage.
+  components:
+  - type: DigitalCameraGallery
+    capacityBytes: 268435456
+  - type: ActivatableUI
+    key: enum.DigitalCameraUiKey.Key
+    singleUser: true
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Key:
+        type: DigitalCameraBoundUserInterface
+
+- type: entity
+  id: DLGalleryComputerFlatpack
+  parent: BaseFlatpack
+  name: Lagoon OS computer flatpack
+  description: Contains one Lagoon OS desktop computer with 256 Qb of storage. Unpack it with a multitool.
+  components:
+  - type: Flatpack
+    entity: DLGalleryComputer
+
+- type: entity
+  id: DLLagoonLaptop
+  parent: [BaseItem, PowerCellSlotMediumItem]
+  name: Aurora laptop
+  description: A portable Lagoon OS computer with 128 Qb of storage. Close the lid to conserve power.
+  components:
+  - type: LagoonLaptop
+  - type: StaticPrice
+    price: 0
+    vendPrice: 25000
+  - type: DigitalCameraGallery
+    capacityBytes: 134217728
+  - type: Item
+    size: Normal
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_laptop.rsi
+    layers:
+    - state: closed
+      map: [lid]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.LagoonLaptopVisuals.Open:
+        lid:
+          True: { state: open }
+          False: { state: closed }
+  - type: ActivatableUI
+    key: enum.DigitalCameraUiKey.Key
+    singleUser: true
+    blockSpectators: true
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Key:
+        type: DigitalCameraBoundUserInterface
+
+- type: entity
+  id: DLDigitalCameraTripod
+  parent: BaseItem
+  name: camera tripod
+  description: A folding tripod that holds a digital camera.
+  components:
+  - type: DigitalCameraTripod
+  - type: StaticPrice
+    price: 0
+    vendPrice: 1000
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_tripod.rsi
+    layers:
+    - state: folded
+      map: [tripod]
+    - sprite: Objects/Devices/communication.rsi
+      state: walkietalkie-on
+      map: [recording]
+      offset: 0.03125, 0.28125
+      shader: unshaded
+      visible: false
+  - type: Item
+    size: Normal
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.DigitalCameraTripodVisuals.State:
+        tripod:
+          Folded: { state: folded }
+          Empty: { state: empty }
+          Mounted: { state: mounted }
+          Recording: { state: mounted }
+        recording:
+          Folded: { visible: false }
+          Empty: { visible: false }
+          Mounted: { visible: false }
+          Recording: { visible: true }
+  - type: UserInterface
+    interfaces:
+      enum.DigitalCameraUiKey.Tripod:
+        type: CameraTripodBoundUserInterface
+        interactionRange: 0

@@ -26,6 +26,10 @@ public sealed class LagoonEconomyState
     public bool ReadyAwarded { get; set; }
     public int PassTier { get; set; }
     public long PassTicks { get; set; }
+    // Null on accounts saved before renewal bonuses. Cumulative cosmetic tenure is independent.
+    public LagoonBoostySeries? BoostySeries { get; set; }
+    public long SupportDurationTicks { get; set; }
+    public Dictionary<int, LagoonBenefitDay> Benefits { get; set; } = new();
     public DateTime PassAccountedAt { get; set; }
     public int ExternalTier { get; set; }
     public DateTime? ExternalExpiresAt { get; set; }
@@ -43,6 +47,27 @@ public sealed class LagoonEconomyState
     public Dictionary<string, int> DutyMonths { get; set; } = new();
     public HashSet<string> DutyDays { get; set; } = new();
     public string ApartmentLabel { get; set; } = "";
+}
+
+public sealed class LagoonBenefitDay
+{
+    public long Earned { get; set; }
+    public long BonusTicks { get; set; }
+    public long DecorSaved { get; set; }
+}
+
+public sealed record LagoonBoostySeries(int Months, DateTime? Through, DateTime Start, int Term)
+{
+    public int MonthAt(DateTime date)
+    {
+        if (Through == null || date >= Through || date < Start) return 0;
+        var extra = 0;
+        while (extra + 1 < Term && Start.AddMonths(extra + 1) <= date)
+            extra++;
+        return Months + extra;
+    }
+
+    public int RenewalMonth(DateTime date) => MonthAt(date) == 0 ? 1 : Months + Term;
 }
 
 public sealed record LagoonPayment(Guid User, string Name, int Tier, DateTime PaidAt, bool Historical, DateTime? ExpiresAt = null, int PreviousTier = 0);

@@ -27,6 +27,8 @@
   stations:
     Sevastopol:
       stationProto: RecordsFrontierOutpostCargo
+      gridComponents:
+        - type: LagoonNetworkStation
       components:
         - type: StationNameSetup
           mapNameTemplate: 'Sevastopol Data Storage Center'

@@ -5,7 +5,7 @@ meta:
   forkId: ''
   forkVersion: ''
   time: 09/24/2026 22:48:16
-  entityCount: 6271
+  entityCount: 6274
 maps: []
 grids:
 - 1
@@ -12841,6 +12841,13 @@ entities:
       parent: 1
 - proto: CargoPalletSell
   entities:
+  - uid: 6291
+    components:
+    - type: Transform
+      parent: 1
+      rot: 3.141592653589793 rad
+      pos: 2.5,2.5
+      anchored: true
   - uid: 1727
     components:
     - type: Transform
@@ -35015,6 +35022,13 @@ entities:
       parent: 1
 - proto: TableWoodReinforced
   entities:
+  - uid: 6289
+    components:
+    - type: Transform
+      parent: 1
+      rot: 3.141592653589793 rad
+      pos: -6.5,1.5
+      anchored: true
   - uid: 4913
     components:
     - type: Transform
@@ -41149,4 +41163,13 @@ entities:
       parent: 1
       rot: 1.5707963267948966 rad
       pos: 27.5,21.5
+      anchored: true
+- proto: ComputerIdeasTelecrystalConverter
+  entities:
+  - uid: 6290
+    components:
+    - type: Transform
+      parent: 1
+      rot: 3.141592653589793 rad
+      pos: -6.5,1.5
       anchored: true

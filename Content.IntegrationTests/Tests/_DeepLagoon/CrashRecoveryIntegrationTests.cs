@@ -29,6 +29,63 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 [TestFixture, NonParallelizable]
 public sealed class CrashRecoveryIntegrationTests
 {
+    [TestCase("MobBee")]
+    [TestCase("MobMothroachPet")]
+    public async Task UnsavableContainedPetKeepsItsRecoveryEntitlementWithoutSnapshotRetries(string prototype)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings
+        {
+            Destructive = true, InLobby = true, Connected = false,
+        });
+        var map = await pair.CreateTestMap();
+        var scope = "test" + Guid.NewGuid().ToString("N");
+        var user = Guid.NewGuid();
+        CrashRecoverySystem recovery = default!;
+        EntityUid bag = default, pet = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            pair.Server.CfgMan.SetCVar(RecoveryCVars.Scope, scope);
+            pair.Server.CfgMan.SetCVar(RecoveryCVars.Enabled, true);
+            recovery = pair.Server.EntMan.System<CrashRecoverySystem>();
+        });
+        await PoolManager.WaitUntil(pair.Server, () => recovery.Ready, 3600);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var em = pair.Server.EntMan;
+            var body = em.SpawnEntity("MobHumanDummy", map.GridCoords);
+            recovery.RegisterBody(body, user, 1);
+            bag = em.SpawnEntity("ClothingBackpack", map.GridCoords);
+            Assert.That(em.System<InventorySystem>().TryEquip(body, bag, "back", force: true), Is.True);
+        });
+        await PoolManager.WaitUntil(pair.Server, () => recovery.CapturedCount > 0, 600);
+        var before = recovery.CapturedCount;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var em = pair.Server.EntMan;
+            pet = em.SpawnEntity(prototype, map.GridCoords);
+            Assert.That(em.GetComponent<MetaDataComponent>(pet).EntityPrototype!.MapSavable, Is.False);
+            Assert.That(em.System<SharedContainerSystem>().Insert(pet, em.GetComponent<StorageComponent>(bag).Container), Is.True);
+        });
+        await PoolManager.WaitUntil(pair.Server, () => recovery.CapturedCount > before, 600);
+        RecoveryIncident snapshot = default!;
+        await PoolManager.WaitUntil(pair.Server, async () =>
+        {
+            snapshot = await pair.Server.ResolveDependency<IServerDbManager>().ReadCrashRecovery(scope, recovery.RunIdentity);
+            return snapshot.Assets.Any(asset => asset.Prototype == prototype && asset.User == user && asset.Profile == 1);
+        }, 600);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var record = snapshot.Assets.Single(asset => asset.Prototype == prototype);
+            Assert.That(record.Data, Is.Empty, "Use the existing default-prototype restoration for unsavable animals.");
+            Assert.That(record.Location, Is.EqualTo(RecoveryLocation.Carried));
+            Assert.That(record.Parent, Is.Not.Null);
+            Assert.That(pair.Server.EntMan.EntityExists(pet), Is.True);
+        });
+        await recovery.CloseNormally();
+        await recovery.StopWorker();
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task TransientAudioChildrenDoNotEnterRecoverySnapshots(bool soundOnContainedItem)
@@ -389,9 +446,7 @@ public sealed class CrashRecoveryIntegrationTests
             Assert.That(Saved(apartmentDisk).Profile, Is.EqualTo(1));
             Assert.That(Saved(secondDisk).Profile, Is.EqualTo(2));
             Assert.That(e.HasComponent<RecoveryIdentityComponent>(temporaryBag), Is.False);
-            // Native anatomy can also register a Bone item while the body is discovered.
-            // Check the five explicit gear objects without racing that separate body scan.
-            Assert.That(snapshot.Assets.Where(a => a.Kind == "item" && a.Prototype != "Bone").Select(a => a.Prototype),
+            Assert.That(snapshot.Assets.Where(a => a.Kind == "item").Select(a => a.Prototype),
                 Is.EquivalentTo(new[] { "ClothingBackpack", "ClothingBackpack", "ResearchDisk", "ResearchDisk", "ResearchDisk" }));
             var research = snapshot.Assets.Single(a => a.Kind == "research");
             Assert.That(research.Amount, Is.EqualTo(47382));

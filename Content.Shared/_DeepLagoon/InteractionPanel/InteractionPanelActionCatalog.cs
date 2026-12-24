@@ -7,6 +7,32 @@ namespace Content.Shared._DeepLagoon.InteractionPanel;
 // Только загрузка. Все определения действий находятся в interaction_panel_actions.yml.
 public static class InteractionPanelActionCatalog
 {
+    // Keep virtual parts local to the selected action. In particular they never become fluid sources.
+    public static IEnumerable<InteractionPanelActionDefinition> WithAccessories(IPrototypeManager prototypes)
+    {
+        foreach (var a in Load(prototypes))
+        {
+            yield return a;
+            var user = a.UserBodyPart == "penis";
+            var target = a.TargetBodyPart == "penis";
+            if (user) yield return WithStrap(a, true, false);
+            if (target) yield return WithStrap(a, false, true);
+            if (user && target) yield return WithStrap(a, true, true);
+        }
+    }
+
+    private static InteractionPanelActionDefinition WithStrap(InteractionPanelActionDefinition a, bool user, bool target) =>
+        a with
+        {
+            Id = a.Id + (user && target ? "-straps" : user ? "-user-strap" : "-target-strap"),
+            UserStrap = user, TargetStrap = target,
+            UserSexes = user ? null : a.UserSexes, TargetSexes = target ? null : a.TargetSexes,
+            UserBodyPart = user ? null : a.UserBodyPart, TargetBodyPart = target ? null : a.TargetBodyPart,
+            UserFluidDestination = user || target && a.UserFluidDestination == "penis" ? null : a.UserFluidDestination,
+            TargetFluidDestination = target || user && a.TargetFluidDestination == "penis" ? null : a.TargetFluidDestination,
+            Messages = null, SelfMessages = null,
+        };
+
     public static InteractionPanelActionDefinition[] Load(IPrototypeManager prototypes) =>
         prototypes.EnumeratePrototypes<InteractionPanelPrototype>()
             .OrderBy(p => p.Order).ThenBy(p => p.ID, Comparer<string>.Create(string.CompareOrdinal))
@@ -21,7 +47,7 @@ public sealed partial class InteractionPanelPrototype : IPrototype
     [DataField(required: true)] public string Body = default!;
     [DataField(required: true)] public InteractionPanelCategory Category;
     [DataField(required: true)] public InteractionPanelActionFlags[] Flags = default!;
-    // Male/Female match the selected Sex or enabled primary body features. Unsexed matches the selected Sex.
+    // Sex restrictions are a fallback when a specific body part cannot be checked.
     [DataField] public Sex[]? UserSexes;
     [DataField] public Sex[]? TargetSexes;
     [DataField] public string? Sound;
@@ -36,6 +62,11 @@ public sealed partial class InteractionPanelPrototype : IPrototype
     [DataField] public string? TargetBodyPart;
     [DataField] public string? UserFluidDestination;
     [DataField] public string? TargetFluidDestination;
+    [DataField] public InteractionPanelContact Contact;
+    // Applies only when the ariral uses their mouth for this action.
+    [DataField] public float SalivaDamage;
+    [DataField] public bool UserNeedsMouth;
+    [DataField] public bool TargetNeedsMouth;
     [DataField] public bool RequiresRecovered;
     [DataField] public float? RawArousalLimit;
     // Keep existing custom catalogs compatible.
@@ -48,5 +79,6 @@ public sealed partial class InteractionPanelPrototype : IPrototype
         Flags.Aggregate(InteractionPanelActionFlags.None, (all, flag) => all | flag),
         Sound, Effect, Animation, ChatColor.ToHex(), UserSexes: UserSexes, TargetSexes: TargetSexes, ArousalGain: ArousalGain != 0 ? ArousalGain : LegacyManaGain, Sounds: Sounds, Messages: Messages, SelfMessages: SelfMessages,
         UserArousalGain: UserArousalGain, TargetArousalGain: TargetArousalGain, UserBodyPart: UserBodyPart, TargetBodyPart: TargetBodyPart,
-        UserFluidDestination: UserFluidDestination, TargetFluidDestination: TargetFluidDestination, RequiresRecovered: RequiresRecovered, RawArousalLimit: RawArousalLimit);
+        UserFluidDestination: UserFluidDestination, TargetFluidDestination: TargetFluidDestination, RequiresRecovered: RequiresRecovered, RawArousalLimit: RawArousalLimit,
+        UserNeedsMouth: UserNeedsMouth, TargetNeedsMouth: TargetNeedsMouth, Contact: Contact, SalivaDamage: SalivaDamage);
 }

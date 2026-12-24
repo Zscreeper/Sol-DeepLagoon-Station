@@ -1,0 +1,95 @@
+* { box-sizing: border-box }
+.lagoon-choice-menu {
+  position: fixed; inset: auto; margin: 0; z-index: 2147483647; width: max-content;
+  max-width: min(460px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+  padding: 4px; background: #10232f; color: #edf5f6; border: 1px solid #477282;
+  border-radius: 7px; box-shadow: 0 6px 20px #0008; font: 14px/1.35 "Segoe UI", sans-serif;
+}
+.lagoon-choice-menu [role=option] { padding: 7px 12px; cursor: pointer; border-radius: 4px; overflow-wrap: anywhere }
+.lagoon-choice-menu [aria-selected=true] { color: #86ecd6; font-weight: 650 }
+.lagoon-choice-menu [role=option]:is(:hover,.current) { background: #255064 }
+.lagoon-choice-menu [aria-disabled=true] { opacity: .48; cursor: default }
+[hidden] { display: none !important }
+:root { color-scheme: dark; font: 14px/1.35 "Segoe UI", Arial, sans-serif; color: #edf5f6;
+  --line: #33434d; --dim: #9babba; --mint: #78ebcd; --alarm: #ff7468; --panel: #17212b }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; user-select: none;
+  background: #101820; overflow: hidden }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+header, footer, nav, #power, button, #tabs, #timer { display: flex; align-items: center }
+header { height: 60px; padding: 0 18px; border-bottom: 1px solid var(--line); gap: 12px; background: var(--panel) }
+.brand { color: var(--mint); width: 31px; height: 31px }
+h1 { margin: 0; font-size: 15px; letter-spacing: 2px; font-weight: 750 }
+.space { flex: 1 }
+.tag, #usage, #charge, #count, #timer, .meta { font: 12px/1.3 Consolas, monospace; font-variant-numeric: tabular-nums }
+.tag { color: var(--mint); padding: 3px 6px; border: 1px solid #335c59; border-radius: 4px }
+#usage, #count, .meta, #info { color: var(--dim) }
+#storage { min-width: 122px }
+progress { display: block; width: 100%; height: 4px; appearance: none; margin-top: 5px }
+progress::-webkit-progress-bar { background: #394953; border-radius: 2px }
+progress::-webkit-progress-value { background: var(--mint); border-radius: 2px }
+progress.low::-webkit-progress-value { background: var(--alarm) }
+#power { margin-left: 4px; gap: 9px; color: var(--mint) }
+#power.low, .warn { color: var(--alarm) }
+#cell { position: relative; width: 23px; height: 13px; border: 2px solid currentColor; border-radius: 3px }
+#cell::before { content: ""; position: absolute; inset: 2px; background: currentColor }
+#cell::after { content: ""; position: absolute; width: 2px; height: 5px; background: currentColor; right: -5px; top: 2px }
+main { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(196px, 28vw, 312px) }
+section { padding: 14px; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 14px }
+#stage { flex: 1; position: relative; display: grid; place-items: center; min-height: 0; border-radius: 5px;
+  overflow: hidden; background: #070d12; box-shadow: inset 0 0 0 1px #28363f }
+#gallery-art-credits {
+  margin: 0; padding: 5px 8px; max-height: 4em; overflow: auto;
+  color: var(--dim); overflow-wrap: anywhere; white-space: pre-line; font-size: 12px;
+}
+#stage > :is(img,video,canvas) { position: absolute; width: 100%; height: 100%; object-fit: contain }
+#photo, #viewfinder, #edit-canvas, img.lagoon-game-photo, img.drive-media,
+.room-photo img, .os-widget-content img { image-rendering: pixelated }
+#empty { display: grid; justify-items: center; gap: 7px; color: var(--dim); max-width: 330px; text-align: center; padding: 12px }
+#empty svg { width: 74px; color: #63838e; margin-bottom: 9px }
+#empty strong { color: #e2ebef; font-size: 17px }
+#timer, #busy { position: absolute; margin: 12px; padding: 7px 11px; border-radius: 5px; background: #080e15e8 }
+#timer { top: 0; left: 0; gap: 7px }
+#busy { bottom: 0; width: 72%; padding: 11px; text-align: center; color: white; font-size: 13px }
+button { font: inherit; outline-offset: -2px; gap: 8px; justify-content: center; border-radius: 5px;
+  padding: 9px 14px; border: 1px solid #405461; background: #253441; color: inherit; cursor: pointer; font-weight: 600 }
+button:hover:enabled { filter: brightness(1.17); border-color: #93afba }
+button:focus-visible { outline: 2px solid #fff }
+button:disabled { opacity: .46; cursor: default }
+button svg { width: 19px; height: 19px }
+button.primary { color: #0c302a; background: var(--mint); border-color: var(--mint) }
+button.danger { color: #281011; background: var(--alarm); border-color: var(--alarm) }
+button.subtle { background: transparent; color: #ff9a90; border-color: #623e43; margin-left: auto }
+#record i, #timer i, #stop i, #signal { width: 10px; height: 10px; border-radius: 50%; background: var(--alarm) }
+#stop i { background: #331719; border-radius: 1px }
+#info { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+nav { gap: 9px; min-height: 39px }
+aside { min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line) }
+#tabs { border-bottom: 1px solid var(--line) }
+#tabs button { flex: 1; padding: 13px 5px; border-radius: 0; border: 0; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--dim) }
+#tabs .active { color: var(--mint); border-color: var(--mint) }
+#list { flex: 1; overflow: auto; scrollbar-color: #405461 #131e27; scrollbar-width: thin; padding: 6px }
+#list p { margin: 20px 10px; color: var(--dim); text-align: center }
+.file { width: 100%; text-align: left; justify-content: start; padding: 10px; gap: 11px;
+  border: 1px solid transparent; background: transparent; font-size: 13px }
+.file.selected { background: #203d40; border-color: #3a786e }
+.file .type { display: grid; place-items: center; width: 36px; height: 36px; background: #293d49;
+  color: #a0cfef; border-radius: 5px; font: 12px Consolas, monospace }
+.file .movie { background: #41404a; color: #ffc795 }
+.meta { display: block; margin-top: 3px }
+#copy { margin: 9px }
+footer { border-top: 1px solid var(--line); background: #151e26; padding: 9px 15px; gap: 9px; font-size: 12px; color: var(--dim) }
+#signal { width: 7px; height: 7px; flex: none; background: var(--mint) }
+#signal.offline { background: #fbb15d }
+dialog { background: #192631; color: white; max-width: 360px; border: 1px solid #4d6575; border-radius: 8px; padding: 22px }
+dialog strong { font-size: 18px }
+dialog p { color: var(--dim); margin: 10px 0 24px }
+dialog:not(#editor) > div:not(.lagoon-choice-menu) { display: flex; justify-content: flex-end; gap: 9px }
+dialog::backdrop { background: #05080cb8 }
+@media (max-width: 755px) {
+  nav { gap: 5px }
+  nav button { padding: 9px 10px }
+  #info, #mode { display: none }
+  header { height: 48px; gap: 8px }
+  section { padding: 9px; gap: 9px }
+}

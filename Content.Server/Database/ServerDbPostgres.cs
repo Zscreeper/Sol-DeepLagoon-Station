@@ -556,17 +556,11 @@ namespace Content.Server.Database
 
         protected override IQueryable<AdminLog> StartAdminLogsQuery(ServerDbContext db, LogFilter? filter = null)
         {
-            // https://learn.microsoft.com/en-us/ef/core/querying/sql-queries#passing-parameters
-            // Read the link above for parameterization before changing this method or you get the bullet
-            if (!string.IsNullOrWhiteSpace(filter?.Search))
-            {
-                return db.AdminLog.FromSql($"""
-SELECT a.admin_log_id, a.round_id, a.date, a.impact, a.json, a.message, a.type FROM admin_log AS a
-WHERE to_tsvector('english'::regconfig, a.message) @@ websearch_to_tsquery('english'::regconfig, {filter.Search})
-""");
-            }
+            if (filter?.Search is not { Length: > 0 } text)
+                return db.AdminLog;
 
-            return db.AdminLog;
+            // strpos treats quotes, %, underscores and backslashes literally.
+            return db.AdminLog.FromSql($"SELECT * FROM admin_log WHERE strpos(lower(message), lower({text})) > 0");
         }
 
         protected override DateTime NormalizeDatabaseTime(DateTime time)

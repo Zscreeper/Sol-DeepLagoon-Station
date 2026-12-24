@@ -7,16 +7,14 @@ using Robust.Client.UserInterface.Controls;
 namespace Content.Client._DeepLagoon.Voyages;
 public sealed partial class VoyagePrototypeWindow
 {
-    private Label _riskStatus = default!;
     private BoxContainer _supplies = default!, _quotePanel = default!;
     private LineEdit _supplySearch = default!;
     private SpinBox _supplyAmount = default!;
     public string SelectedDestination => _selected;
     public VoyageRequest RefreshRequest() => new() { Console = Console!.Value, Action = VoyageAction.Refresh, Destination = _selected,
         Search = _supplySearch.Text, Crew = _crewId is { } id ? Model.CrewIdentifiers.GetValueOrDefault(id) : Guid.Empty };
-    private void InitializeAdventure(BoxContainer sidebar)
+    private void InitializeAdventure()
     {
-        _riskStatus = Text(""); sidebar.AddChild(_riskStatus);
         var page = Column(8);
         _supplySearch = new LineEdit { PlaceHolder = "Поиск товара", HorizontalExpand = true }; page.AddChild(_supplySearch);
         var quantity = Row(); quantity.AddChild(Text("Количество"));

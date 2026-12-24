@@ -103,6 +103,7 @@ public sealed class ClothingHairOcclusionIntegrationTests
 
                 foreach (var (prototype, slot) in new[]
                 {
+                    ("DLLustWishKittyEars", "head"), ("DLLustWishRabbitEars", "head"),
                     ("HairOcclusionOptOutHat", "head"), ("ClothingHeadHatHairflower", "head"),
                     ("ClothingHeadHatFlowerWreath", "head"), ("FoodPoppy", "head"), ("FoodLily", "head"),
                     ("FoodPoppyWhite", "head"), ("ClothingHeadHatCatEars", "head"), ("ClothingHeadHatBow", "head"),
@@ -117,6 +118,8 @@ public sealed class ClothingHairOcclusionIntegrationTests
                         Assert.That(sprite.LayerMapTryGet("HumanHairLong-long-body-fit-source", out _), Is.False, prototype);
                         var hair = (SpriteComponent.Layer) sprite[sprite.LayerMapGet("HumanHairLong-long")];
                         Assert.That(hair.Visible, Is.True, prototype);
+                        if (prototype is "DLLustWishKittyEars" or "DLLustWishRabbitEars")
+                            Assert.That(sprite.LayerMapGet("head-0"), Is.GreaterThan(sprite.LayerMapGet("HumanHairLong-long")));
                         Assert.That(hair.ShaderPrototype, Is.Null, prototype + " must preserve the original hair.");
                     }
                     finally { inventory.TryUnequip(uid, slot, force: true, reparent: false); entities.DeleteEntity(item); }

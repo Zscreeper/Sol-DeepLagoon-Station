@@ -10,6 +10,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server.Salvage.Expeditions;
 using Content.Server.VendingMachines;
+using Content.Server.Spawners.Components;
 using Content.Shared.VendingMachines;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Gravity;
@@ -84,6 +85,40 @@ public sealed class ExpeditionLootIntegrationTests
         expedition.EndTime = TimeSpan.FromDays(1);
         entities.System<ExpeditionLootSystem>().InitializeBudget(map, difficulty);
         return (map, grid);
+    }
+
+    [Test]
+    public async Task ExpeditionClothingHasReachableTieredDrops()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        await pair.Server.WaitAssertion(() =>
+        {
+            var prototypes = pair.Server.ResolveDependency<IPrototypeManager>();
+            var entities = pair.Server.EntMan;
+            var loot = entities.System<ExpeditionLootSystem>();
+            RandomSpawnerComponent Spawner(string id)
+            {
+                Assert.That(prototypes.Index<EntityPrototype>(id).TryGetComponent<RandomSpawnerComponent>(
+                    out var spawner, entities.ComponentFactory), Is.True);
+                return spawner!;
+            }
+
+            var clothes = Spawner("SpawnDungeonLootClothesSalvage");
+            var cm13 = new EntProtoId("SpawnDungeonLootClothesCM13");
+            Assert.That(clothes.Prototypes, Does.Contain(cm13));
+            Assert.That(loot.GetTier(cm13), Is.EqualTo(2));
+            var drops = Spawner(cm13.Id);
+            Assert.That(drops.RareChance, Is.EqualTo(0.1f));
+            Assert.That(drops.Prototypes, Has.Count.EqualTo(7));
+            Assert.That(drops.RarePrototypes, Has.Count.EqualTo(25));
+            Assert.That(drops.Prototypes.All(id => loot.GetTier(id) == 2));
+            Assert.That(drops.RarePrototypes.All(id => loot.GetTier(id) == 3));
+            foreach (var id in drops.Prototypes.Concat(drops.RarePrototypes).Append(cm13))
+                Assert.That(loot.ResolvePrototype(id, 1).Id, Is.Not.EqualTo("SheetSteel1"), id.Id);
+            Assert.That(loot.ResolvePrototype(new EntProtoId("CognizineChemistryBottle"), 2).Id,
+                Is.EqualTo("HandheldHealthAnalyzer"));
+        });
+        await pair.CleanReturnAsync();
     }
 
     [Test]

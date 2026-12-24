@@ -57,6 +57,7 @@ namespace Content.Server.NPC.Pathfinding
 
         [ViewVariables]
         private readonly List<PathRequest> _pathRequests = new(PathTickLimit);
+        private readonly ParallelOptions _pathOptions = new();
 
         private static readonly TimeSpan PathTime = TimeSpan.FromMilliseconds(3);
 
@@ -106,14 +107,9 @@ namespace Content.Server.NPC.Pathfinding
         public override void Update(float frameTime)
         {
             base.Update(frameTime);
-            var options = new ParallelOptions()
-            {
-                MaxDegreeOfParallelism = _parallel.ParallelProcessCount,
-            };
-
             var diagnostic = EntityManager.DiagnosticWorkTiming;
             var phaseStart = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            UpdateGrid(options);
+            UpdateGrid();
             if (diagnostic != null)
                 diagnostic("npc.pathfinding.rebuild", System.Diagnostics.Stopwatch.GetTimestamp() - phaseStart, 0);
             phaseStart = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
@@ -125,9 +121,27 @@ namespace Content.Server.NPC.Pathfinding
                 return;
 
             var results = ArrayPool<PathResult>.Shared.Rent(amount);
+            int completed;
+            try
+            {
+                SearchPaths(results, amount);
+                if (diagnostic != null)
+                    diagnostic("npc.pathfinding.search", System.Diagnostics.Stopwatch.GetTimestamp() - phaseStart, amount);
+                phaseStart = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                completed = CompletePathRequests(results, amount);
+            }
+            finally
+            {
+                ArrayPool<PathResult>.Shared.Return(results);
+            }
+            if (diagnostic != null)
+                diagnostic("npc.pathfinding.complete", System.Diagnostics.Stopwatch.GetTimestamp() - phaseStart, completed);
+        }
 
-
-            Parallel.For(0, amount, options, i =>
+        private void SearchPaths(PathResult[] results, int amount)
+        {
+            _pathOptions.MaxDegreeOfParallelism = _parallel.ParallelProcessCount;
+            Parallel.For(0, amount, _pathOptions, i =>
             {
                 var request = _pathRequests[i];
                 if (request.CancellationToken.IsCancellationRequested)
@@ -162,21 +176,6 @@ namespace Content.Server.NPC.Pathfinding
                     throw;
                 }
             });
-
-            if (diagnostic != null)
-                diagnostic("npc.pathfinding.search", System.Diagnostics.Stopwatch.GetTimestamp() - phaseStart, amount);
-            phaseStart = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            int completed;
-            try
-            {
-                completed = CompletePathRequests(results, amount);
-            }
-            finally
-            {
-                ArrayPool<PathResult>.Shared.Return(results);
-            }
-            if (diagnostic != null)
-                diagnostic("npc.pathfinding.complete", System.Diagnostics.Stopwatch.GetTimestamp() - phaseStart, completed);
         }
 
         private int CompletePathRequests(PathResult[] results, int amount)
@@ -780,14 +779,15 @@ namespace Content.Server.NPC.Pathfinding
 
         private List<PathfindingBreadcrumb> GetCrumbs(GridPathfindingChunk chunk)
         {
-            var crumbs = new List<PathfindingBreadcrumb>(chunk.Points.Length);
+            var points = chunk.Points;
+            var crumbs = new List<PathfindingBreadcrumb>(points.Length);
             const int extent = ChunkSize * SubStep;
 
             for (var x = 0; x < extent; x++)
             {
                 for (var y = 0; y < extent; y++)
                 {
-                    crumbs.Add(chunk.Points[x, y]);
+                    crumbs.Add(points[x, y]);
                 }
             }
 

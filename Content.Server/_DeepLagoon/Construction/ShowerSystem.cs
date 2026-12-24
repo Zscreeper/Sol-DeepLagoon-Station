@@ -15,6 +15,8 @@ public sealed class ShowerSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private PuddleSystem _puddles = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    private readonly HashSet<Entity<Content.Shared.Humanoid.HumanoidAppearanceComponent>> _bathers = new();
 
     private readonly HashSet<EntityUid> _active = new();
     private const int MaximumPuddleVolume = 10;
@@ -111,6 +113,15 @@ public sealed class ShowerSystem : EntitySystem
             if (!TryComp<MapGridComponent>(xform.GridUid, out var grid))
                 continue;
             var tile = _maps.GetTileRef(xform.GridUid.Value, grid, xform.Coordinates);
+            // Wash on the shower's tile even when its puddle has reached the volume cap.
+            _bathers.Clear();
+            _lookup.GetEntitiesInRange(xform.Coordinates, 1.5f, _bathers);
+            foreach (var bather in _bathers)
+            {
+                var position = Transform(bather);
+                if (position.GridUid == xform.GridUid && _maps.GetTileRef(xform.GridUid.Value, grid, position.Coordinates).GridIndices == tile.GridIndices)
+                    EntityManager.System<Content.Server._DeepLagoon.Tattoos.PenDrawingWashSystem>().Wash(bather);
+            }
             var existing = _puddles.TryGetPuddle(tile, out var puddle) ? _puddles.CurrentVolume(puddle) : FixedPoint2.Zero;
             var amount = FixedPoint2.Min(WaterPerSpill, FixedPoint2.Max(FixedPoint2.Zero, MaximumPuddleVolume - existing));
             if (amount > 0)

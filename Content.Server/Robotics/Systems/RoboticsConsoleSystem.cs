@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Administration.Logs;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Server.Radio.EntitySystems;
@@ -19,6 +20,7 @@ namespace Content.Server.Research.Systems;
 /// </summary>
 public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private DeviceNetworkSystem _deviceNetwork = default!;
     [Dependency] private IAdminLogManager _adminLogger = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -96,13 +98,22 @@ public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
     private void OnDisable(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDisableMessage args)
     {
         if (!ent.Comp.AllowBorgControl)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · управление недоступно");
             return;
+        }
 		
-		if (_lock.IsLocked(ent.Owner))
+        if (_lock.IsLocked(ent.Owner))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · консоль заблокирована");
             return;
+        }
 
         if (!ent.Comp.Cyborgs.TryGetValue(args.Address, out var data))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · борг не найден");
             return;
+        }
 
         var payload = new NetworkPayload()
         {
@@ -110,23 +121,37 @@ public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
         };
 
         _deviceNetwork.QueuePacket(ent, args.Address, payload);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: $"Отправлена команда отключить борга · {data.Name}");
         _adminLogger.Add(LogType.Action, LogImpact.High, $"{ToPrettyString(args.Actor):user} disabled borg {data.Name} with address {args.Address}");
     }
 
     private void OnDestroy(Entity<RoboticsConsoleComponent> ent, ref RoboticsConsoleDestroyMessage args)
     {
         if (!ent.Comp.AllowBorgControl)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · управление недоступно");
             return;
+        }
 		
-		if (_lock.IsLocked(ent.Owner))
+        if (_lock.IsLocked(ent.Owner))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · консоль заблокирована");
             return;
+        }
 
         var now = _timing.CurTime;
         if (now < ent.Comp.NextDestroy)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · нужно дождаться перезарядки");
             return;
+        }
 
         if (!ent.Comp.Cyborgs.Remove(args.Address, out var data))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Робототехника · борг не найден");
             return;
+        }
 
         var payload = new NetworkPayload()
         {
@@ -134,6 +159,8 @@ public sealed partial class RoboticsConsoleSystem : SharedRoboticsConsoleSystem
         };
 
         _deviceNetwork.QueuePacket(ent, args.Address, payload);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: $"Отправлена команда уничтожить борга · {data.Name}");
 
         var message = Loc.GetString(ent.Comp.DestroyMessage, ("name", data.Name));
         _radio.SendRadioMessage(ent, message, ent.Comp.RadioChannel, ent);

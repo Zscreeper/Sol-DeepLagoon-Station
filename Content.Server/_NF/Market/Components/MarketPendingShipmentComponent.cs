@@ -7,4 +7,7 @@ public sealed partial class MarketPendingShipmentComponent : Component
 {
     [DataField]
     public List<MarketLot> Items = [];
+
+    // Server-only, transient. The buyer and the actual recipient may be different.
+    public (EntityUid? Buyer, EntityUid? Console, long Link) Trace;
 }

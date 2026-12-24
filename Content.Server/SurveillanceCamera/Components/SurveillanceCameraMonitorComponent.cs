@@ -24,6 +24,8 @@ public sealed partial class SurveillanceCameraMonitorComponent : Component
     // should be set to null.
     [ViewVariables]
     public string? NextCameraAddress { get; set; }
+    internal EntityUid? SwitchRequestedBy;
+    internal long SwitchTrace;
 
     [ViewVariables]
     // Set of viewers currently looking at this monitor.

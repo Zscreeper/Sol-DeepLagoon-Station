@@ -37,7 +37,7 @@ public sealed partial class MoverController : SharedMoverController
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ThrusterSystem _thruster = default!;
 
-    private Dictionary<EntityUid, (ShuttleComponent, List<(EntityUid, PilotComponent, InputMoverComponent, TransformComponent)>)> _shuttlePilots = new();
+    private readonly List<(EntityUid Shuttle, EntityUid Pilot)> _pilotRegistrations = new();
     private readonly List<ShuttleInput> _shuttleInputBuffer = new();
     private readonly List<EntityUid> _invalidShuttleSourceBuffer = new();
     private bool _shuttleInputBuffersInUse;
@@ -60,6 +60,8 @@ public sealed partial class MoverController : SharedMoverController
     {
         base.Initialize();
         InitializeMovementDiagnostics();
+        EntityManager.ComponentAdded += OnSleepComponentAdded;
+        EntityManager.ComponentRemoved += OnSleepComponentRemoved;
 
         SubscribeLocalEvent<ActiveInputMoverComponent, EntityPausedEvent>(OnEntityPaused);
         SubscribeLocalEvent<InputMoverComponent, EntityUnpausedEvent>(OnEntityUnpaused);
@@ -72,6 +74,14 @@ public sealed partial class MoverController : SharedMoverController
         SubscribeLocalEvent<PilotComponent, GetShuttleInputsEvent>(OnPilotGetInputs); // Mono
 
         SubscribeLocalEvent<PilotedShuttleComponent, StartCollideEvent>(PilotedShuttleRelayEvent<StartCollideEvent>); // Mono
+    }
+
+    public override void Shutdown()
+    {
+        EntityManager.ComponentAdded -= OnSleepComponentAdded;
+        EntityManager.ComponentRemoved -= OnSleepComponentRemoved;
+        _sleepingMovers.Clear();
+        base.Shutdown();
     }
 
     private void OnEntityPaused(Entity<ActiveInputMoverComponent> ent, ref EntityPausedEvent args)
@@ -239,8 +249,11 @@ public sealed partial class MoverController : SharedMoverController
                 !RelayQuery.HasComp(uid) && !RelayTargetQuery.HasComp(uid))
                 continue;
 
-            _seenRelayMovers.Clear(); // O(1) if already empty
-            QueueRelaySources(activeComp.RelayedFrom);
+            if (activeComp.RelayedFrom is {} source)
+            {
+                _seenRelayMovers.Clear();
+                QueueRelaySources(source);
+            }
 
             // If it's already inserted, that's fineвЂ”that means it'll still be
             // handled before its child movers
@@ -260,7 +273,22 @@ public sealed partial class MoverController : SharedMoverController
         try
         {
             foreach (var ent in _moversToUpdate)
-                HandleMobMovement(ent, frameTime);
+            {
+                if (!CanRemainSleeping(ent))
+                {
+                    HandleMobMovement(ent, frameTime);
+                    continue;
+                }
+
+                // Tile friction and conveyors consult this for the current substep.
+                UsedMobMovement[ent] = true;
+                if (captureBranches)
+                {
+                    MoverBranches.Entered++;
+                    MoverBranches.SleepingIdle++;
+                    _fastSleepingSamples++;
+                }
+            }
             if (captureBranches) branchCounts = MoverBranches;
         }
         finally
@@ -322,19 +350,6 @@ public sealed partial class MoverController : SharedMoverController
         if (_actorQuery.HasComp(step.Uid)) MoverBranches.Actors++;
         if (_activeNpcQuery.HasComp(step.Uid)) MoverBranches.ActiveNpcs++;
         if (_brainQuery.HasComp(step.Uid)) MoverBranches.Brains++;
-    }
-
-    protected override bool ShouldSkipSleepingMovement(Entity<InputMoverComponent> entity,
-        PhysicsComponent body, EntityUid? relaySource)
-    {
-        var mover = entity.Comp;
-        return !body.Awake && body.LinearVelocity == Vector2.Zero && body.AngularVelocity == 0f
-               && relaySource == null && mover.HeldMoveButtons == MoveButtons.None
-               && mover.WishDir == Vector2.Zero && !mover.SpeedBoostActive
-               && (Timing.CurTick > mover.LastInputTick
-                   || mover.CurTickWalkMovement == Vector2.Zero
-                   && mover.CurTickSprintMovement == Vector2.Zero
-                   && mover.CurTickSpeedBoostTime == 0f);
     }
 
     // Mono: make ShuttleInput
@@ -565,6 +580,9 @@ public sealed partial class MoverController : SharedMoverController
                 var accelMul = 0f;
                 var setMaxVel = (float?)0f;
                 var autopilotInputs = 0;
+                // Keep input sources registered, but leave transit motion to the FTL system.
+                var inTransit = FTLQuery.TryComp(uid, out var ftl) &&
+                                ftl.State is FTLState.Travelling or FTLState.Arriving;
                 foreach (var pilot in piloted.InputSources)
                 {
                     var inputsEv = new GetShuttleInputsEvent(frameTime, uid);
@@ -578,7 +596,7 @@ public sealed partial class MoverController : SharedMoverController
 
                     if (!inputsEv.GotInput)
                         toRemove.Add(pilot);
-                    else if (inputsEv.Input != null)
+                    else if (!inTransit && inputsEv.Input != null)
                     {
                         inputs.Add(inputsEv.Input.Value);
                         if (inputsEv.Autopilot)
@@ -610,7 +628,9 @@ public sealed partial class MoverController : SharedMoverController
 
                 if (count == 0)
                 {
-                    _thruster.DisableLinearThrusters(shuttle);
+                    // Clear pilot thrust in transit, but keep the braking effect set by FTL on arrival.
+                    if (ftl?.State != FTLState.Arriving)
+                        _thruster.DisableLinearThrusters(shuttle);
                     PhysicsSystem.SetSleepingAllowed(uid, body, true);
                     shuttle.AngularMultiplier = shuttle.AccelerationMultiplier = 1f;
                     if (measure)
@@ -810,11 +830,11 @@ public sealed partial class MoverController : SharedMoverController
 
     private void HandleShuttlePilot(float frameTime)
     {
-        var newPilots = new Dictionary<EntityUid, (ShuttleComponent Shuttle, List<(EntityUid PilotUid, PilotComponent Pilot, InputMoverComponent Mover, TransformComponent ConsoleXform)>)>();
+        _pilotRegistrations.Clear();
 
         // We just mark off their movement and the shuttle itself does its own movement
         var activePilotQuery = EntityQueryEnumerator<PilotComponent, InputMoverComponent>();
-        while (activePilotQuery.MoveNext(out var uid, out var pilot, out var mover))
+        while (activePilotQuery.MoveNext(out var uid, out var pilot, out _))
         {
             var consoleEnt = pilot.Console;
 
@@ -832,27 +852,11 @@ public sealed partial class MoverController : SharedMoverController
                 !shuttleComponent.Enabled)
                 continue;
 
-            if (!newPilots.TryGetValue(gridId.Value, out var pilots))
-            {
-                pilots = (shuttleComponent, new List<(EntityUid, PilotComponent, InputMoverComponent, TransformComponent)>());
-                newPilots[gridId.Value] = pilots;
-            }
-
-            pilots.Item2.Add((uid, pilot, mover, xform));
+            _pilotRegistrations.Add((gridId.Value, uid));
         }
 
-        _shuttlePilots = newPilots;
-
-
-        // Collate all of the linear / angular velocites for a shuttle
-        // then do the movement input once for it.
-        foreach (var (shuttleUid, (shuttle, pilots)) in _shuttlePilots)
-        {
-            foreach (var (pilotUid, _, _, _) in pilots)
-            {
-                AddPilot(shuttleUid, pilotUid);
-            }
-        }
+        foreach (var (shuttle, pilot) in _pilotRegistrations)
+            AddPilot(shuttle, pilot);
     }
 
     /// <summary>

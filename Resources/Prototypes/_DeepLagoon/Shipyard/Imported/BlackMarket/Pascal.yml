@@ -1,0 +1,34 @@
+# Map by vismutin
+- type: vessel
+  id: Pascal
+  parent: BaseVesselIFFDisabled
+  name: Паскаль
+  description: Медицинский шаттл с пятью койками, двумя хирургическими консолями, криокапсулой и биофабрикатором. Оснащён средним щитом и четырьмя АК-570.
+  price: 160000
+  category: Medium
+  class: [Pirate, Medical, Chemistry]
+  engine: [Plasma]
+  group: BlackMarket
+  access: Pirate
+  shuttlePath: /SharedMaps/_Mono/Shuttles/Imported/BlackMarket/Pascal.yml
+  addComponents:
+  - type: NpcFactionMember
+    factions: [PirateNF]
+
+- type: gameMap
+  id: Pascal
+  mapName: Паскаль
+  mapPath: /SharedMaps/_Mono/Shuttles/Imported/BlackMarket/Pascal.yml
+  minPlayers: 0
+  stations:
+    Pascal:
+      stationProto: StandardFrontierVessel
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: "Паскаль {1}"
+        nameGenerator: !type:NanotrasenNameGenerator
+          prefixCreator: '14'
+      - type: StationJobs
+        availableJobs:
+          Pirate: [ 0, 0 ]
+          PdvBorg: [ 0, 0 ]

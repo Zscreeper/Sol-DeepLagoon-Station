@@ -263,6 +263,7 @@
   id: MobBingus
   description: Bingus my beloved...
   components:
+  - type: AdminCleanupPet
   - type: NpcFactionMember
     factions:
       - Cat
@@ -330,6 +331,7 @@
   id: MobMcGriff
   description: This dog can tell something smells around here, and that something is CRIME!
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/mcgriff.rsi
@@ -397,6 +399,7 @@
   id: MobPaperwork
   description: Took up a new job sorting books in the library after he got transferred from Space Station 13. He seems to be just as slow at this.
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/paperwork.rsi
@@ -437,6 +440,7 @@
   id: MobWalter
   description: He likes chems and treats. Walter.
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/walter.rsi
@@ -504,6 +508,7 @@
   id: MobPossumMorty
   description: The station's resident Didelphis virginiana. A sensitive but resilient kind of guy.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 1.0 # Hey, c'mon, this is Morty we're talking about here.
     interactSuccessString: petting-success-possum
@@ -577,6 +582,7 @@
   id: MobRaccoonMorticia
   description: A powerful creature of the night. Her eyeshadow is always on point.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 0.7
     interactSuccessString: petting-success-raccoon
@@ -605,6 +611,7 @@
   id: MobAlexander
   description: Chef's finest colleague.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 1
     interactSuccessString: petting-success-pig
@@ -633,6 +640,7 @@
   id: MobFoxRenault
   description: The captain's trustworthy fox.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 1
     interactSuccessString: petting-success-soft-floofy
@@ -729,6 +737,7 @@
   id: MobSpiderShiva
   description: The first defender of the station.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 0.5 # spider is mean
     interactSuccessString: petting-success-tarantula
@@ -801,6 +810,7 @@
   id: MobKangarooWillow
   description: Willow the boxing kangaroo.
   components:
+  - type: AdminCleanupPet
   - type: InteractionPopup
     successChance: 0.8
     interactSuccessString: petting-success-kangaroo
@@ -838,6 +848,7 @@
   parent: [MobAdultSlimes, StripableInventoryBase]
   description: This masterpiece has gone through thousands of experiments. But it is the sweetest creature in the world. Smile Slime!
   components:
+  - type: AdminCleanupPet
   - type: InnatePsionicPowers
     powersToAdd:
     - XenoglossyPower
@@ -935,6 +946,7 @@
   id: MobMonkeyPunpun
   description: A prominent representative of monkeys with unlimited access to alcohol.
   components:
+  - type: AdminCleanupPet
   - type: GhostRole
     prob: 1
     makeSentient: true
@@ -979,6 +991,7 @@
   id: MobCrabAtmos
   description: The noble and stalwart defender of Atmosia. Viva!
   components:
+  - type: AdminCleanupPet
 #  - type: GhostRole
 #    prob: 1
 #    makeSentient: true

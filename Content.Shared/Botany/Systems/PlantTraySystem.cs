@@ -79,6 +79,8 @@ public sealed partial class PlantTraySystem : EntitySystem
                 ("nutritionLevel", (int)ent.Comp.NutritionLevel)));
 
             args.PushMarkup(GetTrayWarningsMarkup(ent.AsNullable()));
+            var harvest = new ExamineHarvestEvent(args);
+            RaiseLocalEvent(ent.Owner, ref harvest);
         }
     }
 

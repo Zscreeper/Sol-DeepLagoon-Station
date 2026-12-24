@@ -34,6 +34,9 @@ namespace Content.Server.Database
 
         void Shutdown();
 
+        /// <summary>Wait for operations already started, without waiting for later requests.</summary>
+        Task WaitPendingOperationsAsync();
+
         #region Preferences
         Task<PlayerPreferences> InitPrefsAsync(
             NetUserId userId,
@@ -190,6 +193,7 @@ namespace Content.Server.Database
         /// <param name="player">The player to get the role timer information from.</param>
         /// <param name="cancel"></param>
         /// <returns>All role timers belonging to the player.</returns>
+        Task<long> GetMentorActivityTicks(Guid player);
         Task<List<PlayTime>> GetPlayTimes(Guid player, CancellationToken cancel = default);
 
         /// <summary>
@@ -207,6 +211,7 @@ namespace Content.Server.Database
             IPAddress address,
             ImmutableTypedHwid? hwId);
         Task<PlayerRecord?> GetPlayerRecordByUserName(string userName, CancellationToken cancel = default);
+        Task<string[]> SearchSeenUserNames(string fragment, int limit, CancellationToken cancel);
         Task<PlayerRecord?> GetPlayerRecordByUserId(NetUserId userId, CancellationToken cancel = default);
         #endregion
 
@@ -244,7 +249,8 @@ namespace Content.Server.Database
         /// </remarks>
         /// <param name="userId">The user ID of the admin.</param>
         /// <param name="deadminned">Whether the admin is deadminned or not.</param>
-        Task UpdateAdminDeadminnedAsync(NetUserId userId, bool deadminned, CancellationToken cancel = default);
+        Task UpdateAdminDeadminnedAsync(NetUserId userId, bool deadminned, CancellationToken cancel = default,
+            string? actorName = null);
 
         Task RemoveAdminRankAsync(int rankId, CancellationToken cancel = default, string? actorName = null);
         Task AddAdminRankAsync(AdminRank rank, CancellationToken cancel = default, string? actorName = null);
@@ -255,6 +261,7 @@ namespace Content.Server.Database
 
         Task<int> AddNewRound(Server server, params Guid[] playerIds);
         Task<Round> GetRound(int id);
+        Task<Dictionary<Guid, string>> GetAdminLogPlayers(int id, Guid[]? cachedParticipants);
         Task AddRoundPlayers(int id, params Guid[] playerIds);
 
         #endregion
@@ -401,9 +408,12 @@ namespace Content.Server.Database
         Task<WayfarerSafetyDepositBox> PurchaseSafetyDepositBox(Guid ownerUserId, int characterIndex, string ownerName, string boxSize, CancellationToken cancel = default, Guid? identity = null);
         Task<List<WayfarerSafetyDepositBox>> GetPlayerSafetyDepositBoxes(Guid ownerUserId, int characterIndex, CancellationToken cancel = default);
         Task<WayfarerSafetyDepositBox?> GetSafetyDepositBox(Guid boxId, CancellationToken cancel = default);
-        Task DepositSafetyDepositBoxItems(Guid boxId, List<string> entityDataList, CancellationToken cancel = default);
+        /// <summary>Returns generated item row ids mapped to request-local tokens after commit,
+        /// or null if device storage is full. Tokens are never persisted.</summary>
+        Task<Dictionary<int, int>?> DepositSafetyDepositBoxItems(Guid boxId, List<(int Token, WayfarerSafetyDepositBoxItem Row)> items, CancellationToken cancel = default, string? nickname = null);
+        Task<List<SafetyDepositPart>> GetSafetyDepositParts(int itemId, CancellationToken cancel = default);
         Task UpdateSafetyDepositBoxNickname(Guid boxId, string? nickname, CancellationToken cancel = default);
-        Task ClearSafetyDepositBoxItems(Guid boxId, int roundId, CancellationToken cancel = default);
+        Task<bool> ClearSafetyDepositBoxItems(Guid boxId, int roundId, CancellationToken cancel = default);
         Task<int> DeleteStaleSafetyDepositBoxes(int daysStale, CancellationToken cancel = default);
         Task DeleteSafetyDepositBox(Guid boxId, CancellationToken cancel = default);
 
@@ -453,6 +463,7 @@ namespace Content.Server.Database
         [Dependency] private IResourceManager _res = default!;
         [Dependency] private ILogManager _logMgr = default!;
 
+        [Dependency] private IPrototypeManager _loadoutPrototypes = default!;
         private ServerDbBase _db = default!;
         private LoggingProvider _msLogProvider = default!;
         private ILoggerFactory _msLoggerFactory = default!;
@@ -463,6 +474,9 @@ namespace Content.Server.Database
         private SqliteConnection? _sqliteInMemoryConnection;
 
         private readonly List<Action<DatabaseNotification>> _notificationHandlers = [];
+        private readonly DatabaseOperationTracker _pendingOperations = new();
+
+        public Task WaitPendingOperationsAsync() => _pendingOperations.WaitPendingAsync();
 
         public void Init()
         {
@@ -520,7 +534,19 @@ namespace Content.Server.Database
         public Task SaveCharacterSlotAsync(NetUserId userId, ICharacterProfile? profile, int slot)
         {
             DbWriteOpsMetric.Inc();
-            return RunDbCommand(() => _db.SaveCharacterSlotAsync(userId, profile, slot));
+            var restricted = new HashSet<string>();
+            if (profile is HumanoidCharacterProfile humanoid &&
+                humanoid.Loadouts.TryGetValue(Content.Shared._DeepLagoon.Loadouts.PersonalLoadoutSystem.Role, out var personal))
+            {
+                foreach (var choices in personal.SelectedLoadouts.Values)
+                foreach (var choice in choices)
+                    if (_loadoutPrototypes.TryIndex(choice.Prototype, out var item) && item.PersonalPrivate)
+                        restricted.Add(item.ID);
+                // The live profile may be changed by Control while this write is queued.
+                if (restricted.Count > 0)
+                    profile = humanoid.WithLoadout(personal.Clone());
+            }
+            return RunDbCommand(() => _db.SaveCharacterSlotAsync(userId, profile, slot, restricted));
         }
 
         public Task DeleteSlotAndSetSelectedIndex(NetUserId userId, int deleteSlot, int newSlot)
@@ -655,6 +681,9 @@ namespace Content.Server.Database
 
         #region Playtime
 
+        public Task<long> GetMentorActivityTicks(Guid player)
+            => RunDbCommand(() => _db.GetMentorActivityTicks(player));
+
         public Task<List<PlayTime>> GetPlayTimes(Guid player, CancellationToken cancel)
         {
             DbReadOpsMetric.Inc();
@@ -684,6 +713,9 @@ namespace Content.Server.Database
             DbReadOpsMetric.Inc();
             return RunDbCommand(() => _db.GetPlayerRecordByUserName(userName, cancel));
         }
+
+        public Task<string[]> SearchSeenUserNames(string fragment, int limit, CancellationToken cancel)
+            => RunDbCommand(() => _db.SearchSeenUserNames(fragment, limit, cancel));
 
         public Task<PlayerRecord?> GetPlayerRecordByUserId(NetUserId userId, CancellationToken cancel = default)
         {
@@ -747,10 +779,11 @@ namespace Content.Server.Database
             return RunDbCommand(() => _db.UpdateAdminAsync(admin, cancel, actorName));
         }
 
-        public Task UpdateAdminDeadminnedAsync(NetUserId userId, bool deadminned, CancellationToken cancel = default)
+        public Task UpdateAdminDeadminnedAsync(NetUserId userId, bool deadminned, CancellationToken cancel = default,
+            string? actorName = null)
         {
             DbWriteOpsMetric.Inc();
-            return RunDbCommand(() => _db.UpdateAdminDeadminnedAsync(userId, deadminned, cancel));
+            return RunDbCommand(() => _db.UpdateAdminDeadminnedAsync(userId, deadminned, cancel, actorName));
         }
 
         public Task RemoveAdminRankAsync(int rankId, CancellationToken cancel = default, string? actorName = null)
@@ -775,6 +808,12 @@ namespace Content.Server.Database
         {
             DbReadOpsMetric.Inc();
             return RunDbCommand(() => _db.GetRound(id));
+        }
+
+        public Task<Dictionary<Guid, string>> GetAdminLogPlayers(int id, Guid[]? cachedParticipants)
+        {
+            DbReadOpsMetric.Inc();
+            return RunDbCommand(() => _db.GetAdminLogPlayers(id, cachedParticipants));
         }
 
         public Task AddRoundPlayers(int id, params Guid[] playerIds)
@@ -1203,10 +1242,17 @@ namespace Content.Server.Database
             return RunDbCommand(() => _db.GetSafetyDepositBox(boxId, cancel));
         }
 
-        public Task DepositSafetyDepositBoxItems(Guid boxId, List<string> entityDataList, CancellationToken cancel = default)
+        public Task<Dictionary<int, int>?> DepositSafetyDepositBoxItems(Guid boxId, List<(int Token, WayfarerSafetyDepositBoxItem Row)> items, CancellationToken cancel = default, string? nickname = null)
         {
             DbWriteOpsMetric.Inc();
-            return RunDbCommand(() => _db.DepositSafetyDepositBoxItems(boxId, entityDataList, cancel));
+            var limit = Math.Max(0, _cfg.GetCVar(SafetyDepositCVars.DeviceStorageGiB)) * (1L << 30);
+            return RunDbCommand(() => _db.DepositSafetyDepositBoxItems(boxId, items, limit, cancel, nickname));
+        }
+
+        public Task<List<SafetyDepositPart>> GetSafetyDepositParts(int itemId, CancellationToken cancel = default)
+        {
+            DbReadOpsMetric.Inc();
+            return RunDbCommand(() => _db.GetSafetyDepositParts(itemId, cancel));
         }
 
         public Task UpdateSafetyDepositBoxNickname(Guid boxId, string? nickname, CancellationToken cancel = default)
@@ -1215,7 +1261,7 @@ namespace Content.Server.Database
             return RunDbCommand(() => _db.UpdateSafetyDepositBoxNickname(boxId, nickname, cancel));
         }
 
-        public Task ClearSafetyDepositBoxItems(Guid boxId, int roundId, CancellationToken cancel = default)
+        public Task<bool> ClearSafetyDepositBoxItems(Guid boxId, int roundId, CancellationToken cancel = default)
         {
             DbWriteOpsMetric.Inc();
             return RunDbCommand(() => _db.ClearSafetyDepositBoxItems(boxId, roundId, cancel));
@@ -1256,6 +1302,7 @@ namespace Content.Server.Database
 
         private async Task<T> RunDbCommand<T>(Func<Task<T>> command)
         {
+            using var pending = _pendingOperations.Track();
             using var _ = DbActiveOps.TrackInProgress();
 
             if (_synchronous)
@@ -1266,6 +1313,7 @@ namespace Content.Server.Database
 
         private async Task RunDbCommand(Func<Task> command)
         {
+            using var pending = _pendingOperations.Track();
             using var _ = DbActiveOps.TrackInProgress();
 
             if (_synchronous)

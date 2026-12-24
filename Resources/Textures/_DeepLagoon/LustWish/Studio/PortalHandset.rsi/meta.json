@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors, Moltov (Hyperstation 13). Converted DMI to RSI; states renamed. Sources: https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state unpaired); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state paired); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state box); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_normal); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_lizard); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_avian); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_slime); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_akula); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_sleeve_fluff); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_mouth); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_mouth_lips); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_anus); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_puffy); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_gaping); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_spade); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_feline); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_equine); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_cervine); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_sergal); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_cloacal); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/fleshlight.dmi (state portal_vag_hemi); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state penis); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state hemi); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state tapered); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state knotted); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state humanthick); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state flared); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/obj/dildo.dmi (state tentacle)",
+  "states": [
+    {
+      "name": "icon",
+      "delays": [
+        [
+          0.12,
+          0.12,
+          0.12,
+          0.12,
+          0.12,
+          0.12
+        ]
+      ]
+    },
+    {
+      "name": "paired",
+      "delays": [
+        [
+          0.3,
+          0.3
+        ]
+      ]
+    },
+    {
+      "name": "box"
+    },
+    {
+      "name": "sleeve_normal"
+    },
+    {
+      "name": "sleeve_lizard"
+    },
+    {
+      "name": "sleeve_avian"
+    },
+    {
+      "name": "sleeve_slime"
+    },
+    {
+      "name": "sleeve_akula"
+    },
+    {
+      "name": "sleeve_fluff"
+    },
+    {
+      "name": "mouth"
+    },
+    {
+      "name": "mouth_lips"
+    },
+    {
+      "name": "anus"
+    },
+    {
+      "name": "vag"
+    },
+    {
+      "name": "vag_puffy"
+    },
+    {
+      "name": "vag_gaping"
+    },
+    {
+      "name": "vag_spade"
+    },
+    {
+      "name": "vag_feline"
+    },
+    {
+      "name": "vag_equine",
+      "delays": [
+        [
+          2.0,
+          0.2,
+          0.1,
+          0.8,
+          0.1,
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "vag_cervine"
+    },
+    {
+      "name": "vag_sergal",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "vag_cloacal"
+    },
+    {
+      "name": "vag_hemi"
+    },
+    {
+      "name": "penis"
+    },
+    {
+      "name": "hemi"
+    },
+    {
+      "name": "tapered"
+    },
+    {
+      "name": "knotted"
+    },
+    {
+      "name": "humanthick"
+    },
+    {
+      "name": "flared"
+    },
+    {
+      "name": "tentacle",
+      "delays": [
+        [
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.1,
+          0.1
+        ]
+      ]
+    }
+  ]
+}

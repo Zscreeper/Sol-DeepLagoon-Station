@@ -35,6 +35,7 @@ public sealed class AhelpPlayerActionsSystem : EntitySystem
             "vv" => AdminFlags.VarEdit,
             "time" => AdminFlags.Moderator,
             "logs" => AdminFlags.Logs,
+            "trace" => AdminFlags.Reconstruction,
             _ => AdminFlags.None,
         };
         if (request.Player == Guid.Empty || flag == AdminFlags.None ||
@@ -43,6 +44,9 @@ public sealed class AhelpPlayerActionsSystem : EntitySystem
             return;
         switch (request.Action)
         {
+            case "trace":
+                EntityManager.System<Content.Server._DeepLagoon.Reconstruction.ReconstructionSystem>().Open(session, initial:request.Player);
+                break;
             case "logs":
                 _euis.OpenEui(new AdminLogsEui { InitialPlayer = request.Player }, session);
                 break;

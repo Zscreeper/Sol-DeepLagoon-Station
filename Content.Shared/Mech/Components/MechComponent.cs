@@ -50,8 +50,11 @@ public sealed partial class MechComponent : Component
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadWrite)]
     public FixedPoint2 MaxEnergy = 0;
 
+    /// <summary>Use infantry steering and braking with the chassis's space speed in zero gravity.</summary>
+    [DataField] public bool InfantrySpaceControl;
+
     /// <summary>Multiplier for the chassis energy transferred to mounted guns.</summary>
-    [DataField(serverOnly: true)]
+    [DataField]
     public float WeaponEnergyUseMultiplier = 1f;
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField]
@@ -79,13 +82,6 @@ public sealed partial class MechComponent : Component
 
     [ViewVariables]
     public readonly string BatterySlotId = "mech-battery-slot";
-
-    /// <summary>
-    /// A multiplier used to calculate how much of the damage done to a mech
-    /// is transfered to the pilot
-    /// </summary>
-    [DataField, ViewVariables(VVAccess.ReadWrite)]
-    public float MechToPilotDamageMultiplier;
 
     /// <summary>
     /// Monolith: The damage dealt by EMPs.

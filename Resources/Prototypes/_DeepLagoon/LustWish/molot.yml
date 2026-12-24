@@ -1,0 +1,128 @@
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishStripperGreen
+  name: green stripper outfit
+  description: A green two-piece stage outfit with a narrow waistband.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/StripperGreen.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/StripperGreen.rsi
+    bodyFit: TwoPiece
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishStripperPink
+  name: pink stripper outfit
+  description: A pink stage outfit with crossed straps and an open back.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/StripperPink.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/StripperPink.rsi
+    bodyFit: HighCut
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishStripperBlack
+  name: black stripper outfit
+  description: A black two-piece stage outfit with a halter neckline.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/StripperBlack.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/StripperBlack.rsi
+    bodyFit: TwoPiece
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishNunRobe
+  name: nun robe
+  description: A long black robe worn as a uniform.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/NunRobe.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/NunRobe.rsi
+    bodyFit: Soft
+    preserveLegHem: true
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishPerformerColor
+  name: polychromic performer's one-piece
+  description: A white stage costume that can be dyed.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/PerformerColor.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/PerformerColor.rsi
+    bodyFit: Performer
+  - type: LustWishPalette
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLLustWishPerformer
+  name: performer's one-piece
+  description: A red stage costume with an open back.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Performer.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Performer.rsi
+    bodyFit: Performer
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: ClothingMaskBase
+  id: DLLustWishBallGag
+  name: ball gag
+  description: Muffles speech and prevents eating and drinking.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/BallGag.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/BallGag.rsi
+    equipDelay: 3
+    unequipDelay: 3
+  - type: AddAccentClothing
+    accent: MumbleAccent
+    canToggle: false
+  - type: IngestionBlocker
+
+- type: entity
+  parent: ClothingMaskBase
+  id: DLLustWishMouthRing
+  name: mouth ring
+  description: Muffles speech while leaving the mouth open.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/MouthRing.rsi
+    state: icon
+  - type: InteractionPanelCoverage
+    leavesMouthOpen: true
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/MouthRing.rsi
+    equipDelay: 3
+    unequipDelay: 3
+  - type: AddAccentClothing
+    accent: MumbleAccent
+    canToggle: false

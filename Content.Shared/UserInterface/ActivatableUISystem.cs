@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Managers;
 using Content.Shared.Ghost;
@@ -15,6 +16,7 @@ namespace Content.Shared.UserInterface;
 
 public sealed partial class ActivatableUISystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private ISharedAdminManager _adminManager = default!;
     [Dependency] private ActionBlockerSystem _blockerSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _uiSystem = default!;
@@ -189,7 +191,11 @@ public sealed partial class ActivatableUISystem : EntitySystem
         }
 
         if (!_blockerSystem.CanInteract(user, uiEntity) && (!HasComp<GhostComponent>(user) || aui.BlockSpectators))
+        {
+            if (!aui.AdminOnly)
+                _trace.Record(TraceKind.Refusal, user, uiEntity, detail: "Взаимодействие запрещено");
             return false;
+        }
 
         if (aui.RequiresComplex)
         {
@@ -218,7 +224,11 @@ public sealed partial class ActivatableUISystem : EntitySystem
             _popupSystem.PopupClient(message, uiEntity, user);
 
             if (_uiSystem.IsUiOpen(uiEntity, aui.Key))
+            {
+                if (!aui.AdminOnly)
+                    _trace.Record(TraceKind.Refusal, user, uiEntity, detail: "Устройство занято");
                 return true;
+            }
 
             Log.Error($"Activatable UI has user without being opened? Entity: {ToPrettyString(uiEntity)}. User: {aui.CurrentSingleUser}, Key: {aui.Key}");
         }
@@ -230,7 +240,12 @@ public sealed partial class ActivatableUISystem : EntitySystem
         RaiseLocalEvent(user, uae);
         RaiseLocalEvent(uiEntity, oae);
         if (oae.Cancelled || uae.Cancelled)
+        {
+            if (!aui.AdminOnly)
+                _trace.Record(TraceKind.Refusal, user, uiEntity,
+                    detail: oae.Cancelled ? "Устройство отклонило открытие" : "Открытие запрещено пользователю");
             return false;
+        }
 
         // Give the UI an opportunity to prepare itself if it needs to do anything
         // before opening

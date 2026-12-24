@@ -13,8 +13,16 @@ namespace Content.Shared.Cargo.Prototypes;
 [Prototype, Serializable, NetSerializable]
 public sealed partial class CargoBountyPrototype : IPrototype
 {
-    /// <summary>Requires an actual treasury reservation before publication.</summary>
+    /// <summary>Authored story variants shared by cargo terminals and voyages.</summary>
+    [DataField] public string[] Stories = [];
+    /// <summary>Meal procurement; direct orders reserve funds, sector demand can defer funding to dispatch.</summary>
     [DataField] public bool FoodProcurement;
+    /// <summary>Sector demand category, independent of the treasury paying for the order.</summary>
+    [DataField] public string VoyageCategory = "";
+    [DataField] public int VoyageMinimumReward;
+    [DataField] public int VoyageFixedReward;
+    /// <summary>Rare technology contracts use an authored whole-order price instead of pallet indexing.</summary>
+    [DataField] public bool VoyageRareTechnology;
     /// <summary>Payer for credit-denominated voyages without an existing funded meal reservation.</summary>
     [DataField] public Content.Shared._NF.Bank.Components.SectorBankAccount VoyageAccount = Content.Shared._NF.Bank.Components.SectorBankAccount.Frontier;
     /// <inheritdoc/>
@@ -61,8 +69,14 @@ public sealed partial class CargoBountyPrototype : IPrototype
 [DataDefinition, Serializable, NetSerializable]
 public readonly partial record struct CargoBountyItemEntry()
 {
+    [DataField] public EntProtoId? RequiredPrototype { get; init; }
+    [DataField] public int MinimumResearchPoints { get; init; }
     /// <summary>Rejects empty containers and eaten leftovers from funded meal orders.</summary>
     [DataField] public int MinimumFoodNutrients { get; init; }
+    [DataField] public ProtoId<StackPrototype>? RequiredStack { get; init; }
+    [DataField] public Content.Shared.Atmos.Gas? RequiredGas { get; init; }
+    [DataField] public float MinimumGasMoles { get; init; }
+    [DataField] public float MinimumGasPurity { get; init; }
     /// <summary>
     /// A whitelist for determining what items satisfy the entry.
     /// </summary>

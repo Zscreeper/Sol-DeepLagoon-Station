@@ -65,7 +65,7 @@ public sealed partial class TattooVisualizerSystem : EntitySystem
 
     public void Refresh(EntityUid uid, HumanoidAppearanceComponent humanoid, SpriteComponent sprite)
     {
-        var tattoos = Tattoo.Sanitize(humanoid.Tattoos);
+        var tattoos = Tattoo.Sanitize(humanoid.Tattoos).Concat(Tattoo.Sanitize(humanoid.PenDrawings)).ToList();
         var anatomy = EntityManager.System<Content.Client._DeepLagoon.BodyCustomization.BodyCustomizationVisualizerSystem>();
         var visibleAnatomy = anatomy.LayerIndices(uid, sprite, HumanoidVisualLayers.Chest).Where(index => sprite[index].Visible);
         var key = Fingerprint(tattoos) + string.Join(';', tattoos.Select(t =>

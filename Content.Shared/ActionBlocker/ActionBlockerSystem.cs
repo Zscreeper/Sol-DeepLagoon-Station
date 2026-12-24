@@ -75,12 +75,15 @@ namespace Content.Shared.ActionBlocker
         ///     check other blockers like <see cref="CanPickup(EntityUid)"/>
         /// </remarks>
         /// <returns></returns>
-        public bool CanInteract(EntityUid user, EntityUid? target)
+        public bool CanInteract(EntityUid user, EntityUid? target) => CanInteract(user, target, false);
+
+        // Only a self-climb can opt out of hand restraints. All other interaction blockers still run.
+        internal bool CanInteract(EntityUid user, EntityUid? target, bool isTableClimb)
         {
             if (!CanConsciouslyPerformAction(user))
                 return false;
 
-            var ev = new InteractionAttemptEvent(user, target);
+            var ev = new InteractionAttemptEvent(user, target) { IsTableClimb = isTableClimb };
             RaiseLocalEvent(user, ref ev);
 
             if (ev.Cancelled)

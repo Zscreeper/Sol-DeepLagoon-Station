@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
       window.__windowId__='shop';window.__updateQueue__=[];window.update=m=>window.__updateQueue__.push(m);
       window.Byond={parseJson:v=>typeof v==='string'?JSON.parse(v):v,topic:v=>window.testTopic(v),winset:()=>{},
       winget:(_id,key)=>Promise.resolve(key==='size'?'1000,720':'0,0'),command:()=>{},loadCss:()=>{},loadJs:()=>{}};
-      </script><script src="/tgui.bundle.js"></script>`);
+      </script><script type="module" src="/tgui.bundle.js"></script>`);
     return;
   }
   const file = path.resolve(assets, '.' + req.url);
@@ -107,6 +107,9 @@ const server = http.createServer((req, res) => {
     const economy = { balance: 1600, tier: 2, color: '#7ABFA5', playerName: 'LagoonPlayer', referralCode: '0123456789ABCDEF0123', referrerBound: false, referrals: [{ name: 'Друг', stage: 1, reward: 25 }], passTier: 1, passDays: 15, subscriptions: [
       { id: 1, name: 'Искра', price: 25, rate: 2 }, { id: 2, name: 'Импульс', price: 600, rate: 4 }, { id: 3, name: 'Сияние', price: 1500, rate: 5 }, { id: 4, name: 'Сверхновая', price: 6000, rate: 6 },
     ] };
+    economy.benefits = { days: 65, remaining: 25, season: 'Полярная ночь', nextReward: 'Фильтр', milestones: [],
+      earned: 120, bonus: 30, saved: 12, streak: 2, currentBonus: 10, nextBonus: 20,
+      terms: [{tier: 1, months: 1, price: 25}, {tier: 1, months: 3, price: 72}, {tier: 2, months: 1, price: 600}] };
     await publish(economy, 'LagoonEconomy');
     await page.getByRole('tab', { name: 'Подписки', exact: true }).waitFor();
     assert.equal(await page.getByRole('textbox', { name: 'Цвет OOC HEX' }).count(), 0);
@@ -123,6 +126,85 @@ const server = http.createServer((req, res) => {
     await publish(economy, 'LagoonEconomy');
     await page.getByRole('button', { name: 'Продлить на 30 дней' }).waitFor();
     await page.screenshot({ path: path.join(output, 'subscriptions.png') });
+    economy.tier = 3;
+    economy.paused = true;
+    economy.subscriptions[2].quote = 451;
+    await publish(economy, 'LagoonEconomy');
+    const status = page.locator('.LagoonSubscription__status');
+    await status.getByRole('heading', { name: 'Сияние', exact: true }).waitFor();
+    assert.match(await status.innerText(), /Импульс.*15.*Срок приостановлен/s);
+    const radiance = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Сияние', exact: true }) });
+    assert.match(await radiance.locator('.price').innerText(), /451/);
+    const showcase = page.getByRole('group', { name: 'Уровень для примерки' });
+    await showcase.getByRole('button', { name: 'Сверхновая', exact: true }).click();
+    assert.equal(await page.locator('.LagoonSubscription__slots span').count(), 10);
+    const illustrations = page.locator('.LagoonSubscription__illustration img');
+    assert.equal(await illustrations.count(), 7);
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.LagoonSubscription__illustration img'))
+      .every(image => image.complete && image.naturalWidth > 0 && image.src.startsWith('data:image/png')));
+    await showcase.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, 'subscription-previews.png') });
+    await page.setViewportSize({ width: 520, height: 860 });
+    await showcase.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, 'subscription-previews-narrow.png') });
+    await page.setViewportSize({ width: 1000, height: 720 });
+    await page.getByRole('group', { name: 'Стиль реплики' }).getByRole('button', { name: 'Фиолетовая' }).click();
+    assert.equal(await page.locator('.LagoonSubscription__bubble').evaluate(node => node.style.backgroundColor), 'rgb(50, 35, 68)');
+    await page.getByRole('button', { name: 'Цвет #BC94FF', exact: true }).click();
+    assert.equal(await page.locator('.LagoonSubscription__samples .LagoonStore__sample strong').evaluate(node => node.style.color), 'rgb(188, 148, 255)');
+    await page.getByRole('spinbutton', { name: 'Часов активной игры' }).fill('25');
+    await page.getByRole('spinbutton', { name: 'Цена декора без скидки, LC' }).fill('111');
+    assert.match(await page.locator('.LagoonSubscription__samples').innerText(), /150 LC.*50 LC.*95 LC.*16 LC/s);
+    const desktop = page.locator('.LagoonSubscription__desktopPreview');
+    const beforePreview = actions.length;
+    const desktopOption = async (label, value) => {
+      await desktop.getByRole('combobox', { name: label }).evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await desktop.getByRole('combobox', { name: label }).click();
+      await page.getByRole('listbox', { name: label }).getByRole('option', { name: value, exact: true }).click();
+    };
+    await desktopOption('Обои', 'Риф');
+    await desktopOption('Акцент', '#F08FA9');
+    await desktopOption('Окна', 'Скруглённые');
+    await desktopOption('Значки', 'Одноцветные');
+    const mockDesktop = desktop.locator('.LagoonSubscription__desktop');
+    assert.equal(await mockDesktop.getAttribute('aria-label'), 'Рабочий стол · Риф');
+    assert.equal(await mockDesktop.getAttribute('data-window'), '2');
+    assert.equal(await mockDesktop.getAttribute('data-icons'), '2');
+    await desktop.getByLabel('Живые обои').check();
+    assert.equal(await mockDesktop.getAttribute('data-live'), 'true');
+    await desktop.getByRole('button', { name: 'Показать случайный фон' }).click();
+    assert.notEqual(await mockDesktop.getAttribute('aria-label'), 'Рабочий стол · Риф');
+    await desktop.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(output, 'subscription-desktop.png') });
+    await page.setViewportSize({ width: 520, height: 860 });
+    await desktop.scrollIntoViewIfNeeded();
+    assert.equal(await desktop.evaluate(element => element.scrollWidth === element.clientWidth), true);
+    await page.screenshot({ path: path.join(output, 'subscription-desktop-narrow.png') });
+    await page.setViewportSize({ width: 1000, height: 720 });
+    await showcase.getByRole('button', { name: 'Искра', exact: true }).click();
+    assert.equal(await desktop.getByLabel('Обои').isEnabled(), true);
+    assert.equal(await desktop.getByLabel('Окна').isDisabled(), true);
+    assert.equal(await desktop.getByLabel('Живые обои').count(), 0);
+    assert.equal(await desktop.locator('input[type=file]').count(), 0);
+    assert.equal(actions.slice(beforePreview).filter(action => action.type.startsWith('act/')).length, 0);
+    assert.equal(actions.filter(a => a.type === 'act/pass').length, 1);
+    assert.equal(actions.filter(a => a.type === 'act/color').length, 0);
+    await page.getByRole('button', { name: 'Открыть Boosty', exact: true }).click();
+    await page.waitForFunction(() => window.__tguiAppBooted__);
+    const boosty = actions.filter(a => a.type === 'act/boosty');
+    assert.equal(boosty.length, 1);
+    assert.deepEqual(typeof boosty[0].payload === 'string' ? JSON.parse(boosty[0].payload) : boosty[0].payload || {}, {});
+    await page.getByText('При продлении · 300 LC', { exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'Коллекция' }).click();
+    await page.getByText(/Boosty подряд · 2 мес.*20%/).waitFor();
+    await page.getByRole('tab', { name: 'Подарки и сроки' }).click();
+    await page.getByRole('button', { name: 'Подарить другу', exact: true }).click();
+    const firstGift = page.getByRole('button', { name: 'Подарить', exact: true }).first();
+    assert.equal(await firstGift.isDisabled(), true);
+    await page.getByLabel('Код получателя').fill('0123456789ABCDEF1234');
+    await firstGift.click();
+    await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+    assert.equal(actions.filter(a => a.type === 'act/bundle').length, 0);
     await page.getByRole('tab', { name: 'Настройки пользователя' }).click();
     assert.equal(await page.locator('input[type=color]').count(), 0, 'Never open a native CEF color popup');
     await page.getByRole('button', { name: 'Цвет #83C7ED', exact: true }).click();
@@ -142,6 +224,10 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: 'Сохранить цвет' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Сохранить цвет' }).isDisabled(), true);
     await page.screenshot({ path: path.join(output, 'ooc-settings.png') });
+    // The round menu navigates directly from the current panel without a lobby transition.
+    await publish({ ...economy, invitationVisit: 1 }, 'LagoonEconomy');
+    await page.getByRole('textbox', { name: 'Ваш код приглашения', exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'Подписки', exact: true }).click();
     await page.getByRole('tab', { name: 'Приглашение друзей' }).click();
     assert.equal(await page.getByRole('textbox', { name: 'Ваш код приглашения', exact: true }).inputValue(), economy.referralCode);
     await page.getByRole('button', { name: 'Копировать код', exact: true }).click();

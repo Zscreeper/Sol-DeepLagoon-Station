@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._DeepLagoon.Loadouts;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -25,6 +26,10 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private SharedTransformSystem _xformSystem = default!;
+    [Dependency] private SharedReconstructionSystem _gearTrace = default!;
+
+    private void TraceStartingGear(EntityUid wearer, EntityUid item)
+        => _gearTrace.Record(TraceKind.Origin, subject: item, target: wearer, detail: "начальное снаряжение");
 
     private EntityQuery<HandsComponent> _handsQuery;
     private EntityQuery<StorageComponent> _storageQuery;
@@ -174,6 +179,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
                 if (!string.IsNullOrEmpty(equipmentStr))
                 {
                     var equipmentEntity = Spawn(equipmentStr, xform.Coordinates);
+                    TraceStartingGear(entity, equipmentEntity);
                     EntityManager.System<PersonalLoadoutEquipSystem>().Customize(equipmentEntity, customization);
                     InventorySystem.TryEquip(entity, equipmentEntity, slot.Name, silent: true, force: true);
                 }
@@ -191,6 +197,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
             foreach (var prototype in inhand)
             {
                 var inhandEntity = Spawn(prototype, coords);
+                TraceStartingGear(entity, inhandEntity);
                 EntityManager.System<PersonalLoadoutEquipSystem>().Customize(inhandEntity, customization);
 
                 if (_handsSystem.TryGetEmptyHand(entity, out var emptyHand, handsComponent))
@@ -223,6 +230,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
         foreach (var (item, hand) in StartingGearHandItem.Plan(items, assignments, available))
         {
             var spawned = Spawn(item.Prototype, _xformSystem.GetMapCoordinates(entity));
+            TraceStartingGear(entity, spawned);
             equipment.Customize(spawned, item.Customization);
             if (containers != null && item.Key != null)
                 RegisterStartingContainer(item.Key, spawned, containers);
@@ -253,6 +261,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
             return;
 
         var spawned = Spawn(item.Prototype, _xformSystem.GetMapCoordinates(entity));
+        TraceStartingGear(entity, spawned);
         EntityManager.System<PersonalLoadoutEquipSystem>().Customize(spawned, item.Customization);
         if (hasStorage && _storage.Insert(slot!.Value, spawned, out _, storageComp: storage, playSound: false))
             return;
@@ -290,4 +299,8 @@ public readonly record struct StartingGearHandItem(EntProtoId Prototype, Persona
     }
 }
 
-public readonly record struct StartingGearStorageItem(string Slot, EntProtoId Prototype, PersonalLoadoutCustomization? Customization, string? Key = null);
+public readonly record struct StartingGearStorageItem(string Slot, EntProtoId Prototype, PersonalLoadoutCustomization? Customization, string? Key = null)
+{
+    // Only the server marks paid or free selections from the assigned job for installation.
+    public bool InstallOnSpawn { get; init; }
+}

@@ -17,7 +17,6 @@ namespace Content.Client._DeepLagoon.WebUI;
 /// </summary>
 public sealed class GameWebView : Control
 {
-    private const string Root = "/Web/DeepLagoon/";
     private const float FirstPresentationTimeout = 45;
     private const float HeartbeatTimeout = 15;
     private TimeSpan _logWindow;
@@ -25,14 +24,11 @@ public sealed class GameWebView : Control
     private static readonly byte[] BridgeAck = Convert.FromBase64String(
         "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
     private WebViewControl? _view;
-    private readonly string _documentUrl;
+    private readonly TguiRequestPolicy _requests;
     private readonly string? _devOrigin;
     private readonly ConcurrentQueue<string> _incoming = new();
     private readonly Queue<string> _outgoing = new();
-    private readonly StringBuilder _chunkPayload = new();
-    private string _chunkType = "";
-    private int _chunkIndex;
-    private int _chunkCount;
+    private readonly TguiChunkAssembler _chunks = new();
     private bool _ready;
     private bool _disposed;
     private bool _shuttingDown;
@@ -46,7 +42,14 @@ public sealed class GameWebView : Control
     private bool _warmSuspended;
     private bool _viewportPending;
     private float _viewportScale;
-    private bool CanKeepWarm => _suspendWhenHidden && WebViewCapabilities.NativeLifecycle;
+    // A reusable storefront only needs the public AlwaysActive lifecycle.
+    // Other windows retain the stock module's default close-on-hide behavior.
+    internal bool ReuseDocument { get; set; }
+    internal bool ResumePending => ReuseDocument && _warmSuspended;
+    internal bool ReuseEditorDocument { get; set; }
+    private bool CanKeepWarm => _suspendWhenHidden && (ReuseEditorDocument
+        ? _devOrigin == null && _ready && !_healthFailed && !_recovering && !AwaitingPresentation
+        : WebViewCapabilities.NativeLifecycle || ReuseDocument);
     private readonly bool _suspendWhenHidden;
     private readonly bool _captureKeyboard;
     private readonly NativeChatBackground _background;
@@ -60,7 +63,9 @@ public sealed class GameWebView : Control
     }
     public bool BrowserActive => _view?.IsInsideTree == true;
     public bool IsReady => _ready;
-    private bool AwaitingPresentation => _presentationCover?.Visible == true;
+    public bool IsPresented => _ready && VisibleInTree && !_warmSuspended && !AwaitingPresentation;
+    internal bool AwaitingPresentation => _presentationCover?.Visible == true;
+    internal event Action? Presented;
     private float HealthTimeout => !_ready || AwaitingPresentation ? FirstPresentationTimeout : HeartbeatTimeout;
     public event Action<string, string>? Message;
     public event Action? Ready;
@@ -119,7 +124,8 @@ public sealed class GameWebView : Control
     public void PrepareForShutdown()
     {
         if (_disposed || _shuttingDown) return;
-        _shuttingDown = true;
+        lock (_incoming) _shuttingDown = true;
+        _chunks.Reset();
         if (_view != null) WebViewLifetime.Resume(_view);
         // EntryPoint calls this while CEF is still alive. Later entity/UI
         // teardown (including window dragging) must not execute JavaScript.
@@ -138,7 +144,6 @@ public sealed class GameWebView : Control
         _healthFailed = _recovering = _warmSuspended = false;
         _background.Reset();
         _outgoing.Clear();
-        _chunkPayload.Clear();
         while (_incoming.TryDequeue(out _)) { }
     }
 
@@ -171,8 +176,7 @@ public sealed class GameWebView : Control
 #if DEBUG
         _devOrigin = TguiDevelopmentPolicy.GetOrigin(IoCManager.Resolve<IConfigurationManager>().GetCVar(WebUiCVars.DevServer));
 #endif
-        _documentUrl = (_devOrigin == null ? "res://deeplagoon" + Root : _devOrigin + "/") +
-            (chat ? "chat.html" : "interface.html");
+        _requests = new TguiRequestPolicy(chat, _devOrigin);
         // Defer module/browser creation until a visible frame. Classic mode needs no CEF at all.
     }
 
@@ -185,7 +189,7 @@ public sealed class GameWebView : Control
             // Stock WebView delivers mouse clicks through keyboard-focused raw
             // input. The chat bridge releases focus after non-editable clicks.
             KeyboardFocusOnClick = true,
-            Url = _documentUrl
+            Url = _requests.DocumentUrl
         };
         view.AddBeforeBrowseHandler(BeforeBrowse);
         view.AddResourceRequestHandler(ResourceRequest);
@@ -193,51 +197,47 @@ public sealed class GameWebView : Control
         return view;
     }
 
-    private static bool IsLocal(Uri uri) => uri.Scheme == "res" &&
-        uri.Host == "deeplagoon" && uri.AbsolutePath.StartsWith(Root, StringComparison.Ordinal);
-
     private void BeforeBrowse(IBeforeBrowseContext context)
     {
-        if (!WikiNavigationPolicy.TryUri(context.Url, out var uri) ||
-            (!IsLocal(uri) && !TguiDevelopmentPolicy.IsDocument(uri, _devOrigin)))
+        if (!_requests.AllowsDocument(context.Url, context.Method, context.IsRedirect))
             context.DoCancel();
     }
 
     private void ResourceRequest(IRequestHandlerContext context)
     {
-        // Bundles embed fonts and images as data URIs; these have no network access.
-        if (!context.IsNavigation && !context.IsDownload && context.Url.StartsWith("data:", StringComparison.Ordinal))
-            return;
-        if (!WikiNavigationPolicy.TryUri(context.Url, out var uri) || context.IsDownload ||
-            (!IsLocal(uri) && !TguiDevelopmentPolicy.IsResource(uri, _devOrigin)))
+        if (!_requests.AllowsRequest(context.Url, context.Method, context.IsNavigation, context.IsDownload,
+                context.RequestInitiator, out var message))
         {
             context.DoCancel();
             return;
         }
-        if (uri.AbsolutePath != Root + "bridge")
-            return;
-        if (context.Method != "GET" || uri.Query.Length > 65536 ||
-            (context.RequestInitiator != "res://deeplagoon" && context.RequestInitiator != _devOrigin))
+        if (message == null) return;
+        if (!TryEnqueue(message))
         {
             context.DoCancel();
             return;
         }
-        // Query contains a percent-encoded message type and JSON payload.
-        if (_incoming.Count >= 64 || _disposed)
-        {
-            context.DoCancel();
-            return;
-        }
-        // Official 277 exposes no POST body API. The bounded GET/chunk bridge
-        // works with its signed module and keeps content independent of forks.
-        _incoming.Enqueue(uri.Query.TrimStart('?'));
         context.DoRespondStream(new MemoryStream(BridgeAck, writable: false), "image/gif");
+    }
+
+    private bool TryEnqueue(string message)
+    {
+        // Serialize the producer check with shutdown. Never call back into CEF under this lock.
+        lock (_incoming)
+        {
+            if (_disposed || _shuttingDown || _incoming.Count >= 64) return false;
+            if (ReuseEditorDocument && _warmSuspended) return true;
+            _incoming.Enqueue(message);
+            return true;
+        }
     }
 
     public void Send(string type, string payloadJson)
     {
         if (!_disposed) Sending?.Invoke(type, payloadJson);
         if (_disposed || _shuttingDown) return;
+        // The panel retains its latest state. Do not replay old patches on a fresh draft.
+        if (ReuseEditorDocument && _warmSuspended) return;
         if (CanKeepWarm && !VisibleInTree && type == "chat/message") return;
         var json = "{\"type\":" + Quote(type) + ",\"payload\":" + payloadJson + "}";
         if (!_ready || CanKeepWarm && !VisibleInTree)
@@ -251,7 +251,16 @@ public sealed class GameWebView : Control
 
     public void Reload()
     {
-        if (_disposed || _shuttingDown || !BrowserActive) return;
+        if (_disposed || _shuttingDown || WebViewLifetime.IsShuttingDown) return;
+        if (!BrowserActive)
+        {
+            // Creation can fail before a document exists. Only an explicit retry
+            // should allow another attempt, and only while this panel is visible.
+            if (!_healthFailed) return;
+            _healthFailed = false;
+            AttachVisibleDocument();
+            return;
+        }
         _ready = false;
         _healthWait = _pingWait = 0;
         _healthFailed = false;
@@ -260,7 +269,7 @@ public sealed class GameWebView : Control
         InvalidatePresentation();
         _outgoing.Clear();
         while (_incoming.TryDequeue(out _)) { }
-        _chunkPayload.Clear();
+        _chunks.Reset();
         _view?.Reload();
     }
 
@@ -288,29 +297,36 @@ public sealed class GameWebView : Control
         builder.Append('"');
     }
 
+    internal void AttachVisibleDocument()
+    {
+        if (_disposed || _shuttingDown || _healthFailed || _view?.Parent != null ||
+            !VisibleInTree || WebViewLifetime.IsShuttingDown) return;
+        try
+        {
+            _view ??= CreateView();
+            AddChild(_view);
+            _viewportPending = true;
+            _presentationCover?.SetPositionLast();
+            if (!ReuseEditorDocument && CanKeepWarm) _view.AlwaysActive = true;
+        }
+        catch (Exception e)
+        {
+            // AddChild assigns Parent before starting CEF. Release a partially attached view before retry.
+            SuspendBrowser();
+            _healthFailed = true;
+            Robust.Shared.Log.Logger.GetSawmill("tgui").Error($"TGUI browser could not start: {e.GetType().Name}");
+            UserInterfaceManager.DeferAction(() => { if (!_disposed && !_shuttingDown && _healthFailed) Failed?.Invoke(); });
+        }
+    }
+
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
         if (_disposed || _shuttingDown || WebViewLifetime.IsShuttingDown) return;
-        // Attach only once the visible viewport is laid out. Hidden editors do
-        // not create background CEF browsers, even while their UI stays in tree.
         if (VisibleInTree && _view?.Parent == null && !_healthFailed)
         {
-            try
-            {
-                _view ??= CreateView();
-                AddChild(_view);
-                _viewportPending = true;
-                _presentationCover?.SetPositionLast();
-                if (CanKeepWarm) _view.AlwaysActive = true;
-            }
-            catch (Exception e)
-            {
-                _healthFailed = true;
-                Robust.Shared.Log.Logger.GetSawmill("tgui").Error($"TGUI browser could not start: {e.GetType().Name}");
-                UserInterfaceManager.DeferAction(() => { if (!_disposed && !_shuttingDown) Failed?.Invoke(); });
-                return;
-            }
+            AttachVisibleDocument();
+            if (_healthFailed) return;
         }
         if (VisibleInTree && _view?.IsInsideTree == true &&
             (_viewportPending || _viewportScale != _view.UIScale) && WebViewLifetime.InitializeViewport(_view))
@@ -321,14 +337,16 @@ public sealed class GameWebView : Control
         if (_warmSuspended && VisibleInTree)
         {
             if (_view != null) WebViewLifetime.Resume(_view);
-            _warmSuspended = false;
+            lock (_incoming) _warmSuspended = false;
             _healthWait = _pingWait = 0;
             if (_ready)
             {
                 while (_outgoing.TryDequeue(out var queued)) Dispatch(queued);
+                var resumedPresentation = Presentation;
                 UserInterfaceManager.DeferAction(() =>
                 {
-                    if (!_disposed && VisibleInTree && _ready) Resumed?.Invoke();
+                    if (!_disposed && VisibleInTree && _ready && (!ReuseDocument || Presentation == resumedPresentation))
+                        Resumed?.Invoke();
                 });
             }
         }
@@ -381,39 +399,19 @@ public sealed class GameWebView : Control
 
     private void DispatchIncoming()
     {
+        // A deferred dispatch may run after the window was minimized.
+        if (ResumePending) return;
         for (var i = 0; i < 32 && _incoming.TryDequeue(out var json); i++)
         {
-            if (_disposed)
+            if (_disposed || _shuttingDown)
                 return;
             var fields = json.Split('&', 2);
             if (fields.Length != 2) continue;
             var type = Uri.UnescapeDataString(fields[0]);
             var payload = Uri.UnescapeDataString(fields[1]);
-            if (type == "bridge/chunk")
-            {
-                if (!TguiActionData.TryParse(payload, out var chunk) ||
-                    !chunk!.TryInt("index", out var index) || !chunk.TryInt("count", out var count) ||
-                    count is < 1 or > 17 || chunk.String("text") is not { Length: <= 2000 } part ||
-                    chunk.String("messageType") is not { } originalType ||
-                    !(originalType == "panel/state_set" || originalType.StartsWith("act/", StringComparison.Ordinal))) continue;
-                if (index == 0)
-                {
-                    _chunkPayload.Clear();
-                    _chunkType = originalType;
-                    _chunkCount = count;
-                    _chunkIndex = 0;
-                }
-                if (originalType != _chunkType || count != _chunkCount || index != _chunkIndex ||
-                    _chunkPayload.Length + part.Length > 32768) { _chunkPayload.Clear(); _chunkIndex = -1; continue; }
-                _chunkPayload.Append(part);
-                _chunkIndex++;
-                if (_chunkIndex != count) continue;
-                type = _chunkType;
-                payload = _chunkPayload.ToString();
-                _chunkPayload.Clear();
-                _chunkIndex = -1;
-            }
-            if (type.Length > 68 || payload.Length > (type == "panel/state_set" ? 32768 : WebUiActionMessage.MaxPayloadLength)) continue;
+            if (type == "bridge/chunk" && !_chunks.TryAppend(payload, out type, out payload)) continue;
+            if (type.Length > 68 || payload.Length > (type == "panel/state_set"
+                    ? TguiChunkAssembler.MaxSettingsLength : WebUiActionMessage.MaxPayloadLength)) continue;
             switch (type)
             {
                 case "health/presented":
@@ -421,13 +419,21 @@ public sealed class GameWebView : Control
                         presented!.TryInt("presentation", out var presentation) && presentation == Presentation &&
                         _presentationCover != null)
                     {
+                        var firstPaint = _presentationCover.Visible;
                         _presentationCover.Visible = false;
                         _healthWait = 0;
                         _recovering = false;
+                        // AlwaysActive is the stock control's public lifetime switch.
+                        // Never start a hidden browser or keep a failed/cold one alive.
+                        if (firstPaint && ReuseEditorDocument && CanKeepWarm && _view is { IsInsideTree: true })
+                            _view.AlwaysActive = true;
+                        if (firstPaint) Presented?.Invoke();
                     }
                     break;
                 case "ready":
+                    _chunks.Reset();
                     if (_healthFailed) break;
+                    if (_ready && ReuseDocument) InvalidatePresentation();
                     // Vite may reload the document after an HTML/non-component edit.
                     // Keep the native window open and let its owner resend current state.
                     if (!WebViewCapabilities.NativeLifecycle)
@@ -500,14 +506,14 @@ public sealed class GameWebView : Control
         if (ns.Length > 64) ns = ns[..64];
         if (message.Length > 2048) message = message[..2048];
         var log = Robust.Shared.Log.Logger.GetSawmill("tgui.page");
-        if (level == "error") log.Error("{Document} [{Namespace}] {Message}", _documentUrl, ns, message);
-        else log.Warning("{Document} [{Namespace}] {Message}", _documentUrl, ns, message);
+        if (level == "error") log.Error("{Document} [{Namespace}] {Message}", _requests.DocumentUrl, ns, message);
+        else log.Warning("{Document} [{Namespace}] {Message}", _requests.DocumentUrl, ns, message);
     }
 
     protected override void ExitedTree()
     {
         base.ExitedTree();
-        if (CanKeepWarm && !_disposed && !_shuttingDown && _view?.AlwaysActive == true)
+        if ((_warmSuspended || CanKeepWarm) && !_disposed && !_shuttingDown && _view?.AlwaysActive == true)
         {
             KeepWarm();
             return;
@@ -529,7 +535,7 @@ public sealed class GameWebView : Control
             return;
         }
         if (_view?.Parent == null) return;
-        if (CanKeepWarm && _view.AlwaysActive)
+        if ((_warmSuspended || CanKeepWarm) && _view.AlwaysActive)
         {
             KeepWarm();
             return;
@@ -543,10 +549,52 @@ public sealed class GameWebView : Control
 
     private void KeepWarm()
     {
+        if (_warmSuspended)
+        {
+            // The window can reopen and close again before its next frame.
+            WebViewLifetime.KeepWarm(_view!, CloseWarmBrowser);
+            return;
+        }
         InvalidatePresentation();
         ReleaseTextInput();
         _view?.ReleaseKeyboardFocus();
-        _warmSuspended = true;
+        if (ReuseDocument)
+        {
+            _chunks.Reset();
+            _outgoing.Clear();
+            // The page sends ready only once. Keep it across a minimize before first dispatch,
+            // but never carry actions or an acknowledgement into a new presentation.
+            lock (_incoming)
+            {
+                string? ready = null;
+                while (_incoming.TryDequeue(out var message))
+                {
+                    if (message.StartsWith("ready&", StringComparison.Ordinal))
+                        ready = message;
+                }
+                if (ready != null)
+                {
+                    _ready = false;
+                    _incoming.Enqueue(ready);
+                }
+            }
+        }
+        if (ReuseEditorDocument)
+        {
+            // Discard the draft view and all queued work before retaining the document.
+            // New content arrives only as a full snapshot on resume.
+            lock (_incoming)
+            {
+                _warmSuspended = true;
+                while (_incoming.TryDequeue(out _)) { }
+            }
+            _chunks.Reset();
+            _outgoing.Clear();
+            _background.Reset();
+            Dispatch("{\"type\":\"suspend\"}");
+        }
+        else
+            _warmSuspended = true;
         WebViewLifetime.KeepWarm(_view!, CloseWarmBrowser);
     }
 
@@ -563,12 +611,12 @@ public sealed class GameWebView : Control
         _ready = false;
         _background.Reset();
         _outgoing.Clear();
-        _chunkPayload.Clear();
         while (_incoming.TryDequeue(out _)) { }
     }
 
     private void SuspendBrowser()
     {
+        _chunks.Reset();
         InvalidatePresentation();
         ReleaseTextInput();
         if (_view == null) return;
@@ -587,7 +635,8 @@ public sealed class GameWebView : Control
     protected override void Dispose(bool disposing)
     {
         ReleaseTextInput();
-        _disposed = true;
+        lock (_incoming) _disposed = true;
+        _chunks.Reset();
         if (_view != null)
         {
             _view.RemoveBeforeBrowseHandler(BeforeBrowse);

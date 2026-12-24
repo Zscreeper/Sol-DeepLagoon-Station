@@ -1,0 +1,80 @@
+.lb-page[data-site=twinker] { --ls-accent: #1b6d91; --ls-tint: #e4f2fb }
+.lb-page[data-site=deeptube] { --ls-accent: #a53d43; --ls-tint: #f9e9eb }
+.lb-page[data-site=breddit] { --ls-accent: #a74d24; --ls-tint: #faeee4 }
+.lb-page[data-site=dlchat] { --ls-accent: #69449b; --ls-tint: #efe7fc }
+.lagoon-browser[data-theme=dark] .lb-page[data-site=twinker] { --ls-accent: #a7ddff; --ls-tint: #203d53 }
+.lagoon-browser[data-theme=dark] .lb-page[data-site=deeptube] { --ls-accent: #ffb6bb; --ls-tint: #482e3a }
+.lagoon-browser[data-theme=dark] .lb-page[data-site=breddit] { --ls-accent: #ffc19c; --ls-tint: #48362e }
+.lagoon-browser[data-theme=dark] .lb-page[data-site=dlchat] { --ls-accent: #dfc5ff; --ls-tint: #392f53 }
+
+.ls-site { width: min(100% - 28px, 690px); margin: 15px auto 24px }
+.ls-mast {
+  padding: clamp(14px, 3cqw, 22px); border-bottom: 2px solid var(--ls-accent);
+  border-radius: 9px 9px 0 0; background: var(--ls-tint);
+}
+.ls-mast h1 { margin: 2px 0 5px; font-size: clamp(24px, 5cqw, 36px); color: var(--ls-accent) }
+.ls-host { font: 12px Consolas, monospace; color: var(--ls-accent) }
+.ls-content { display: grid; gap: 12px; margin-top: 12px }
+.ls-content h2 { font-size: 17px }
+.ls-content h3 { margin: 10px 0 4px; font-size: 13px }
+.ls-account, .ls-form, .ls-entry, .ls-empty, .ls-status {
+  padding: 11px 13px; border: 1px solid var(--lb-line); border-radius: 8px; background: var(--lb-surface);
+}
+.ls-site .ls-status { margin-top: 8px }
+.ls-site :is(.ls-error, .ls-form-error, .ls-over-limit) { color: var(--lb-warning) }
+.ls-site .ls-error { background: var(--lb-warning-bg) }
+.ls-session, .ls-entry-heading {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 10px;
+}
+.ls-session { padding: 5px 0; border-top: 1px solid var(--lb-line) }
+.ls-remember { margin-inline-start: 7px }
+.ls-actions, .ls-panels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.ls-actions:not(:empty) { margin-top: 7px }
+.ls-site button:is(.ls-button, .lb-primary) { min-height: 28px; padding: 4px 8px; border-radius: 5px; font-size: 13px }
+.ls-site button.ls-button { border: 1px solid var(--lb-line); background: var(--lb-surface); color: var(--lb-text) }
+.ls-site button.ls-button:is(:hover, [aria-pressed=true]) {
+  border-color: var(--ls-accent); background: var(--ls-tint); color: var(--ls-accent);
+}
+.ls-site button:disabled { opacity: .56; cursor: default }
+.ls-content > button { justify-self: start }
+.ls-form-inline { margin-top: 8px }
+.ls-form label { display: grid; gap: 3px; margin: 4px 0; color: var(--lb-text) }
+.ls-form :is(textarea, select, input) {
+  box-sizing: border-box; max-width: 100%; padding: 5px 7px; color: var(--lb-text); font: inherit;
+  border: 1px solid var(--lb-line); border-radius: 5px; background: var(--lb-bg);
+}
+.ls-form textarea { width: 100%; resize: vertical }
+.ls-form :is(input, select) { width: min(100%, 320px) }
+.ls-form :is(input, select, textarea):focus-visible { outline: 2px solid var(--ls-accent); outline-offset: 1px }
+.ls-form .ls-counter { display: block; text-align: end; color: var(--lb-muted); font-variant-numeric: tabular-nums }
+.ls-form .ls-counter.ls-over-limit { color: var(--lb-warning) }
+.ls-stream { display: grid; gap: 8px }
+.ls-meta, .ls-state { color: var(--lb-muted); font-size: 12px }
+.ls-state { border-radius: 4px; padding: 1px 5px; background: var(--ls-tint); color: var(--ls-accent) }
+.ls-entry-heading { margin-bottom: 4px; overflow-wrap: anywhere }
+.ls-entry time { margin-inline-start: auto }
+.ls-entry :is(.ls-entry-text, blockquote) {
+  margin: 4px 0 0; color: var(--lb-text); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ls-entry blockquote { padding-inline-start: 8px; border-inline-start: 2px solid var(--lb-line) }
+.ls-entry .ls-meta { overflow-wrap: anywhere }
+
+@container (max-width: 460px) {
+  .ls-site { width: min(100% - 18px, 690px); margin-top: 9px }
+  .ls-entry-heading { gap: 3px 6px }
+}
+
+/* Station artwork is never burned into a photo. Keep multi-source credits readable. */
+.lagoon-art-credit {
+  display: block;
+  margin: .4em auto .6em;
+  font-size: .88em;
+  line-height: 1.4;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.lagoon-browser :is(.cn-photo, .tw-photo, .br-media, .br-tile, .dc-attachments, .dt-gallery) img[data-artwork] {
+  object-fit: contain;
+}

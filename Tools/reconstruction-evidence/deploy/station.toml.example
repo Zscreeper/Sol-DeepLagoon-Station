@@ -1,0 +1,5 @@
+# Add to the dedicated game instance's TOML. Both paths are inside the game container.
+# Mount separate, pre-created directories on the HDD. The website may only read evidence.
+[reconstruction]
+directory = "/srv/deeplagoon/reconstruction"
+evidence = "/srv/deeplagoon/evidence"

@@ -17,9 +17,27 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 [TestFixture]
 public sealed class TraumaTreatmentTests
 {
+    [Test]
+    public async Task NerveTraumaCannotBeInflicted()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var part = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Torso).Single().Id;
+            var woundable = entities.GetComponent<WoundableComponent>(part);
+            var trauma = entities.System<TraumaSystem>();
+            Assert.That(trauma.TryInflictTrauma((part, woundable), "NerveDamage", 80), Is.False);
+            Assert.That(trauma.HasWoundableTrauma(part, "NerveDamage"), Is.False);
+            entities.DeleteEntity(patient);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase("BoneDamage", "MendBones", "MendBones")]
     [TestCase("OrganDamage", "HealOrgans", "HealOrgans")]
-    [TestCase("NerveDamage", "RepairNerves", "RepairNerves")]
     [TestCase("VeinsDamage", "StopInternalBleeding", "RepairVessels")]
     [TestCase("Shrapnel", "ExtractForeignBody", "ExtractForeignBody")]
     public async Task RepairClearsInjuryAndOperation(string injury, string operation, string step)
@@ -61,8 +79,6 @@ public sealed class TraumaTreatmentTests
             if (injury == "BoneDamage")
                 Assert.That(entities.GetComponent<BoneComponent>(woundable.Bone.ContainedEntities.Single()).BoneSeverity,
                     Is.EqualTo(BoneSeverity.Broken));
-            if (injury == "NerveDamage")
-                Assert.That(entities.System<DeepLagoonNerveEffectsSystem>().GetInjury(part), Is.Positive);
             if (injury == "VeinsDamage")
                 Assert.That(entities.System<DeepLagoonInternalBleedingSystem>().GetRate(patient), Is.Positive);
 

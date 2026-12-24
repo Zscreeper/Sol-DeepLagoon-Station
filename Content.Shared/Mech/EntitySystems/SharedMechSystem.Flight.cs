@@ -67,17 +67,11 @@ public abstract partial class SharedMechSystem
 
     private void UpdateGravityRotation(EntityUid uid, MechSpaceFlightComponent flight)
     {
-        if (!_net.IsServer || TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body))
+        if (!_net.IsServer || TerminatingOrDeleted(uid) || !TryComp<PhysicsComponent>(uid, out var body)
+            || !TryComp<MechComponent>(uid, out var mech))
             return;
 
-        var hasGravity = _flightGravity.EntityGridOrMapHaveGravity(uid);
-        _flightPhysics.SetFixedRotation(uid, hasGravity, body: body);
-        if (!hasGravity)
-            return;
-
-        _flightPhysics.SetAngularVelocity(uid, 0f, body: body);
-        if (TryComp<MechComponent>(uid, out var mech))
-            UpdateFlightForSurface(uid, mech, flight, false);
+        UpdateFlightForSurface(uid, mech, flight, body, IsUnsupportedInSpace(Transform(uid)));
     }
 
     private void OnMechPreventCollide(EntityUid uid, MechComponent mech, ref PreventCollideEvent args)
@@ -123,8 +117,6 @@ public abstract partial class SharedMechSystem
             flight.HeldButtons = ShuttleButtons.None;
             Dirty(uid, flight);
         }
-
-        _mover.ClearMechMovementInput(uid);
     }
 
     public bool IsUnsupportedInSpace(TransformComponent transform)
@@ -138,9 +130,24 @@ public abstract partial class SharedMechSystem
         return transform.MapUid is { } map && !_flightGravity.EntityGridOrMapHaveGravity(map);
     }
 
-    public bool UpdateFlightForSurface(EntityUid uid, MechComponent mech, MechSpaceFlightComponent flight, bool unsupported)
+    public bool UpdateFlightForSurface(EntityUid uid, MechComponent mech, MechSpaceFlightComponent flight,
+        PhysicsComponent body, bool unsupported)
     {
-        if (!_net.IsServer || flight.Active == unsupported || mech.Broken ||
+        if (!_net.IsServer)
+            return false;
+
+        var grounded = !unsupported && _flightGravity.EntityGridOrMapHaveGravity(uid);
+        if (body.FixedRotation != grounded)
+            _flightPhysics.SetFixedRotation(uid, grounded, body: body);
+        if (grounded)
+        {
+            if (body.AngularVelocity != 0f)
+                _flightPhysics.SetAngularVelocity(uid, 0f, body: body);
+            if (body.BodyStatus != BodyStatus.OnGround)
+                _flightPhysics.SetBodyStatus(uid, body, BodyStatus.OnGround);
+        }
+
+        if (flight.Active == unsupported || mech.Broken ||
             mech.PilotSlot?.ContainedEntity is not { } pilot)
             return false;
 

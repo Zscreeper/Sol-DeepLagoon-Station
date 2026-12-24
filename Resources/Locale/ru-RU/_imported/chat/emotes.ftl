@@ -2,6 +2,10 @@
 
 chat-emote-name-scream = Кричать
 
+chat-emote-name-pain-cry = Вскрик от боли
+
+chat-emote-name-critical-whimper = Стон в критическом состоянии
+
 chat-emote-name-laugh = Смеяться
 
 chat-emote-name-honk = Хонк

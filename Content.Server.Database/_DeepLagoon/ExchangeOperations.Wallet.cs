@@ -99,6 +99,7 @@ public static partial class ExchangeOperations
         if (request.Password == null || request.Password.Length is < 6 or > 128) throw new InvalidOperationException("password_length");
         var address = request.Address.Trim().ToUpperInvariant();
         PasswordRecord? created = null;
+        PasswordRecord? authenticated = null;
         var passwordKey = "exchange:password:" + address;
         var saved = request.Create ? null : await db.LagoonEconomyRecords.AsNoTracking().SingleOrDefaultAsync(r => r.Id == passwordKey, cancel);
         if (saved != null)
@@ -106,6 +107,7 @@ public static partial class ExchangeOperations
             var record = JsonSerializer.Deserialize<PasswordRecord>(saved.Data)!;
             var computed = Rfc2898DeriveBytes.Pbkdf2(request.Password, record.Salt, 120000, HashAlgorithmName.SHA256, 32);
             if (!CryptographicOperations.FixedTimeEquals(computed, record.Hash)) throw new InvalidOperationException("bad_credentials");
+            authenticated = record;
         }
         else created = HashPassword(request.Password);
         await using var tx = await db.Database.BeginTransactionAsync(cancel);
@@ -138,9 +140,20 @@ public static partial class ExchangeOperations
             if (await db.LagoonEconomyRecords.AnyAsync(r => r.Id == passwordKey, cancel)) throw new InvalidOperationException("bad_credentials");
             db.LagoonEconomyRecords.Add(new() { Id = passwordKey, UserId = user, Data = JsonSerializer.Serialize(created) });
         }
+        else if (authenticated?.Version == Guid.Empty)
+        {
+            // Legacy passwords acquire a version only after successful login
+            // and after the stored hash is rechecked under the wallet lock.
+            authenticated = authenticated with { Version = Guid.NewGuid() };
+            var existing = await db.LagoonEconomyRecords.SingleAsync(r => r.Id == passwordKey, cancel);
+            await db.Entry(existing).ReloadAsync(cancel);
+            if (existing.Data != saved!.Data)
+                throw new InvalidOperationException("bad_credentials");
+            existing.Data = JsonSerializer.Serialize(authenticated);
+        }
         await db.SaveChangesAsync(cancel);
         await tx.CommitAsync(cancel);
-        return new(address, created?.Version ?? JsonSerializer.Deserialize<PasswordRecord>(saved!.Data)!.Version);
+        return new(address, created?.Version ?? authenticated!.Version);
     }
 
     public static async Task<ExchangeRecipient> FindRecipient(ServerDbContext db, string address, CancellationToken cancel = default)
@@ -220,15 +233,20 @@ public static partial class ExchangeOperations
         recipientRow.Data = JsonSerializer.Serialize(target);
         row.Data = JsonSerializer.Serialize(market);
         db.LagoonEconomyRecords.Add(new() { Id = key, UserId = user, Data = JsonSerializer.Serialize(new Receipt(fingerprint)) });
+        var (senderOwner, senderProfile) = await Recipient(db, address, cancel);
         Audit(db, user, profile, "crypto_transfer", 0,
             new(request.Operation, request.Asset, request.Units, address, before, wallet[request.Asset],
                 RecipientAddress: request.Address.ToUpperInvariant(), RecipientBefore: targetBefore, RecipientAfter: target[request.Asset],
-                WalletCharacter: (await Recipient(db, address, cancel)).Profile.CharacterName),
+                WalletCharacter: senderProfile.CharacterName),
             owner.User, recipient);
         var result = await Result(db, user, profile, market, true, address, cancel);
         await db.SaveChangesAsync(cancel);
         await tx.CommitAsync(cancel);
-        return result;
+        return result with
+        {
+            Transfer = new(request.Operation, user, profile.CharacterName, senderOwner.User, senderProfile.CharacterName,
+                address, owner.User, recipient.CharacterName, request.Address.Trim().ToUpperInvariant(), request.Asset, request.Units),
+        };
     }
 
     private static void Audit(ServerDbContext db, Guid user, Profile profile, string kind, long amount, ExchangeAudit details,
@@ -237,5 +255,7 @@ public static partial class ExchangeOperations
         var id = BankFinancialOperation.Record(db, user, profile, amount, kind, recipientId: recipient, recipient: target);
         db.LagoonEconomyRecords.Add(new() { Id = AuditPrefix + id.ToString("N"), UserId = user,
             Data = JsonSerializer.Serialize(details with { Denomination = ExchangeMarket.UnitsPerCoin }) });
+        var movement = db.BankFinancialOperations.Find(id)!;
+        AddDeepTradeRows(db.LagoonEconomyRecords.Local, movement, details);
     }
 }

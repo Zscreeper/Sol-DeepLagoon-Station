@@ -1,0 +1,29 @@
+# Map by vismutin
+- type: vessel
+  id: Pion
+  parent: BaseVessel
+  name: Пион
+  description: Средний гражданский грузовой шаттл с конвейерами для погрузки, мастерской и медотсеком.
+  price: 150000
+  category: Medium
+  class: [Cargo, Civilian]
+  engine: [Plasma]
+  group: Shipyard
+  shuttlePath: /SharedMaps/_Mono/Shuttles/Imported/Civilian/Pion.yml
+
+- type: gameMap
+  id: Pion
+  mapName: Пион
+  mapPath: /SharedMaps/_Mono/Shuttles/Imported/Civilian/Pion.yml
+  minPlayers: 0
+  stations:
+    Pion:
+      stationProto: StandardFrontierVessel
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: "Пион {1}"
+        nameGenerator: !type:NanotrasenNameGenerator
+          prefixCreator: '14'
+      - type: StationJobs
+        availableJobs:
+          Contractor: [ 0, 0 ]

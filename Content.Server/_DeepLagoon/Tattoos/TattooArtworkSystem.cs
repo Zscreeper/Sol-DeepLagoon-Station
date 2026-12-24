@@ -44,6 +44,12 @@ public sealed partial class TattooArtworkSystem : EntitySystem
         // Grandfather only unchanged stored ink, never a client assertion that a bitmap was drawn here.
         return previous.Any(old => SameInk(old, artwork));
     }
+    public Tattoo ColorPenDrawing(NetUserId user, Tattoo artwork, string color)
+    {
+        var result = TattooArtworkRenderer.ColorPenDrawing(artwork, color);
+        result.ArtworkProof = _proof.Sign(user.UserId, result);
+        return result;
+    }
     private static bool SameInk(Tattoo a, Tattoo b) => a.NormalBitmap == b.NormalBitmap && a.GlowBitmap == b.GlowBitmap
         && a.Strokes.Count == b.Strokes.Count && a.Strokes.Zip(b.Strokes).All(p => p.First.ContentEquals(p.Second));
     private bool OwnStored(NetUserId user, Tattoo basis) => _preferences.TryGetCachedPreferences(user, out var prefs)

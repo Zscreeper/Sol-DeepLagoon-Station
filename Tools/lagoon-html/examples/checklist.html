@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Бортовой список</title>
+<style>
+  main { display:flex; flex-direction:column; gap:8px; }
+  .status { font-weight:600; }
+  label { display:block; }
+  button { margin:4px; }
+</style>
+<main>
+  <h1>Бортовой список</h1>
+  <form id="task-form">
+    <label>Новая задача <input id="task" type="text" maxlength="72"></label>
+    <button type="submit">Добавить</button>
+  </form>
+  <p class="status" id="status"></p>
+  <ul id="tasks"></ul>
+  <a href="tetris.dl">Открыть аркаду LagoonNet</a>
+</main>
+<script>
+  const input = document.getElementById('task');
+  const list = document.getElementById('tasks');
+  const status = document.getElementById('status');
+  let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+  function show() {
+    status.textContent = 'Задач в списке: ' + tasks.length;
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  }
+  function addRow(name) {
+    const row = document.createElement('li');
+    row.textContent = name;
+    const remove = document.createElement('button');
+    remove.textContent = 'Убрать';
+    remove.addEventListener('click', () => {
+      tasks = tasks.filter(task => task !== name);
+      row.remove();
+      show();
+    });
+    row.appendChild(remove);
+    list.appendChild(row);
+  }
+  document.getElementById('task-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = input.value.trim().slice(0, 72);
+    if (!name || tasks.includes(name) || tasks.length >= 12) return;
+    tasks.push(name);
+    addRow(name);
+    input.value = '';
+    show();
+  });
+  for (const task of tasks) addRow(task);
+  show();
+</script>

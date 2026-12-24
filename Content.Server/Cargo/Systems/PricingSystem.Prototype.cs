@@ -18,6 +18,7 @@ namespace Content.Server.Cargo.Systems;
 
 public sealed partial class PricingSystem
 {
+    public double GetPrototypePrice(EntProtoId id) => GetSpawnedPrototypePrice(id, new PrototypeAppraisal());
     /// <summary>
     /// Expected value of unopened packages. Never initializes entities or runs their map-init side effects.
     /// Memoization is local to this appraisal, so prototype reloads and expedition restrictions cannot leave stale prices.

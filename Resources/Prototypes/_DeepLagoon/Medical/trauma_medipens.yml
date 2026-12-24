@@ -1,0 +1,89 @@
+- type: entity
+  parent: ChemicalMedipen
+  id: DLIbuprofenMedipen
+  name: 'medipen "ibuprofen"'
+  description: A mild analgesic for field treatment.
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medipen.rsi
+    layers:
+    - state: bicpen
+      map: ["enum.SolutionContainerLayers.Fill"]
+  - type: SolutionContainerVisuals
+    maxFillLevels: 1
+    changeColor: false
+    emptySpriteName: bicpen_empty
+  - type: SolutionContainerManager
+    solutions:
+      pen:
+        maxVol: 5
+        reagents:
+        - ReagentId: DLIbuprofen
+          Quantity: 5
+  - type: Hypospray
+    solutionName: pen
+    transferAmount: 5
+    onlyAffectsMobs: false
+    injectOnly: true
+    preventCombatInjection: true
+    doAfterTime: 0
+
+- type: entity
+  parent: ChemicalMedipen
+  id: DLTramadolMedipen
+  name: 'medipen "tramadol"'
+  description: An advanced analgesic for serious injuries.
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medipen.rsi
+    layers:
+    - state: dexpen
+      map: ["enum.SolutionContainerLayers.Fill"]
+  - type: SolutionContainerVisuals
+    maxFillLevels: 1
+    changeColor: false
+    emptySpriteName: dexpen_empty
+  - type: SolutionContainerManager
+    solutions:
+      pen:
+        maxVol: 5
+        reagents:
+        - ReagentId: DLTramadol
+          Quantity: 5
+  - type: Hypospray
+    solutionName: pen
+    transferAmount: 5
+    onlyAffectsMobs: false
+    injectOnly: true
+    preventCombatInjection: true
+    doAfterTime: 0
+
+- type: entity
+  parent: ChemicalMedipen
+  id: DLMorphineMedipen
+  name: 'medipen "morphine"'
+  description: A strong analgesic for severe trauma.
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medipen.rsi
+    layers:
+    - state: morphen
+      map: ["enum.SolutionContainerLayers.Fill"]
+  - type: SolutionContainerVisuals
+    maxFillLevels: 1
+    changeColor: false
+    emptySpriteName: morphen_empty
+  - type: SolutionContainerManager
+    solutions:
+      pen:
+        maxVol: 5
+        reagents:
+        - ReagentId: DLMorphine
+          Quantity: 5
+  - type: Hypospray
+    solutionName: pen
+    transferAmount: 5
+    onlyAffectsMobs: false
+    injectOnly: true
+    preventCombatInjection: true
+    doAfterTime: 0

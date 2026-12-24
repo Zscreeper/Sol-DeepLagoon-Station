@@ -131,7 +131,7 @@ public sealed class GridEditorAnchoringTests
             if (residentialMap)
             {
                 Assert.That(entities.System<MapLoaderSystem>().TryLoadGrid(mapId,
-                    new ResPath("/Maps/_DeepLagoon/Apartments/residential_stop.yml"), out var loaded), Is.True);
+                    new ResPath("/Maps/_DeepLagoon/Apartments/apartment_hub.yml"), out var loaded), Is.True);
                 mapGrid = loaded!.Value;
             }
             else mapGrid = map.CreateGridEntity(mapId);
@@ -156,7 +156,7 @@ public sealed class GridEditorAnchoringTests
         {
             var editor = pair.Client.EntMan.System<Content.Client._DeepLagoon.Mapping.GridEditorSystem>();
             // Headless clients do not fire WebView Ready; build the lazy catalogue through its normal search entry point.
-            editor.GetType().GetMethod("Search", flags)!.Invoke(editor, new object[] { "", "all", 0 });
+            editor.GetType().GetMethod("Search", flags)!.Invoke(editor, new object[] { "", "all", 0, 48 });
             var catalog = (IEnumerable)editor.GetType().GetField("_catalog", flags)!.GetValue(editor)!;
             var entry = catalog.Cast<object>().Single(item => (string)item.GetType().GetProperty("Id")!.GetValue(item)! == "DLApartmentElevatorPanel");
             Assert.That(entry.GetType().GetProperty("Anchored")!.GetValue(entry), Is.True);

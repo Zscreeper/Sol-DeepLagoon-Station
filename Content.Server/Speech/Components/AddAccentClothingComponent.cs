@@ -15,6 +15,9 @@ public sealed partial class AddAccentClothingComponent : Component
     [DataField("accent", required: true)]
     public string Accent = default!;
 
+    [DataField]
+    public bool CanToggle = true;
+
     /// <summary>
     ///     What <see cref="ReplacementAccentPrototype"/> to use.
     ///     Will be applied only with <see cref="ReplacementAccentComponent"/>.

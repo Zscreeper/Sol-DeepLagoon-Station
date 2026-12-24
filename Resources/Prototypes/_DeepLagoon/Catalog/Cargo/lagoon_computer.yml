@@ -1,0 +1,9 @@
+- type: cargoProduct
+  id: DLGalleryComputerPurchase
+  icon:
+    sprite: Structures/Machines/computers.rsi
+    state: computer
+  product: DLGalleryComputerFlatpack
+  cost: 50000
+  category: cargoproduct-category-name-service
+  group: market

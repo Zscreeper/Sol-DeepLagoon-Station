@@ -6,14 +6,11 @@
   components:
   - type: SurgeryWoundedCondition
   - type: Surgery
+    complex: true
     steps:
     - SurgeryStepCarefulIncisionScalpel
     - DeepLagoonSurgeryStepRepairTissuesAdvanced
     - SurgeryStepSealTendWound
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
-    inverse: false
-    replacedBy: DeepLagoonExpertSurgery
 
 - type: entity
   parent: SurgeryStepBase
@@ -30,6 +27,7 @@
     state: hemostat
   - type: SurgeryTendWoundsEffect
     mainGroup: Both
+    wholeBody: true
     damage:
       types:
         Piercing: -10
@@ -49,14 +47,11 @@
   components:
   - type: SurgeryWoundedCondition
   - type: Surgery
+    complex: true
     steps:
     - SurgeryStepCarefulIncisionScalpel
     - DeepLagoonSurgeryStepRepairTissuesBurnAdvanced
     - SurgeryStepSealTendWound
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
-    inverse: false
-    replacedBy: DeepLagoonExpertSurgery
 
 - type: entity
   parent: SurgeryStepBase
@@ -73,6 +68,7 @@
     state: hemostat
   - type: SurgeryTendWoundsEffect
     mainGroup: Burn
+    wholeBody: true
     damage:
       types:
         Heat: -10
@@ -89,6 +85,7 @@
   components:
   - type: SurgeryWoundedCondition
   - type: Surgery
+    complex: true
     steps:
     - SurgeryStepCarefulIncisionScalpel
     - DeepLagoonSurgeryStepRepairTissuesExperimental
@@ -112,6 +109,7 @@
     state: hemostat
   - type: SurgeryTendWoundsEffect
     mainGroup: Both
+    wholeBody: true
     damage:
       types:
         Piercing: -15

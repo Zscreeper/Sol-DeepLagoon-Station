@@ -54,6 +54,12 @@ public sealed partial class ServerDbManager
             recipient, recipientSlot, recipientBalance, amount, cancel, expectedSenderProfile, expectedRecipientProfile));
     }
 
+    public Task<bool> HasLagoonDebitAsync(NetUserId user, string operation, string reason, int price, CancellationToken cancel = default)
+    {
+        DbReadOpsMetric.Inc();
+        return RunDbCommand(() => _db.HasLagoonDebitAsync(user,operation,reason,price,cancel));
+    }
+
     public Task<long> GetLagoonCoinsAsync(NetUserId user, CancellationToken cancel = default)
     {
         DbReadOpsMetric.Inc();

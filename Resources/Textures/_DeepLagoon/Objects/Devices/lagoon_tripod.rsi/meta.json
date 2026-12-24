@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. folded: cmss13-devs/cmss13 contributors, https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/structures/machinery/defenses/overwatch.dmi (state \u0027undeployed\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | empty: cmss13-devs/cmss13 contributors, https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/items/weapons/guns/guns_by_faction/USCM/hmg.dmi (state \u0027M56D_mount\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | mounted: cmss13-devs/cmss13 contributors, https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/structures/machinery/defenses/overwatch.dmi (state \u0027deployed\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "folded"
+    },
+    {
+      "name": "empty",
+      "directions": 4
+    },
+    {
+      "name": "mounted",
+      "directions": 4
+    }
+  ],
+  "provenance": [
+    {
+      "name": "folded",
+      "ss13": "cmss13-devs/cmss13",
+      "commit": "125202e8d4b9adff629e6b08d988cbfb5796d55a",
+      "path": "icons/obj/structures/machinery/defenses/overwatch.dmi",
+      "state": "undeployed",
+      "author": "cmss13-devs/cmss13 contributors",
+      "url": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/structures/machinery/defenses/overwatch.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/README.md",
+      "sha256": "2933026616D2BD8340C1F4715C8703508251E1B20096640082402BA45160FC98",
+      "offset": 0,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    },
+    {
+      "name": "empty",
+      "ss13": "cmss13-devs/cmss13",
+      "commit": "125202e8d4b9adff629e6b08d988cbfb5796d55a",
+      "path": "icons/obj/items/weapons/guns/guns_by_faction/USCM/hmg.dmi",
+      "state": "M56D_mount",
+      "author": "cmss13-devs/cmss13 contributors",
+      "url": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/items/weapons/guns/guns_by_faction/USCM/hmg.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/README.md",
+      "sha256": "097FA3888A02DF87408E3248B186AC07103295AF71E556A73781FB4B6B85AAC9",
+      "offset": 1,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    },
+    {
+      "name": "mounted",
+      "ss13": "cmss13-devs/cmss13",
+      "commit": "125202e8d4b9adff629e6b08d988cbfb5796d55a",
+      "path": "icons/obj/structures/machinery/defenses/overwatch.dmi",
+      "state": "deployed",
+      "author": "cmss13-devs/cmss13 contributors",
+      "url": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/icons/obj/structures/machinery/defenses/overwatch.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/cmss13-devs/cmss13/blob/125202e8d4b9adff629e6b08d988cbfb5796d55a/README.md",
+      "sha256": "2933026616D2BD8340C1F4715C8703508251E1B20096640082402BA45160FC98",
+      "offset": 1,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    }
+  ]
+}

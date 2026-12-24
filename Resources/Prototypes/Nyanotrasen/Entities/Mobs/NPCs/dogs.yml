@@ -4,6 +4,7 @@
   name: pitbull
   description: Nanny dog. Or a lab mix depending on who is asking.
   components:
+  - type: AdminCleanupPet
   - type: MeleeWeapon
     hidden: true
     soundHit:

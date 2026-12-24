@@ -82,6 +82,8 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
+        if (TguiMode)
+            return;
         var supporters = _entities.System<SharedDiscordBoostSystem>();
         var discordRewards = supporters.HasDiscordRewardAccess(_session);
         var boostyTier = supporters.GetSupporterTier(_session);
@@ -95,6 +97,8 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
 
     public void Refresh(HumanoidCharacterProfile? profile, string job, ICommonSession? session)
     {
+        if (profile == null || !ReferenceEquals(_session, session))
+            ResetTguiCache();
         _profile = profile;
         _job = job;
         _session = session;
@@ -153,7 +157,7 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
         _bar.MaxValue = Math.Max(1, system.GetPoints(_session));
         _bar.Value = Math.Max(0, system.GetPoints(_session) - spent);
         var all = system.Catalogue(_profile, _job, _session).ToList();
-        var filtered = all.Where(x => _slotFilter == null || FitsSlot(x, _slotFilter)).Where(x => _showUnavailable.Pressed || DonorCategoryOf(x) != DonorCategory.None || selected.ContainsKey(x.ID) || system.CanUse(x, _profile, _job, _session, out _))
+        var filtered = all.Where(x => _slotFilter == null || FitsSlot(x, _slotFilter)).Where(x => _showUnavailable.Pressed || (!x.PersonalPrivate && DonorCategoryOf(x) != DonorCategory.None) || selected.ContainsKey(x.ID) || system.CanUse(x, _profile, _job, _session, out _))
             .ToList();
         filtered = FuzzySearch.Filter(filtered, _search.Text, x => _prototypes.Index(x.PersonalItems[0]).Name, x => x.ID); // DeepLagoon: fuzzy search
         if (!string.IsNullOrWhiteSpace(_search.Text))
@@ -224,7 +228,7 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
         var selectedCount = AddJobCards(grid, category);
         foreach (var prototype in loadouts.OrderBy(x => _prototypes.Index(x.PersonalItems[0]).Name))
         {
-            var usable = system.CanUse(prototype, _profile!, _job, _session, out var reason);
+            var usable = CanUsePersonal(prototype, out var reason);
             var pressed = selected.TryGetValue(prototype.ID, out var selection) && (_slotFilter == null ||
                 system.PersonalSlot(_profile!, prototype, selection.Customization?.Slot) == _slotFilter.Name);
             var savedColor = selection?.Customization?.Color is { } savedHex && Color.TryFromHex(savedHex, out var parsedColor) ? parsedColor : Color.White;
@@ -360,9 +364,16 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
         left.DisposeAllChildren();
         right.DisposeAllChildren();
         _slotButtons.Clear();
+        if (TguiMode && _slotFilter == null)
+            return;
         var inventory = _entities.System<InventorySystem>();
         if (!inventory.TryGetSlots(preview, out var slots))
             return;
+        if (TguiMode)
+        {
+            _slotFilter = FilterPreviewSlots(slots).FirstOrDefault(slot => slot.Name == _slotFilter?.Name);
+            return;
+        }
         var visibleSlots = FilterPreviewSlots(slots)
             .OrderBy(s => s.StrippingWindowPos.Y).ThenBy(s => s.StrippingWindowPos.X).ToList();
         for (var i = 0; i < visibleSlots.Count; i++)
@@ -424,31 +435,56 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
         };
     }
 
-    private bool FitsSlot(LoadoutPrototype loadout, SlotDefinition slot)
-    {
-        return !loadout.PersonalInhand && loadout.PersonalItems.Any(id => _prototypes.Index(id).TryGetComponent<ClothingComponent>(out var clothing) && (clothing.Slots & slot.SlotFlags) != 0);
-    }
+    private bool FitsSlot(LoadoutPrototype loadout, SlotDefinition slot) =>
+        _entities.System<PersonalLoadoutSystem>().FitsPersonalSlot(loadout, slot);
+
+    private SlotFlags? _personalSlots;
 
     private IEnumerable<SlotDefinition> FilterPreviewSlots(IEnumerable<SlotDefinition> slots)
     {
         if (_profile == null)
             return Enumerable.Empty<SlotDefinition>();
 
-        var personalItems = _prototypes.EnumeratePrototypes<LoadoutPrototype>()
-            .Where(item => item.PersonalItems.Count > 0).ToArray();
-        var jobItems = Array.Empty<LoadoutPrototype>();
+        if (_personalSlots == null || !TguiMode)
+        {
+            var system = _entities.System<PersonalLoadoutSystem>();
+            var flags = SlotFlags.NONE;
+            foreach (var item in system.CatalogueItems(_session))
+            {
+                if (item.PersonalInhand) continue;
+                foreach (var id in item.PersonalItems)
+                    if (_prototypes.Index(id).TryGetComponent<ClothingComponent>(out var clothing))
+                        flags |= clothing.Slots;
+            }
+            _personalSlots = flags;
+        }
+        var personalSlots = _personalSlots.Value;
+        var jobSlots = new HashSet<string>();
         if (_prototypes.TryIndex<RoleLoadoutPrototype>(LoadoutSystem.GetJobPrototype(_job), out var role))
         {
-            var loadout = _profile.GetLoadoutOrDefault(role.ID, _session, _profile.Species, _entities, _prototypes);
-            jobItems = role.Groups.Select(id => _prototypes.Index(id)).Where(group => !group.Hidden)
+            // Private items never belong to job slots. Check other items for hide effects.
+            // Do not build a trial loadout at all for roles without those effects.
+            RoleLoadout? loadout = null;
+            var ids = role.Groups.Select(id => _prototypes.Index(id)).Where(group => !group.Hidden)
                 .SelectMany(group => group.Loadouts.Concat(group.Subgroups.SelectMany(id => _prototypes.Index(id).Loadouts)))
-                .Distinct().Where(id => !loadout.IsHidden(_profile, _session, id, IoCManager.Instance!))
-                .Select(id => _prototypes.Index(id)).ToArray();
+                .Distinct();
+            foreach (var id in ids)
+            {
+                if (!_prototypes.TryIndex(id, out var item) || item.PersonalPrivate) continue;
+                if (item.HideEffects.Count > 0)
+                {
+                    loadout ??= LobbyUIController.PreviewLoadout(_profile, role.ID, _session, _entities, _prototypes);
+                    if (loadout.IsHidden(_profile, _session, id, IoCManager.Instance!)) continue;
+                }
+                jobSlots.UnionWith(item.Equipment.Keys);
+                if (_prototypes.TryIndex(item.StartingGear, out var gear))
+                    jobSlots.UnionWith(gear.Equipment.Keys);
+            }
         }
 
         // Keep empty slots usable when equipment offers a replacement for them.
         return slots.Where(slot => (slot.SlotFlags & (SlotFlags.PREVENTEQUIP | SlotFlags.POCKET | SlotFlags.SUITSTORAGE)) == 0
-            && (personalItems.Any(item => FitsSlot(item, slot)) || jobItems.Any(item => FitsJobSlot(item, slot))));
+            && ((personalSlots & slot.SlotFlags) != 0 || jobSlots.Contains(slot.Name)));
     }
 
     private static string SlotLabel(SlotDefinition slot)
@@ -457,43 +493,45 @@ public sealed partial class PersonalLoadoutEditor : BoxContainer
         return Loc.TryGetString(key, out var label) ? label : slot.DisplayName;
     }
 
-    private void Select(LoadoutPrototype prototype, bool pressed)
+    private void Select(LoadoutPrototype prototype, bool pressed, RoleLoadout? validated = null, string? requestedSlot = null)
     {
-        var role = GetRole();
+        var role = validated ?? GetRole();
         var system = _entities.System<PersonalLoadoutSystem>();
-        var group = _prototypes.Index<RoleLoadoutPrototype>(PersonalLoadoutSystem.Role).Groups.FirstOrDefault(g => _prototypes.Index(g).Loadouts.Any(l => l.Id == prototype.ID));
+        if (!TguiMode) _personalGroups.Clear();
+        EnsurePersonalGroups();
+        if (!_personalGroups.TryGetValue(prototype.ID, out var group)) return;
+        var targetSlot = pressed ? system.PersonalSlot(_profile!, prototype, requestedSlot ?? _slotFilter?.Name) : null;
         if (pressed)
         {
             var old = role.Customizations.GetValueOrDefault(prototype.ID) ?? new PersonalLoadoutCustomization();
             var custom = system.Sanitize(prototype, new PersonalLoadoutCustomization
             {
                 Name = old.Name, Description = old.Description, Color = old.Color, Heirloom = old.Heirloom,
-                Slot = system.PersonalSlot(_profile!, prototype, _slotFilter?.Name),
+                Slot = targetSlot,
             })!;
             role.Customizations[prototype.ID] = custom;
             system.RemovePersonalSlotConflicts(role, _profile!, prototype, custom.Slot);
             foreach (var choices in role.SelectedLoadouts.Values)
                 choices.RemoveAll(choice => choice.Prototype.Id == prototype.ID);
-            role.AddLoadout(group, prototype.ID, _prototypes);
+            role.AddLoadout(group.ID, prototype.ID, _prototypes);
         }
         else
-            role.RemoveLoadout(group, prototype.ID, _prototypes);
+            role.RemoveLoadout(group.ID, prototype.ID, _prototypes);
         var profile = _profile!.WithLoadout(role);
         if (pressed && _jobRole != null)
-            profile = profile.WithLoadout(system.RemoveJobConflicts(profile, _jobRole, prototype, system.PersonalSlot(profile, prototype, _slotFilter?.Name)));
+            profile = profile.WithLoadout(system.RemoveJobConflicts(profile, _jobRole, prototype, targetSlot));
         if (pressed)
-            profile = system.RestoreEquipmentSlots(profile, _job, prototype, system.PersonalSlot(profile, prototype, _slotFilter?.Name));
+            profile = system.RestoreEquipmentSlots(profile, _job, prototype, targetSlot);
         ProfileChanged?.Invoke(profile);
     }
 
     private bool CanAffordPersonal(LoadoutPrototype prototype, RoleLoadout role)
     {
+        EnsurePersonalGroups();
+        if (!_personalGroups.TryGetValue(prototype.ID, out var group)) return false;
         var candidate = role.Clone();
-        var groups = _prototypes.Index<RoleLoadoutPrototype>(PersonalLoadoutSystem.Role).Groups
-            .Where(g => _prototypes.Index(g).Loadouts.Any(item => item.Id == prototype.ID)).Take(1).ToArray();
-        if (groups.Length == 0) return false;
         if (!candidate.SelectedLoadouts.Values.SelectMany(items => items).Any(item => item.Prototype.Id == prototype.ID))
-            candidate.AddLoadout(groups[0], prototype.ID, _prototypes);
+            candidate.AddLoadout(group.ID, prototype.ID, _prototypes);
         return candidate.SelectedLoadouts.Values.SelectMany(items => items)
             .Sum(item => _prototypes.Index(item.Prototype).PersonalCost) <= _entities.System<PersonalLoadoutSystem>().GetPoints(_session);
     }

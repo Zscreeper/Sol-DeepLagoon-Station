@@ -6,6 +6,7 @@
   name: baby space dragon
   description: Even a space dragon starts off small. # Mono edit.
   components:
+  - type: AdminCleanupPet
   - type: Body
     prototype: Animal
   - type: Climbing

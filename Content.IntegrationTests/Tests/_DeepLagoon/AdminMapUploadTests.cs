@@ -36,6 +36,64 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 [TestFixture, NonParallelizable]
 public sealed class AdminMapUploadTests
 {
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task PlacementMatchesDestinationMapInitialization(bool initialized, bool paused)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true });
+        await pair.Server.WaitAssertion(() =>
+        {
+            var entities = pair.Server.EntMan;
+            var maps = entities.System<SharedMapSystem>();
+            var loader = entities.System<MapLoaderSystem>();
+            var source = maps.CreateMap(out var sourceId, runMapInit: false);
+            var grid = maps.CreateGridEntity(sourceId);
+            maps.SetTile(grid, Vector2i.Zero, new Tile(1));
+            entities.SpawnEntity("Wrench", new EntityCoordinates(grid, new Vector2(0.5f)));
+            using var writer = new StringWriter();
+            Assert.That(loader.TrySaveGrid(grid, writer), Is.True);
+            entities.DeleteEntity(source);
+
+            var destination = maps.CreateMap(out _, runMapInit: initialized);
+            maps.SetPaused(destination, paused);
+            var system = entities.System<ServerUpload>();
+            var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            using var reader = new StringReader(writer.ToString());
+            object?[] args = [DataNodeParser.ParseYamlStream(reader).Single().Root, null, null, null, null];
+            Assert.That(typeof(ServerUpload).GetMethod("TryPrepare", flags)!.Invoke(system, args), Is.True);
+            var stage = (EntityUid) args[1]!;
+            var loaded = (Robust.Shared.EntitySerialization.LoadResult) args[2]!;
+            var imported = loaded.Grids.Single();
+            var wrench = loaded.Entities.Single(uid =>
+                entities.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID == "Wrench");
+            Assert.That(entities.GetComponent<MetaDataComponent>(wrench).EntityLifeStage,
+                Is.Not.EqualTo(EntityLifeStage.MapInitialized), "Preview must stay pre-MapInit");
+
+            typeof(ServerUpload).GetMethod("Place", flags)!.Invoke(system,
+                [stage, (Box2) args[3]!, destination, new Vector2(10, 20), Angle.Zero]);
+            entities.DeleteEntity(stage);
+            Assert.That(entities.GetComponent<TransformComponent>(imported.Owner).MapUid, Is.EqualTo(destination));
+            Assert.That(maps.IsInitialized(destination), Is.EqualTo(initialized));
+            Assert.That(maps.IsPaused(destination), Is.EqualTo(paused));
+            foreach (var uid in new[] { imported.Owner, wrench })
+                Assert.That(entities.GetComponent<MetaDataComponent>(uid).EntityLifeStage == EntityLifeStage.MapInitialized,
+                    Is.EqualTo(initialized), "Placed grid and contents must follow destination initialization");
+
+            if (!initialized)
+            {
+                using var saved = new StringWriter();
+                Assert.That(loader.TrySaveGrid(imported, saved), Is.True);
+                Assert.That(saved.ToString(), Does.Not.Contain("mapInit: true"));
+                maps.InitializeMap(destination, unpause: false);
+                Assert.That(entities.GetComponent<MetaDataComponent>(wrench).EntityLifeStage,
+                    Is.EqualTo(EntityLifeStage.MapInitialized), "Deferred MapInit must still work");
+            }
+            entities.DeleteEntity(destination);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task ForeignTileNameLoadsAsClosestRegisteredFloor()
     {

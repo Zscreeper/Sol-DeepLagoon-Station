@@ -32,6 +32,7 @@ using Robust.Shared.Maths;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Robust.Shared.Prototypes;
+using PointLightComponent = Robust.Server.GameObjects.PointLightComponent;
 
 namespace Content.IntegrationTests.Tests._DeepLagoon;
 
@@ -79,7 +80,7 @@ public sealed class ApartmentHubTests
     }
 
     [Test]
-    public async Task HubLightsAreFilledAndDoorsFollowTheCurrentCharactersFaction()
+    public async Task HubLightsAreEnabledAndDoorsFollowTheCurrentCharactersFaction()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true });
         var outside = await pair.CreateTestMap();
@@ -90,10 +91,12 @@ public sealed class ApartmentHubTests
             Assert.That(e.System<MapLoaderSystem>().TryLoadGrid(mapId, new ResPath(HubPath), out var loaded), Is.True);
             e.System<SharedMapSystem>().InitializeMap(hubMap);
             var grid = loaded!.Value.Owner;
-            var lamps = e.EntityQuery<PoweredLightComponent, TransformComponent>().Where(x => x.Item2.GridUid == grid).ToArray();
-            Assert.That(lamps.Length, Is.GreaterThan(100));
+            var lamps = e.EntityQuery<PointLightComponent, TransformComponent>()
+                .Where(x => x.Item2.GridUid == grid && e.GetComponent<MetaDataComponent>(x.Item2.Owner).EntityPrototype?.ID
+                    is "AlwaysPoweredWallLight" or "AlwaysPoweredLightLED").ToArray();
+            Assert.That(lamps.Length, Is.GreaterThanOrEqualTo(90));
             foreach (var lamp in lamps)
-                Assert.That(lamp.Item1.LightBulbContainer.ContainedEntity, Is.Not.Null, $"Empty lamp: {lamp.Item2.LocalPosition}");
+                Assert.That(lamp.Item1.Enabled, Is.True, $"Disabled hub light: {lamp.Item2.LocalPosition}");
             var doors = e.EntityQuery<DoorComponent, TransformComponent>().Where(x => x.Item2.GridUid == grid).ToArray();
             var access = e.System<AccessReaderSystem>();
             foreach (var (job, route, position) in new[]
@@ -118,6 +121,10 @@ public sealed class ApartmentHubTests
                 Assert.That(access.IsAllowed(body, wrong), Is.False, job);
                 var publicDoor = doors.Single(x => x.Item2.LocalPosition == new Vector2(3.5f, -7.5f)).Item2.Owner;
                 Assert.That(access.IsAllowed(body, publicDoor), Is.True, job);
+                foreach (var other in doors.Where(x => x.Item2.LocalPosition != position &&
+                             e.TryGetComponent<AccessReaderComponent>(x.Item2.Owner, out var otherReader) &&
+                             otherReader.AccessLists.Any(list => list.Any(tag => tag.Id.StartsWith("DLApartmentHub_")))))
+                    Assert.That(access.IsAllowed(body, other.Item2.Owner), Is.False, $"{job} must not enter another route");
                 var outsideBody = e.SpawnEntity("MobHuman", outside.GridCoords);
                 e.System<MindSystem>().TransferTo(mind.Owner, outsideBody);
                 e.TryGetComponent<AccessReaderComponent>(door, out var reader);

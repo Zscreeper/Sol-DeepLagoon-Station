@@ -175,6 +175,10 @@
     layers:
     - map: [ "enum.MechVisualLayers.Base" ]
       state: ripley
+    - map: ["enum.PaperLabelVisuals.Layer"]
+      sprite: Structures/Storage/Crates/labels.rsi
+      state: paper
+      visible: false
   - type: FootstepModifier
     footstepSoundCollection:
       path: /Audio/Mecha/sound_mecha_powerloader_step.ogg
@@ -182,7 +186,6 @@
     baseState: ripley
     openState: ripley-open
     brokenState: ripley-broken
-    mechToPilotDamageMultiplier: 0.4 # Mono
     pilotWhitelist:
       components:
         - HumanoidAppearance
@@ -231,6 +234,10 @@
     layers:
     - map: [ "enum.MechVisualLayers.Base" ]
       state: honker
+    - map: ["enum.PaperLabelVisuals.Layer"]
+      sprite: Structures/Storage/Crates/labels.rsi
+      state: paper
+      visible: false
   - type: FootstepModifier
     footstepSoundCollection:
       collection: FootstepClown
@@ -241,7 +248,6 @@
     baseState: honker
     openState: honker-open
     brokenState: honker-broken
-    mechToPilotDamageMultiplier: 0.5
     airtight: true # Goobstation - Space Honk is real.
     pilotWhitelist:
       components:
@@ -287,7 +293,6 @@
     baseState: hamtr
     openState: hamtr-open
     brokenState: hamtr-broken
-    mechToPilotDamageMultiplier: 0.2
     maxEquipmentAmount: 2
     airtight: true
     pilotWhitelist:
@@ -356,7 +361,6 @@
     brokenState: vim-broken
     maxEquipmentAmount: 2 # Frontier 0<2
     # keep mouse safe
-    mechToPilotDamageMultiplier: 0.1
     airtight: true
     equipmentWhitelist: # Frontier
       tags: # Frontier

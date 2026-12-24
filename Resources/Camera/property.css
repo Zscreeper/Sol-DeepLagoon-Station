@@ -1,0 +1,24 @@
+.lp-property { display: grid; gap: .6rem; padding: 0 .4rem; }
+.lp-property .lp-status:empty { display: none; }
+.lp-property .lp-status { margin: 0; color: var(--lagoon-accent, #98d7e6); }
+.lp-property .lp-section { border-bottom: 1px solid #6c93a44a; padding: .5rem 0 1rem; }
+.lp-property h3 { margin: .25rem 0 .6rem; }
+.lp-property p { margin: .4rem 0; overflow-wrap: anywhere; }
+.lp-property .lp-fields { display: flex; flex-wrap: wrap; column-gap: .9rem; }
+.lp-property .lp-field { display: grid; gap: .25rem; margin: .4rem 0; min-width: min(12rem, 100%); }
+.lp-property .lp-field input, .lp-property .lp-field select { min-width: 0; max-width: 100%; }
+.lp-property .lp-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .35rem 0; }
+.lp-property .lp-row span { flex: 1 1 9rem; overflow-wrap: anywhere; }
+.lp-property .lp-entry { padding: .65rem 0; border-top: 1px solid #6c93a44a; overflow-wrap: anywhere; }
+
+#desktop.lp-ship-theme, #desktop.lp-ship-theme.lw-themed { --accent: var(--lp-ship-accent) !important; }
+#desktop.lp-ship-theme #taskbar, #desktop.lp-ship-theme .os-window.front { border-color: var(--lp-ship-accent); }
+.lp-ship-boot { position: absolute; inset: 0; z-index: 99; display: grid; place-content: center; gap: .6rem;
+  color: #eefaff; text-align: center; pointer-events: none; background: radial-gradient(ellipse at 50% 70%, #226888, #081423 66%); }
+.lp-ship-boot strong { font-size: clamp(1.7rem, 6vw, 3rem); }
+.lp-ship-boot span { color: #b7dcea; }
+.lp-ship-boot[data-splash="0"] { background: linear-gradient(160deg, #0c202a 44%, #30576b 45%, #0c202a 47%, #061018 48%); }
+.lp-ship-boot[data-splash="1"] { background: radial-gradient(circle at 50% 78%, #efbb98 0 12%, transparent 12.5%), linear-gradient(#111c34 56%, #412c43 72%, #122337 75%); }
+.lp-ship-boot[data-splash="2"] { background: repeating-radial-gradient(circle at 50% 50%, #0d2539 0 40px, #2d7790 42px, #0d2539 44px 85px); }
+.lp-gallery-photo { max-width: min(94vw, 700px); background: #0e2230; color: #e7f2f8; border: 1px solid #456b80; }
+.lp-gallery-photo img { display: block; max-width: 100%; max-height: 65vh; margin-bottom: .6rem; object-fit: contain; }

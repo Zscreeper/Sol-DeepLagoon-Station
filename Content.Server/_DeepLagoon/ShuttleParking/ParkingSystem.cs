@@ -14,6 +14,7 @@ using Content.Server.Shuttles;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared._DeepLagoon.ShuttleParking;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared._DeepLagoon.Apartments;
 using Content.Shared.Station.Components;
 using Content.Shared._Mono.Ships.Components;
@@ -47,6 +48,8 @@ namespace Content.Server._DeepLagoon.ShuttleParking;
 /// <summary>Independent implementation; LuaCorp parking was consulted only as a behaviour reference.</summary>
 public sealed partial class ParkingSystem : EntitySystem
 {
+    [Dependency] private Reconstruction.ItemHistorySystem _items = default!;
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private ItemSlotsSystem _slots = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -120,7 +123,7 @@ public sealed partial class ParkingSystem : EntitySystem
             StopStoredPreviews();
             DrainSaveWork();
             StopStoredVoucherSales();
-            StopFreeParking(invalidateCurrent: false);
+            StopFreeParking();
             _shift = Guid.NewGuid();
             _freeParkingCrashRevisions.Clear();
             _parkingMaps.Clear();
@@ -140,7 +143,7 @@ public sealed partial class ParkingSystem : EntitySystem
         StopStoredPreviews();
         DrainSaveWork(publishWorld: false);
         StopStoredVoucherSales();
-        StopFreeParking(invalidateCurrent: false);
+        StopFreeParking();
         _players.PlayerStatusChanged -= OnAutoParkingPlayerStatus;
         _store.Dispose();
         base.Shutdown();
@@ -326,7 +329,7 @@ public sealed partial class ParkingSystem : EntitySystem
             _refreshAfter[ev.Actor] = _timing.RealTime + TimeSpan.FromSeconds(1);
             if (ev.Action == "refresh") { await OpenParkingResident(uid, ev.Actor); return; }
         }
-        if (_ticker.RunLevel == GameRunLevel.PostRound)
+        if (_settlingRoundEndParking || _ticker.RunLevel == GameRunLevel.PostRound)
             return;
         var context = GetContext(uid, ev.Actor);
         if (context == null) { await Publish(uid, ev.Actor, "Нужна ваша ID-карта и доступ к консоли."); return; }
@@ -345,10 +348,12 @@ public sealed partial class ParkingSystem : EntitySystem
             // a click can remain untracked and another request can overtake it.
             await WaitForSaveWriter();
             var current = GetContext(uid, ev.Actor);
-            if (shift != _shift || _ticker.RunLevel == GameRunLevel.PostRound || current?.Card != context.Card ||
+            if (shift != _shift || _settlingRoundEndParking || _ticker.RunLevel == GameRunLevel.PostRound || current?.Card != context.Card ||
                 current.Character != context.Character || current.Session.UserId != context.Session.UserId)
                 throw new InvalidOperationException("Доступ к парковке изменился.");
             await PrepareParkingProfileRecovery(context);
+            if (shift != _shift || _settlingRoundEndParking || _ticker.RunLevel == GameRunLevel.PostRound)
+                throw new OperationCanceledException("Parking lifecycle ended.");
             if (GetContext(uid, ev.Actor)?.Card != context.Card) throw new InvalidOperationException("Доступ к парковке изменился.");
             if (OwnedShip(context) is { } repairGrid && IsShipyardRepairing(repairGrid))
                 throw new InvalidOperationException("Дождитесь завершения ремонта шаттла.");
@@ -359,7 +364,9 @@ public sealed partial class ParkingSystem : EntitySystem
                 case "park":
                     var parkingGrid = OwnedShip(context) ?? throw new InvalidOperationException("На карте нет вашего шаттла.");
                     RememberFreeParkingCard(parkingGrid, context.Card);
-                    Park(uid, parkingGrid, context.Character); message = "Шаттл заморожен на бесплатной парковке."; break;
+                    Park(uid, parkingGrid, context.Character);
+                    _trace.Record(TraceKind.Store, context.Actor, parkingGrid, uid, detail: "бесплатная парковка");
+                    message = "Шаттл заморожен на бесплатной парковке."; break;
                 case "recall":
                     await RecallParked(context, ev.Dock); message = "Шаттл возвращён бесплатно."; break;
                 case "preview": PrepareReview(context, ev.Slot); message = "Проверьте список исключаемых предметов. Существа на борту будут высажены у стыковочного порта."; break;
@@ -367,6 +374,8 @@ public sealed partial class ParkingSystem : EntitySystem
                     SelectStorageRecall(context, ev.Slot); break;
                 case "save":
                     if (OwnedShip(context) is { } saving) await CancelFreeParkingSnapshot(saving);
+                    if (shift != _shift || _settlingRoundEndParking || _ticker.RunLevel == GameRunLevel.PostRound)
+                        throw new OperationCanceledException("Parking lifecycle ended.");
                     var save = Save(context, ev.Slot, ev.Token);
                     await Publish(uid, ev.Actor, "Сохраняем шаттл. Дождитесь завершения операции.");
                     message = await save; break;
@@ -388,16 +397,22 @@ public sealed partial class ParkingSystem : EntitySystem
                     message = "Шаттл выдан. Управление привязано к вашей ID-карте."; break;
             }
         }
-        catch (InsufficientLagoonCoinsException) { message = "Недостаточно Lagoon Coin."; }
+        catch (InsufficientLagoonCoinsException)
+        {
+            message = "Недостаточно Lagoon Coin.";
+            _trace.Record(TraceKind.Refusal, context.Actor, uid, detail: message);
+        }
         catch (Exception e)
         {
+            _trace.Record(TraceKind.Refusal, context.Actor, uid, detail: ev.Action);
             Log.Error($"Parking operation {ev.Action} for {user} failed: {e}");
             message = e is InvalidOperationException or ArgumentException ? e.Message : "Операция не завершена. Попробуйте ещё раз; учтённая оплата повторно не списывается.";
         }
         finally
         {
             _busy.Remove(user);
-            if (shift == _shift && OwnedShip(context) is { } remaining && Comp<ParkingShuttleComponent>(remaining).Parked)
+            if (shift == _shift && !_settlingRoundEndParking && _ticker.RunLevel != GameRunLevel.PostRound &&
+                OwnedShip(context) is { } remaining && Comp<ParkingShuttleComponent>(remaining).Parked)
                 QueueFreeParkingSnapshot(remaining);
         }
         await Publish(uid, ev.Actor, message);
@@ -526,6 +541,7 @@ public sealed partial class ParkingSystem : EntitySystem
         _shuttles.FTLDock((grid, Transform(grid)), config);
         RemComp<ParkingStagingSnapshotComponent>(grid);
         ship.Parked = false;
+        EntityManager.System<Content.Server._DeepLagoon.Cleanup.LooseItemCleanupSystem>().OnRecall(grid);
         ship.AutoParkingNoticePending = false;
         ship.ParkingCharacter = context.Character;
         if (ship.ReturnStation is { } former && Exists(former) && HasComp<StationDataComponent>(former))
@@ -619,6 +635,8 @@ public sealed partial class ParkingSystem : EntitySystem
             else
                 _store.CompleteRedeem(user, slotId);
             _activeShips[snapshot.Identity] = grid;
+            _items.Published(snapshot.Identity, "платная парковка", grid, restoration.Load.Entities,
+                context.Actor, context.Console);
             EntityManager.System<Content.Server._DeepLagoon.Performance.StagedMapDeletionSystem>().Queue(restoration.Map);
         }
         catch

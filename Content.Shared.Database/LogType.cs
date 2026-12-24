@@ -500,4 +500,11 @@ public enum LogType
 
     /// <summary>Planting, harvesting and other botany interactions.</summary>
     Botany = 210,
+    CorticalBorer = 211,
+    Surgery = 212,
+    PersonalStorage = 213,
+    Bitrunning = 214,
+    ExchangeTransfer = 215,
+    BodyInsurance = 216,
+    Polymorph = 217,
 }

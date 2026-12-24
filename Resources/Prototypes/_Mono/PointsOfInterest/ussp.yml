@@ -11,12 +11,12 @@
 - type: pointOfInterest
   id: USSPCamelot
   parent: [BasePOI, BaseRepairablePOI]
-  name: 'Freeport Camelot'
+  name: 'Baikal Station'
   minimumDistance: 10650
   maximumDistance: 12400
   spawnGamePreset: [ NFAdventure, NFPirate, MonoStandard, MonoRogueUSSP, MonoTSFUSSP, MonoADS, MonoChimera, MonoMixed, MonoAllAtOnce, MonoChimeraTsf, MonoChimeraPdv ]
   spawnGroup: Required
-  gridPath: /Maps/_Mono/POI/camelot.yml
+  gridPath: /Maps/_Mono/POI/usspbaikal.yml
   addComponents:
   - type: IFF
     color: "#ccaa55"
@@ -30,13 +30,14 @@
 
 - type: gameMap
   id: USSPCamelot
-  mapName: 'Freeport Camelot'
-  mapPath: /Maps/_Mono/POI/camelot.yml
+  mapName: 'Baikal Station'
+  mapPath: /Maps/_Mono/POI/usspbaikal.yml
   minPlayers: 0
   stations:
     USSPCamelot:
       stationProto: RecordsFrontierOutpostCargo
       gridComponents:
+        - type: LagoonNetworkStation
         - type: VesselMusic
           ambientMusicPrototype: CamelotMusic
         - type: VesselInfo
@@ -44,7 +45,7 @@
         - type: DeleteNearbyDrones
       components:
         - type: StationNameSetup
-          mapNameTemplate: 'Freeport Camelot'
+          mapNameTemplate: 'Baikal Station'
         - type: ExtraStationInformation
           icon:
             sprite: _NF/Structures/Storage/Crates/secure_ammo.rsi
@@ -78,6 +79,7 @@
           - USSPBountyMilitaryMech
           - USSPKevlarVest
           - USSPVT7
+          - DLEnergySwordBounty
           - USSPBountyLaserGun
         - type: StationDeadDrop
           maxDeadDrops: 2 # Fewer here, players start here.

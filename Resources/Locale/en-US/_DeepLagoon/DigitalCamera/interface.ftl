@@ -1,0 +1,16 @@
+dl-camera-window = Digital camera
+dl-camera-gallery = Lagoon OS · Desktop
+dl-camera-laptop = Lagoon OS · Aurora laptop
+dl-camera-connecting = Loading interface…
+dl-camera-missing-browser = Could not load the interface. Check the client WebView module.
+dl-camera-transfer-error = Could not save or retrieve the recording. Check the connection and free space.
+dl-camera-language = en
+dl-camera-viewfinder-photo = PHOTO
+dl-camera-viewfinder-video = VIDEO
+dl-camera-viewfinder-recording = REC
+dl-camera-viewfinder-battery = BAT { $percent }%
+dl-camera-viewfinder-shutter = LMB · Take photo     Esc · Exit
+dl-camera-viewfinder-start = LMB · Record     Esc · Exit
+dl-camera-viewfinder-stop = LMB · Stop     Esc · Exit
+dl-camera-viewfinder-waiting = Please wait…     Esc · Exit
+dl-camera-viewfinder-zoom = Wheel or drag dial · Zoom

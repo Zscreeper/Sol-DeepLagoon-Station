@@ -8,10 +8,17 @@
   "copyright": "WhiteMoon / SPLURT / Bubber / Skyrat / tgstation contributors. Converted DMI to RSI; states renamed. Sources: https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/GAGS/icons/collar.dmi (state collar_obj); https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/GAGS/icons/collar.dmi (state cross_tag_obj); https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/GAGS/icons/collar.dmi (state cross_mob); https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/GAGS/icons/collar.dmi (state cross_tag_mob)",
   "states": [
     {
+      "name": "strap-icon"
+    },
+    {
       "name": "icon"
     },
     {
       "name": "worn",
+      "directions": 4
+    },
+    {
+      "name": "strap-equipped-NECK",
       "directions": 4
     },
     {

@@ -19,6 +19,8 @@ public sealed partial class ClimbingComponent : Component
     [DataField, AutoNetworkedField]
     public bool CanClimb = true;
 
+    [DataField] public float TableClimbMultiplier = 1f;
+
     /// <summary>
     /// Whether the owner is climbing on a climbable entity.
     /// </summary>

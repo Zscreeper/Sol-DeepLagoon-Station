@@ -208,7 +208,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Mobs/Animals/monkey.rsi"), "monkey"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminMonkeySmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminMonkeySmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", monkeyName, Loc.GetString("admin-smite-monkeyify-description"))
@@ -223,7 +223,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Structures/Piping/disposal.rsi"), "disposal"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminDisposalsSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminDisposalsSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", disposalBinName, Loc.GetString("admin-smite-garbage-can-description"))
@@ -517,7 +517,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Objects/Consumable/Food/Baked/bread.rsi"), "plain"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminBreadSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminBreadSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", breadName, Loc.GetString("admin-smite-become-bread-description"))
@@ -532,7 +532,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Mobs/Animals/mouse.rsi"), "icon-0"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminMouseSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminMouseSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", mouseName, Loc.GetString("admin-smite-become-mouse-description"))
@@ -689,7 +689,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Objects/Fun/Instruments/h_synthesizer.rsi"), "supersynth"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminInstrumentSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminInstrumentSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", instrumentationName, Loc.GetString("admin-smite-become-instrument-description"))
@@ -727,7 +727,7 @@ public sealed partial class AdminVerbSystem
             Icon = new SpriteSpecifier.Rsi(new ("/Textures/Objects/Fun/toys.rsi"), "plushie_lizard"),
             Act = () =>
             {
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminLizardSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminLizardSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", reptilianName, Loc.GetString("admin-smite-reptilian-species-swap-description"))
@@ -1031,7 +1031,7 @@ public sealed partial class AdminVerbSystem
             Act = () =>
             {
                 _bodySystem.GibBody(args.Target);
-                _polymorphSystem.PolymorphEntity(args.Target, "AdminFuelRodSmite");
+                _polymorphSystem.PolymorphEntity(args.Target, "AdminFuelRodSmite", "действие администратора", args.User);
             },
             Impact = LogImpact.Extreme,
             Message = string.Join(": ", fuelRodifyName, Loc.GetString("admin-smite-become-fuelrod-description"))

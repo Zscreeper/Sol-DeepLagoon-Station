@@ -20,7 +20,7 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 public sealed class ApartmentStopAtmosphereTests
 {
     [Test]
-    public async Task StopFloorsKeepSafeAirOnSpaceMapAndLegacyStopsAreRepaired()
+    public async Task HubFloorsKeepSafeAirOnSpaceMapAndMissingEnvironmentIsRepaired()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true });
         EntityUid grid = default, map = default, body = default;
@@ -56,7 +56,7 @@ public sealed class ApartmentStopAtmosphereTests
             var entities = pair.Server.EntMan;
             map = entities.System<SharedMapSystem>().CreateMap(out var mapId);
             var loader = entities.System<MapLoaderSystem>();
-            Assert.That(loader.TryLoadGridTracked(mapId, new ResPath("/Maps/_DeepLagoon/Apartments/residential_stop.yml"), out var loaded), Is.True);
+            Assert.That(loader.TryLoadGridTracked(mapId, new ResPath("/Maps/_DeepLagoon/Apartments/apartment_hub.yml"), out var loaded), Is.True);
             grid = loaded!.Value.Owner;
             Assert.That(entities.GetComponent<GridEnvironmentComponent>(grid).SafeAtmosphere, Is.True);
             var marker = entities.EntityQuery<ApartmentTransitStopComponent, TransformComponent>().First(item => item.Item2.GridUid == grid).Item2;

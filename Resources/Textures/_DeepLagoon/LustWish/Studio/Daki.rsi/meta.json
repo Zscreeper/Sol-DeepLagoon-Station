@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: citadel-station/citadel-main contributors, https://github.com/citadel-station/citadel-main/blob/31b47497ab7e3b1c15c67657931ce480f14caed1/icons/obj/daki.dmi (state 'daki_base'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.StationRecords.Systems;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
@@ -22,6 +23,7 @@ namespace Content.Server.Access.Systems;
 [UsedImplicitly]
 public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
     [Dependency] private StationRecordsSystem _record = default!;
     [Dependency] private UserInterfaceSystem _userInterface = default!;
@@ -151,7 +153,10 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
             return;
 
         if (component.TargetIdSlot.Item is not { Valid: true } targetId || !PrivilegedIdIsAuthorized(uid, component))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Консоль ID · отсутствует карта или нет доступа");
             return;
+        }
 
         _idCard.TryChangeFullName(targetId, newFullName, player: player);
         _idCard.TryChangeJobTitle(targetId, newJobTitle, player: player);
@@ -167,6 +172,7 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
 
         if (!newAccessList.TrueForAll(x => component.AccessLevels.Contains(x)))
         {
+            _trace.Record(TraceKind.Refusal, player, targetId, source: uid, detail: "Консоль ID · недопустимый доступ");
             _sawmill.Warning($"User {ToPrettyString(uid)} tried to write unknown access tag.");
             return;
         }
@@ -186,13 +192,17 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
         var privilegedPerms = _accessReader.FindAccessTags(privilegedId!.Value).ToHashSet();
         if (!difference.IsSubsetOf(privilegedPerms))
         {
+            _trace.Record(TraceKind.Refusal, player, targetId, source: uid, detail: "Консоль ID · недостаточно прав для изменения доступов");
             _sawmill.Warning($"User {ToPrettyString(uid)} tried to modify permissions they could not give/take!");
             return;
         }
 
         var addedTags = newAccessList.Except(oldTags).Select(tag => "+" + tag).ToList();
         var removedTags = oldTags.Except(newAccessList).Select(tag => "-" + tag).ToList();
-        _access.TrySetTags(targetId, newAccessList);
+        var changed = _access.TrySetTags(targetId, newAccessList);
+        if (_trace.Enabled)
+            _trace.Record(changed ? TraceKind.Action : TraceKind.Refusal, player, targetId, privilegedId, uid,
+                changed ? $"Изменены доступы · {string.Join(", ", addedTags.Union(removedTags))}" : "Не удалось записать доступы");
 
         /*TODO: ECS SharedIdCardConsoleComponent and then log on card ejection, together with the save.
         This current implementation is pretty shit as it logs 27 entries (27 lines) if someone decides to give themselves AA*/
@@ -214,7 +224,10 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
             return;
 
         if (component.TargetIdSlot.Item is not { Valid: true } targetId || !PrivilegedIdIsAuthorized(uid, component))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Консоль ID · отсутствует карта или нет доступа");
             return;
+        }
 
         if (!TryComp<ShuttleDeedComponent>(targetId, out var shuttleDeed))
             return;
@@ -238,7 +251,10 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
         // if (suffix.Length > MaxSuffixLength)
         //     suffix = suffix[..MaxSuffixLength];
 
-        _shipyard.TryRenameShuttle(targetId, shuttleDeed, name, suffix);
+        var renamed = _shipyard.TryRenameShuttle(targetId, shuttleDeed, name, suffix);
+        if (_trace.Enabled)
+            _trace.Record(renamed ? TraceKind.Action : TraceKind.Refusal, player, shuttleDeed.ShuttleUid, targetId, uid,
+                renamed ? $"Новое имя шаттла · {ShipyardSystem.GetFullName(shuttleDeed)}" : "Не удалось переименовать шаттл");
 
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(player):player} has changed the shuttle name of {ToPrettyString(shuttleDeed.ShuttleUid):entity} to {ShipyardSystem.GetFullName(shuttleDeed)}");

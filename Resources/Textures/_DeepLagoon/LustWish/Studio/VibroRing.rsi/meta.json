@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'vibroring_pink_off'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | active: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'vibroring_pink_on'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | teal: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'vibroring_teal_off'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | teal-active: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'vibroring_teal_on'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "active",
+      "delays": [
+        [
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02
+        ]
+      ]
+    },
+    {
+      "name": "teal"
+    },
+    {
+      "name": "teal-active",
+      "delays": [
+        [
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02
+        ]
+      ]
+    }
+  ]
+}

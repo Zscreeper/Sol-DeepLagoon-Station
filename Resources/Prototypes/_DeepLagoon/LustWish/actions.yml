@@ -4,9 +4,470 @@
   description: Open the color wheel for this item.
   components:
   - type: InstantAction
-    icon:
-      sprite: _DeepLagoon/LustWish/Collar.rsi
-      state: icon
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/eyedropper.svg.png
     checkCanInteract: false
     useDelay: 0.5
     event: !type:LustWishChooseColorEvent ''
+
+- type: entity
+  id: ActionLustWishVariant
+  name: Variant
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/refresh.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishLabel
+  name: Label
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/pencil.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishLevel
+  name: Level
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/plus.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPattern
+  name: Pattern
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/rotate_cw.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishTimer
+  name: Timer
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/clock.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPower
+  name: Power
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/zap.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishSource
+  name: Source
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/point.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishChannel
+  name: Channel
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/rotate_ccw.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPulse
+  name: Pulse
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/noospheric_zap.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishForget
+  name: Forget
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/delete.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishClear
+  name: Clear
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/delete_transparent.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishTest
+  name: Test
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/examine.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishLight
+  name: Light
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/light.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPaint
+  name: Paint
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/eyedropper.svg.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishFold
+  name: Fold
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/fold.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishInflate
+  name: Inflate
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/bubbles.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishMute
+  name: Mute
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/Actions/scream.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishScent
+  name: Scent
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/snow.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishFeedback
+  name: Feedback
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/settings.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishUnlink
+  name: Unlink
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/unbuckle.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishClick
+  name: Click
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/dot.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishRange
+  name: Range
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/group.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishScale
+  name: Scale
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/rejuvenate.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishReturn
+  name: Return
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/drop.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishGlow
+  name: Glow
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/light.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishHug
+  name: Hug
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/group.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishSave
+  name: Save
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/insert.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishChange
+  name: Change
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/outfit.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEmpty
+  name: Empty
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/eject.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishTake
+  name: Take
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/pickup.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishDetach
+  name: Detach
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/unbuckle.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPortalTarget
+  name: Portal target
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/refresh.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPortal
+  name: Portal
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/Actions/carp_summon.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEjectcover
+  name: Remove cover
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/refresh.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEjectfilter
+  name: Eject
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/eject.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEjectpocket
+  name: Eject
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/eject.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEjectsecond
+  name: Eject
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/eject.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishEjectthird
+  name: Eject
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/eject.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishRemove
+  name: Remove
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/drop.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishRemoveActionEvent ''
+
+- type: entity
+  id: ActionLustWishHypnoSettings
+  name: HypnoSettings
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/settings.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishHypnoSettingsActionEvent ''
+
+- type: entity
+  id: ActionLustWishPillowShape
+  name: PillowShape
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/VerbIcons/refresh.svg.192dpi.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''
+
+- type: entity
+  id: ActionLustWishPillowColor
+  name: PillowColor
+  components:
+  - type: InstantAction
+    itemIconStyle: BigAction
+    icon: /Textures/Interface/eyedropper.svg.png
+    checkCanInteract: false
+    useDelay: 0.25
+    event: !type:LustWishCommandEvent ''

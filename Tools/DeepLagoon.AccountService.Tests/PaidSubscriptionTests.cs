@@ -18,6 +18,7 @@ public sealed partial class AccountServiceTests
             paid_at = now, paid_until = now.AddMonths(1), historical = false };
         var initial = await Call("economy_payment", Payment(Receipt, "boosty:initial", 2));
         Assert.That(initial.Body.GetProperty("awarded").GetInt64(), Is.EqualTo(100));
+        Assert.That(initial.Body.GetProperty("boosty_month").GetInt32(), Is.EqualTo(1));
         var upgrade = Payment("1554164947804487911", "boosty:upgrade", 4, 2);
         var upgraded = await Call("economy_payment", upgrade);
         Assert.That(upgraded.Status, Is.EqualTo(HttpStatusCode.OK));
@@ -25,6 +26,7 @@ public sealed partial class AccountServiceTests
         var replay = await Call("economy_payment", upgrade);
         Assert.That(replay.Body.GetProperty("applied").GetBoolean(), Is.False);
         Assert.That(replay.Body.GetProperty("awarded").GetInt64(), Is.Zero);
+        Assert.That(replay.Body.GetProperty("boosty_month").GetInt32(), Is.Zero);
         Assert.That((await Call("economy_payment", Payment("1554164947804487912", "boosty:upgrade", 4, 3))).Status,
             Is.EqualTo(HttpStatusCode.Conflict));
         await using (var db = _settings.OpenDatabase())

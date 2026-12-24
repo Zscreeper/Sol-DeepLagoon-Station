@@ -8,6 +8,38 @@ namespace DeepLagoon.AccountService.Tests;
 
 public sealed partial class AccountServiceTests
 {
+    [Test]
+    public async Task LauncherBundleDebitsTheBuyerAndGrantsOnlyTheChosenPeriodOnce()
+    {
+        await EnableLauncherShop();
+        await Fund(4000);
+        var code = (await Economy(_other)).State.ReferralCode;
+        async Task<HttpStatusCode> Buy(string id, string product)
+        {
+            var response = await Call("launcher_economy_bundle", new { discord_id = Target,
+                actor_discord_id = Target, request_id = id, expected_uid = _user, pass_product = product }, _settings.LauncherShopToken);
+            if (response.Status == HttpStatusCode.OK)
+                Assert.That(response.Body.GetProperty("benefits").GetProperty("terms").GetArrayLength(), Is.EqualTo(16));
+            return response.Status;
+        }
+        var product = "2:3:1710:" + code;
+        Assert.That(await Buy("18123456789012345540", product), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await Buy("18123456789012345540", product), Is.EqualTo(HttpStatusCode.OK));
+        var gift = await Economy(_other);
+        Assert.That(gift.State.PassTier, Is.EqualTo(2));
+        Assert.That(gift.State.PassTicks, Is.InRange(TimeSpan.FromDays(89).Ticks, TimeSpan.FromDays(90).Ticks));
+        Assert.That(gift.Balance, Is.Zero);
+        Assert.That(gift.State.Referrer, Is.Null);
+        Assert.That((await Economy(_user)).State.PassTier, Is.Zero);
+        Assert.That(await Buy("18123456789012345541", "2:3:1:self"), Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await Buy("18123456789012345542", "1:1:25:" + code), Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await Buy("18123456789012345543", "2:6:3240:" + code), Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await Economy(_other)).State.PassTicks, Is.LessThanOrEqualTo(TimeSpan.FromDays(90).Ticks));
+        Assert.That((await Economy(_user)).Balance, Is.EqualTo(2290));
+        Assert.That(await Buy("18123456789012345544", "1:12:255:self"), Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await Economy(_user)).Balance, Is.EqualTo(2035));
+    }
+
     private async Task EnableLauncherShop()
     {
         _http.Dispose(); await _app.DisposeAsync();

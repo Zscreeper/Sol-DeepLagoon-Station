@@ -32,7 +32,7 @@ public abstract partial class SharedDiscordBoostSystem : EntitySystem
 
     // An active Discord boost grants the Impulse feature level; higher levels take precedence.
     public static int LoadoutPointBonus(bool discordBooster, int boostyTier)
-        => boostyTier > 0 ? 3 * (Math.Clamp(boostyTier, 1, 3) + 1) : discordBooster ? 6 : 0;
+        => Database.LagoonEconomyRules.LoadoutBonus(Database.LagoonEconomyRules.ProductTier(boostyTier, false, discordBooster));
 
     public int GetLoadoutPointBonus(ICommonSession? session)
         => LoadoutPointBonus(HasActiveBoost(session), GetSupporterTier(session));

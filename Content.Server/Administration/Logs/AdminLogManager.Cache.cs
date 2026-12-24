@@ -199,10 +199,12 @@ public sealed partial class AdminLogManager
             query = query.Where(log => log.Players.Length == 0);
         }
 
-        if (filter.LogsSent != 0)
-        {
+        if (filter.LastLogId is { } cursor)
+            query = filter.DateOrder == DateOrder.Descending
+                ? query.Where(log => log.Id < cursor)
+                : query.Where(log => log.Id > cursor);
+        else if (filter.LogsSent != 0)
             query = query.Skip(filter.LogsSent);
-        }
 
         if (filter.Limit != null)
         {

@@ -1,5 +1,7 @@
 using System.Numerics;
 using Content.Shared._Shitmed.Medical.Surgery.Conditions;
+using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Research.Components;
 using Content.Shared.Research.Systems;
@@ -45,7 +47,17 @@ public sealed class DeepLagoonSurgeryResearchSystem : EntitySystem
     {
         base.Initialize();
         SubscribeLocalEvent<DeepLagoonSurgeryResearchConditionComponent, SurgeryValidEvent>(OnSurgeryValid);
+        SubscribeLocalEvent<SurgeryComponent, SurgeryValidEvent>(OnComplexSurgeryValid);
     }
+
+    private void OnComplexSurgeryValid(Entity<SurgeryComponent> surgery, ref SurgeryValidEvent args)
+    {
+        if (!args.Cancelled && surgery.Comp.Complex && !HasComplexAccess(args.Body))
+            args.Cancelled = true;
+    }
+
+    public bool HasComplexAccess(EntityUid body) =>
+        HasTechnology(body, "DeepLagoonAdvancedSurgery", requireOperatingTable: true);
 
     private void OnSurgeryValid(Entity<DeepLagoonSurgeryResearchConditionComponent> ent, ref SurgeryValidEvent args)
     {
@@ -58,7 +70,7 @@ public sealed class DeepLagoonSurgeryResearchSystem : EntitySystem
             args.Cancelled = true;
     }
 
-    public bool HasTechnology(EntityUid body, ProtoId<TechnologyPrototype> technology)
+    public bool HasTechnology(EntityUid body, ProtoId<TechnologyPrototype> technology, bool requireOperatingTable = false)
     {
         if (TerminatingOrDeleted(body) || !TryComp<TransformComponent>(body, out var bodyXform))
             return false;
@@ -71,6 +83,9 @@ public sealed class DeepLagoonSurgeryResearchSystem : EntitySystem
         foreach (var (table, _) in _lookup.GetEntitiesInRange<DeepLagoonSurgerySurfaceComponent>(position, 0.75f))
         {
             if (TerminatingOrDeleted(table) || !Transform(table).Anchored)
+                continue;
+            if (requireOperatingTable && (!HasComp<OperatingTableComponent>(table)
+                || !TryComp<BuckleComponent>(body, out var buckle) || buckle.BuckledTo != table))
                 continue;
             var candidate = _transform.GetMapCoordinates(table);
             if (candidate.MapId != position.MapId)

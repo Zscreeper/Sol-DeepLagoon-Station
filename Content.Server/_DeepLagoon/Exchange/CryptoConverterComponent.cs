@@ -20,7 +20,7 @@ public sealed partial class CryptoConverterComponent : Component
     [DataField] public string Accent = "#87d8c0";
     [DataField] public string[] AllowedCompanies = [];
     [DataField] public string[] AllowedJobs = ["Godfather", "Fugitive"];
-    public int HourlyRate = 100, Level, HoldRemaining;
+    public int HourlyRate = 50, Level, HoldRemaining;
     public decimal NextThreshold;
     [DataField] public Guid User;
     [DataField] public int Slot, Profile;

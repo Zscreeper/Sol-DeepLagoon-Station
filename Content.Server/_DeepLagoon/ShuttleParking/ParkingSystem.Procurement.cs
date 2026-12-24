@@ -48,7 +48,7 @@ public sealed partial class ParkingSystem
             var operation = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"parking-economy:{payout.Id:N}:{payout.Paid}"))[..16]);
             var request = new EconomyProcurement(operation, payout.Owner, payout.ProfileId, amount, 0, costs, null,
                 WaitForFunding: true, AllowProtected: payout.Amount <= economy.Policy.SmallSale);
-            var result = await _database.PayProcurementAsync(request, economy.Policy, SectorEconomySystem.UtcNow);
+            var result = await _database.PayParkingProcurementAsync(request, payout.Character, economy.Policy, SectorEconomySystem.UtcNow);
             if (!result.Accepted) return;
             var next = payout with { Paid = payout.Paid + amount };
             // If this local write is interrupted, the same database receipt advances it without paying twice.

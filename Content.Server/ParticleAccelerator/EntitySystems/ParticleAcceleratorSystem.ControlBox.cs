@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.ParticleAccelerator.Components;
 using Content.Server.Power.Components;
 using Content.Shared.Database;
@@ -18,6 +19,7 @@ namespace Content.Server.ParticleAccelerator.EntitySystems;
 
 public sealed partial class ParticleAcceleratorSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IAdminManager _adminManager = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
@@ -378,10 +380,17 @@ public sealed partial class ParticleAcceleratorSystem
         if (!ParticleAcceleratorControlBoxUiKey.Key.Equals(msg.UiKey))
             return;
         if (comp.InterfaceDisabled)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · панель заблокирована");
             return;
+        }
         if (TryComp<ApcPowerReceiverComponent>(uid, out var apcPower) && !apcPower.Powered)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · нет питания");
             return;
+        }
 
+        var wasOn = comp.Enabled;
         if (msg.Enabled)
         {
             if (_multipartMachine.IsAssembled((uid, null)))
@@ -389,6 +398,11 @@ public sealed partial class ParticleAcceleratorSystem
         }
         else
             SwitchOff(uid, msg.Actor, comp);
+
+        if (wasOn != comp.Enabled)
+            _trace.Record(TraceKind.Action, msg.Actor, uid, detail: comp.Enabled ? "Ускоритель включён" : "Ускоритель отключён");
+        else if (msg.Enabled != comp.Enabled)
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · установка не собрана или заблокирована");
 
         UpdateUI(uid, comp);
     }
@@ -398,11 +412,22 @@ public sealed partial class ParticleAcceleratorSystem
         if (!ParticleAcceleratorControlBoxUiKey.Key.Equals(msg.UiKey))
             return;
         if (comp.InterfaceDisabled)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · панель заблокирована");
             return;
+        }
         if (TryComp<ApcPowerReceiverComponent>(uid, out var apcPower) && !apcPower.Powered)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · нет питания");
             return;
+        }
 
+        var previous = comp.SelectedStrength;
         SetStrength(uid, msg.State, msg.Actor, comp);
+        if (_trace.Enabled && previous != comp.SelectedStrength)
+            _trace.Record(TraceKind.Action, msg.Actor, uid, detail: $"Ускоритель · мощность {comp.SelectedStrength}");
+        else if (msg.State != comp.SelectedStrength)
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: comp.StrengthLocked ? "Ускоритель · мощность заблокирована" : "Ускоритель · достигнут предел");
 
         UpdateUI(uid, comp);
     }
@@ -412,9 +437,15 @@ public sealed partial class ParticleAcceleratorSystem
         if (!ParticleAcceleratorControlBoxUiKey.Key.Equals(msg.UiKey))
             return;
         if (comp.InterfaceDisabled)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · панель заблокирована");
             return;
+        }
         if (TryComp<ApcPowerReceiverComponent>(uid, out var apcPower) && !apcPower.Powered)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Ускоритель · нет питания");
             return;
+        }
 
         if (!TryComp<MultipartMachineComponent>(uid, out var machineComp))
             return;
@@ -423,6 +454,7 @@ public sealed partial class ParticleAcceleratorSystem
         // machine system has missed then a AssemblyStateChanged event will be raised at the machine.
         var machine = new Entity<MultipartMachineComponent>(uid, machineComp);
         _multipartMachine.Rescan(machine, msg.Actor);
+        _trace.Record(TraceKind.Action, msg.Actor, uid, detail: "Проверка сборки ускорителя");
     }
 
     public static int GetPANumericalLevel(ParticleAcceleratorPowerState state)

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Client.Cloning.UI;
+using Content.Server._DeepLagoon.Species.Ariral;
 using Content.Server.Cloning;
 using Content.Server.Cloning.Components;
 using Content.Server.DeviceLinking.Systems;
@@ -11,10 +12,12 @@ using Content.Server.Medical.Components;
 using Content.Server.Power.Components;
 using Content.Shared.Cloning;
 using Content.Shared.Cloning.CloningConsole;
+using Content.Shared.Humanoid;
 using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Speech.Components;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
@@ -26,9 +29,10 @@ namespace Content.IntegrationTests.Tests.Minds;
 [TestFixture]
 public sealed class CloningTests
 {
-    [TestCase(true, TestName = "CloningConfirmationBeforeEjection")]
-    [TestCase(false, TestName = "CloningConfirmationAfterEjection")]
-    public async Task ConfirmationTransfersMind(bool acceptBeforeEjection)
+    [TestCase(true, false, TestName = "CloningConfirmationBeforeEjection")]
+    [TestCase(false, false, TestName = "CloningConfirmationAfterEjection")]
+    [TestCase(true, true, TestName = "CloningPreservesFemaleArachnidSexAndVoice")]
+    public async Task ConfirmationTransfersMind(bool acceptBeforeEjection, bool femaleArachnid)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, InLobby = true });
         var map = await pair.CreateTestMap();
@@ -56,10 +60,13 @@ public sealed class CloningTests
             entities.GetComponent<ApcPowerReceiverComponent>(console).Powered = true;
             Assert.That(entities.System<MaterialStorageSystem>().TryChangeMaterialAmount(pod, "Biomass", 250), Is.True);
 
-            original = entities.SpawnEntity("MobHuman", originalCoords);
+            original = entities.SpawnEntity(femaleArachnid ? "MobArachnid" : "MobHuman", originalCoords);
+            if (femaleArachnid)
+                entities.System<SharedHumanoidAppearanceSystem>().SetSex(original, Sex.Female);
             var minds = entities.System<SharedMindSystem>();
             mind = minds.CreateMind(session.UserId);
             minds.TransferTo(mind, original, mind: mind.Comp);
+            entities.AddComponent<ArinaxImmunityComponent>(original);
             entities.System<MobStateSystem>().ChangeMobState(original, MobState.Dead);
             if (mind.Comp.VisitingEntity == null)
                 Assert.That(entities.System<GhostSystem>().OnGhostAttempt(mind, true, mind: mind.Comp), Is.True);
@@ -110,6 +117,14 @@ public sealed class CloningTests
             Assert.That(session.AttachedEntity, Is.EqualTo(clone));
             Assert.That(entities.GetComponent<MindContainerComponent>(clone).Mind, Is.EqualTo(mind.Owner));
             Assert.That(entities.GetComponent<MindContainerComponent>(original).Mind, Is.Null);
+            var contact = entities.System<AriralContactSystem>();
+            Assert.That(contact.IsProtected(original), Is.True);
+            Assert.That(contact.IsProtected(clone), Is.False);
+            if (femaleArachnid)
+            {
+                Assert.That(entities.GetComponent<HumanoidAppearanceComponent>(clone).Sex, Is.EqualTo(Sex.Female));
+                Assert.That(entities.GetComponent<VocalComponent>(clone).EmoteSounds?.ID, Is.EqualTo("ArachnidPlayer"));
+            }
         });
 
         await pair.CleanReturnAsync();

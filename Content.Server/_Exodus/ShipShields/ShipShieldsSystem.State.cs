@@ -24,17 +24,26 @@ public sealed partial class ShipShieldsSystem
         {
             if (xform.GridUid != grid || TerminatingOrDeleted(uid))
                 continue;
+            // DeepLagoon start
+            var damageLimit = EffectiveDamageLimit(emitter);
             var state = new ShipShieldState
             {
                 BaseDraw = emitter.BaseDraw,
                 Draw = CalculateLoadDamage(emitter),
-                MaxDraw = emitter.MaxDraw,
+                MaxDraw = EffectiveMaxDraw(emitter),
                 Recharging = emitter.Recharging,
                 OverloadAccumulator = emitter.OverloadAccumulator,
-                HealthFraction = emitter.DamageLimit > 0 ? Math.Clamp(1f - emitter.Damage / emitter.DamageLimit, 0f, 1f) : 0f,
+                HealthFraction = damageLimit > 0 ? Math.Clamp(1f - emitter.Damage / damageLimit, 0f, 1f) : 0f,
                 Active = emitter.Shield is { } shield && !TerminatingOrDeleted(shield),
                 Powered = power.Powered,
             };
+
+            if (TryComp<Content.Server._DeepLagoon.ShipShields.Components.ShipShieldGridPowerComponent>(uid, out var gridPower))
+            {
+                state.GridPowerBonus = gridPower.Bonus;
+                state.GridSurplus = gridPower.Surplus;
+            }
+            // DeepLagoon end
             // Prefer the active emitter, then a powered emitter, in installations with reserves.
             if (result == null || state.Active && !result.Value.Active
                 || state.Active == result.Value.Active && state.Powered && !result.Value.Powered)

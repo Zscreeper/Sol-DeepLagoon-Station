@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server.Doors.Systems;
+using Content.Server.Mind;
+using Content.Shared.Roles;
 using Content.Server.Spawners.Components;
 using Content.Server._DeepLagoon.Apartments;
 using Content.Server._DeepLagoon.Mapping;
@@ -54,10 +56,11 @@ public sealed class ApartmentElevatorTests
             var maps = entities.System<SharedMapSystem>();
             maps.CreateMap(out var mapId);
             Assert.That(entities.System<MapLoaderSystem>().TryLoadGridTracked(mapId,
-                new ResPath("/Maps/_DeepLagoon/Apartments/residential_stop.yml"), out var stop), Is.True);
+                new ResPath("/Maps/_DeepLagoon/Apartments/apartment_hub.yml"), out var stop), Is.True);
             destinationGrid = stop!.Value.Owner;
             var destination = entities.EntityQuery<ApartmentElevatorComponent, TransformComponent>()
-                .Single(panel => panel.Item2.GridUid == destinationGrid);
+                .Single(panel => panel.Item2.GridUid == destinationGrid &&
+                    entities.GetComponent<ApartmentHubElevatorComponent>(panel.Item2.Owner).Group == "central");
             var destinationPanel = destination.Item2;
             var cabinCenter = (destination.Item1.CabinMin + destination.Item1.CabinMax) / 2;
             var doorOffset = destination.Item1.DoorOffsets.Single();
@@ -77,6 +80,9 @@ public sealed class ApartmentElevatorTests
             config.SetCVar(ApartmentCVars.DefaultTemplate, "DLApartmentBasic");
             var driver = pair.Server.PlayerMan.Sessions.Single(session => session != blockerSession);
             passenger = entities.SpawnEntity("MobHuman", outsideDoor);
+            var mind = entities.System<MindSystem>().GetOrCreateMind(driver.UserId);
+            entities.System<MindSystem>().TransferTo(mind.Owner, passenger);
+            entities.System<SharedRoleSystem>().MindAddJobRole(mind.Owner, silent: true, jobPrototype: "Contractor");
             pair.Server.PlayerMan.SetStatus(driver, SessionStatus.InGame);
             pair.Server.PlayerMan.SetAttachedEntity(driver, passenger);
             var apartments = entities.System<ApartmentSystem>();

@@ -12,7 +12,6 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.PDA;
 using Content.Shared.Preferences;
-using Content.Shared.Stacks;
 using Content.Shared._NF.Bank.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -57,7 +56,8 @@ public sealed partial class ExchangeSystem : EntitySystem
     private readonly Dictionary<Guid, TimeSpan> _loginAllowed = new();
     private readonly Dictionary<Guid, TransferQuote> _transfers = new();
     private sealed class DepositJob(Guid id, ICommonSession session, EntityUid pda, int slot, int profileId, string asset,
-        long units, EntityUid coin, EntityUid escrow, RecoveryRemoval? removal, string walletAddress, Guid walletVersion)
+        long units, EntityUid coin, EntityUid escrow, RecoveryRemoval? removal, string walletAddress, Guid walletVersion,
+        EntityCoordinates original, bool notifyPda)
     {
         public readonly string WalletAddress = walletAddress;
         public readonly Guid WalletVersion = walletVersion;
@@ -71,6 +71,8 @@ public sealed partial class ExchangeSystem : EntitySystem
         public readonly EntityUid Coin = coin;
         public readonly EntityUid Escrow = escrow;
         public readonly RecoveryRemoval? Removal = removal;
+        public readonly EntityCoordinates Original = original;
+        public readonly bool NotifyPda = notifyPda;
         public bool Busy;
     }
     private readonly Dictionary<Guid, Quote> _quotes = new();
@@ -126,8 +128,7 @@ public sealed partial class ExchangeSystem : EntitySystem
                 if (request.Action == ExchangeAction.Logout) { _walletSessions.Remove(user); _transfers.Remove(user); }
                 else
                 {
-                    if (_loginAllowed.GetValueOrDefault(user) > _timing.RealTime) throw new InvalidOperationException("login_wait");
-                    _loginAllowed[user] = _timing.RealTime + TimeSpan.FromSeconds(2);
+                    ThrottleWalletLogin(user);
                     if (request.Action == ExchangeAction.CreateWallet && access == null) throw new InvalidOperationException("wallet_locked");
                     if (request.Recipient == null || request.Recipient.Length > 6) throw new InvalidOperationException("bad_credentials");
                     var identity = await _database.ReadExchangeAsync(session.UserId, slot, Now);
@@ -146,14 +147,11 @@ public sealed partial class ExchangeSystem : EntitySystem
 
             if (request.Action == ExchangeAction.ChangePassword)
             {
-                if (_loginAllowed.GetValueOrDefault(user) > _timing.RealTime) throw new InvalidOperationException("login_wait");
-                _loginAllowed[user] = _timing.RealTime + TimeSpan.FromSeconds(2);
+                ThrottleWalletLogin(user);
                 await _database.ChangeExchangePasswordAsync(session.UserId, slot,
                     new(access!.Address, access.Profile, request.Password, request.NewPassword));
-                // Every session, including this one, must authenticate against the new password.
-                foreach (var key in _walletSessions.Where(p => p.Value.Address == access.Address).Select(p => p.Key).ToArray())
-                { _walletSessions.Remove(key); _quotes.Remove(key); _transfers.Remove(key); }
-                var changed = await _database.ReadExchangeAsync(session.UserId, slot, Now, walletAddress: access.Address);
+                RevokeWalletSessions(access.Address, skipPdaNotification: user);
+                var changed = await _database.ReadExchangeAsync(session.UserId, slot, Now);
                 Publish(session, device, changed, request.Asset, request.Units, request.PeriodHours, "password_changed");
                 return;
             }
@@ -180,6 +178,7 @@ public sealed partial class ExchangeSystem : EntitySystem
                         throw new InvalidOperationException("quote_expired");
                     transferResult = await _database.TransferExchangeAsync(session.UserId,
                         new(transfer.Id, slot, transfer.Profile, address, transfer.Recipient.ProfileId, request.Asset, request.Units, transfer.SenderAddress, access!.Version), Now);
+                    LogTransfer(transferResult.Transfer, device, "Биржа");
                 }
                 var display = _quotes.GetValueOrDefault(user);
                 Publish(session, device, transferResult, display?.Asset ?? "contrib", display?.Units ?? ExchangeMarket.UnitsPerCoin,
@@ -188,25 +187,15 @@ public sealed partial class ExchangeSystem : EntitySystem
             }
             if (request.Action == ExchangeAction.Deposit)
             {
-                if (_deposits.Values.Any(d => d.Session.UserId == session.UserId))
-                    throw new InvalidOperationException("deposit_pending");
                 if (!_quotes.TryGetValue(user, out var depositQuote) || depositQuote.Pda != device ||
-                    depositQuote.Slot != slot || depositQuote.Expires < _timing.RealTime)
+                    depositQuote.Slot != slot || depositQuote.WalletAddress != access!.Address ||
+                    depositQuote.WalletVersion != access.Version || depositQuote.Expires < _timing.RealTime)
                     throw new InvalidOperationException("quote_expired");
                 var actor = session.AttachedEntity!.Value;
                 var coin = _hands.EnumerateHeld(actor).FirstOrDefault(c => ExchangeMarket.Assets.Any(a => a.CoinPrototype == MetaData(c).EntityPrototype?.ID));
-                if (!Exists(coin) || !TryComp<StackComponent>(coin, out var stack) || stack.Count <= 0)
-                    throw new InvalidOperationException("hold_coins");
-                var asset = ExchangeMarket.Assets.Single(a => a.CoinPrototype == MetaData(coin).EntityPrototype?.ID);
-                var units = checked((long)stack.Count * ExchangeMarket.PhysicalCoinUnits);
-                if (units > 1000000000 || _deposits.Count >= 256) throw new InvalidOperationException("busy");
-                var removal = _recovery.ConsumedItems([coin]);
-                var escrow = Spawn(null, MapCoordinates.Nullspace);
-                var container = _containers.EnsureContainer<Container>(escrow, "exchange-coins");
-                if (!_hands.TryDrop(actor, coin) || !_containers.Insert(coin, container))
-                { QueueDel(escrow); throw new InvalidOperationException("hold_coins"); }
-                var job = new DepositJob(Guid.NewGuid(), session, device, slot, depositQuote.ProfileId, asset.Id, units, coin, escrow, removal, access!.Address, access.Version);
-                _deposits.Add(job.Id, job);
+                var held = GetExchangeCoin(actor, coin);
+                var job = StageExchangeDeposit(Guid.NewGuid(), session, device, slot, depositQuote.ProfileId,
+                    held.Asset, held.Units, coin, access.Address, access.Version);
                 await ProcessDeposit(job);
                 return;
             }
@@ -264,7 +253,10 @@ public sealed partial class ExchangeSystem : EntitySystem
 
     private void Publish(ICommonSession session, EntityUid pda, ExchangeResult result, string asset, long units, int period, string status)
     {
-        if (!CanUse(session, pda) || !_bank.IsCharacter(session, result.Slot)) return;
+        if (!CanUse(session, pda) || !_bank.IsCharacter(session, result.Slot) ||
+            session.AttachedEntity is not { } current || !TryComp<BankCharacterComponent>(current, out var character) ||
+            character.User != session.UserId.UserId || character.Profile != result.ProfileId)
+            return;
         var quote = result.Market.Quote(asset, units);
         var token = Guid.NewGuid();
         _quotes[session.UserId.UserId] = new(token, pda, result.Slot, result.ProfileId, asset, units, quote.BuyCost, quote.SellProceeds,
@@ -306,9 +298,32 @@ public sealed partial class ExchangeSystem : EntitySystem
         }, session);
     }
 
-    private async Task ProcessDeposit(DepositJob job)
+    private DepositJob StageExchangeDeposit(Guid operation, ICommonSession session, EntityUid device, int slot,
+        int profile, string asset, long units, EntityUid coin, string address, Guid version, bool notifyPda = true)
     {
-        if (job.Busy) return;
+        if (_deposits.Values.Any(d => d.Session.UserId == session.UserId))
+            throw new InvalidOperationException("deposit_pending");
+        if (_deposits.Count >= 256)
+            throw new InvalidOperationException("busy");
+        var actor = session.AttachedEntity!.Value;
+        var original = Transform(actor).Coordinates;
+        var removal = _recovery.ConsumedItems([coin]);
+        var escrow = Spawn(null, MapCoordinates.Nullspace);
+        var container = _containers.EnsureContainer<Container>(escrow, "exchange-coins");
+        if (!_hands.TryDrop(actor, coin) || !_containers.Insert(coin, container))
+        {
+            QueueDel(escrow);
+            throw new InvalidOperationException("hold_coins");
+        }
+        var job = new DepositJob(operation, session, device, slot, profile, asset, units, coin, escrow, removal,
+            address, version, original, notifyPda);
+        _deposits.Add(job.Id, job);
+        return job;
+    }
+
+    private async Task<(ExchangeResult? State, string Status)> ProcessDeposit(DepositJob job)
+    {
+        if (job.Busy) return (null, "deposit_pending");
         job.Busy = true;
         try
         {
@@ -318,28 +333,53 @@ public sealed partial class ExchangeSystem : EntitySystem
             if (Exists(job.Coin)) Del(job.Coin);
             if (Exists(job.Escrow)) QueueDel(job.Escrow);
             _deposits.Remove(job.Id);
-            var display = _quotes.GetValueOrDefault(job.Session.UserId.UserId);
-            Publish(job.Session, job.Pda, result, display?.Asset ?? job.Asset, display?.Units ?? ExchangeMarket.UnitsPerCoin, display?.Period ?? 24, "deposited");
+            if (job.NotifyPda && _walletSessions.GetValueOrDefault(job.Session.UserId.UserId) is { } access &&
+                access.Address == job.WalletAddress && access.Version == job.WalletVersion)
+            {
+                var display = _quotes.GetValueOrDefault(job.Session.UserId.UserId);
+                Publish(job.Session, job.Pda, result, display?.Asset ?? job.Asset, display?.Units ?? ExchangeMarket.UnitsPerCoin, display?.Period ?? 24, "deposited");
+            }
+            return (result, "deposited");
         }
-        catch (InvalidOperationException e) when (e.Message is "character_changed" or "wallet_locked" &&
-            job.Session.AttachedEntity is { } actor && Exists(actor))
+        catch (InvalidOperationException e) when (e.Message is "character_changed" or "wallet_locked")
         {
             // This explicit pre-commit rejection has no receipt. Ambiguous I/O failures take the retry path below.
             if (Exists(job.Coin))
             {
-                _containers.TryRemoveFromContainer(job.Coin, force: true);
-                _transform.DropNextTo(job.Coin, actor);
+                if (TryGetExchangeDeliveryBody(job.Session.UserId, job.Slot, job.ProfileId, out var actor))
+                {
+                    _containers.TryRemoveFromContainer(job.Coin, force: true);
+                    _transform.DropNextTo(job.Coin, actor);
+                }
+                else if (job.Original.IsValid(EntityManager))
+                {
+                    _containers.TryRemoveFromContainer(job.Coin, force: true);
+                    _transform.SetCoordinates(job.Coin, job.Original);
+                }
+                else
+                    return (null, "deposit_pending");
             }
             if (Exists(job.Escrow)) QueueDel(job.Escrow);
             _deposits.Remove(job.Id);
+            if (job.NotifyPda)
+                StatusDeposit(job, e.Message);
+            return (null, e.Message);
         }
         catch (Exception e)
         {
             Log.Warning($"Crypto deposit is held in escrow for retry ({Content.Server._DeepLagoon.Diagnostics.ExceptionDiagnostics.Describe(e)}).");
-            if (CanUse(job.Session, job.Pda)) RaiseNetworkEvent(new ExchangeSnapshot
-                { Pda = GetNetEntity(job.Pda), Enabled = true, At = Now, Status = "deposit_pending" }, job.Session);
+            if (job.NotifyPda)
+                StatusDeposit(job, "deposit_pending");
+            return (null, "deposit_pending");
         }
         finally { job.Busy = false; }
+    }
+
+    private void StatusDeposit(DepositJob job, string status)
+    {
+        if (CanUse(job.Session, job.Pda))
+            RaiseNetworkEvent(new ExchangeSnapshot
+                { Pda = GetNetEntity(job.Pda), Enabled = true, At = Now, Status = status }, job.Session);
     }
 
     public override void Update(float frameTime)
@@ -353,5 +393,7 @@ public sealed partial class ExchangeSystem : EntitySystem
         foreach (var key in _quotes.Where(p => p.Value.Expires < _timing.RealTime).Select(p => p.Key).ToArray()) _quotes.Remove(key);
         foreach (var key in _nextRequest.Where(p => p.Value < _timing.RealTime - TimeSpan.FromMinutes(1)).Select(p => p.Key).ToArray()) _nextRequest.Remove(key);
         foreach (var key in _nextMutation.Where(p => p.Value < _timing.RealTime - TimeSpan.FromMinutes(1)).Select(p => p.Key).ToArray()) _nextMutation.Remove(key);
+        foreach (var key in _loginAllowed.Where(p => p.Value < _timing.RealTime - TimeSpan.FromMinutes(1)).Select(p => p.Key).ToArray()) _loginAllowed.Remove(key);
+        _deepTradeSessions.RemoveAll(reference => !reference.TryGetTarget(out var session) || session.Address.Length == 0);
     }
 }

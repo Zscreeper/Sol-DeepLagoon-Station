@@ -1,4 +1,5 @@
 using Content.Shared.Botany.Components;
+using Content.Shared.Botany.Events;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using JetBrains.Annotations;
@@ -155,9 +156,15 @@ public sealed partial class PlantHolderSystem : EntitySystem
         if (!Resolve(ent.Owner, ref ent.Comp))
             return;
 
+        if (ent.Comp.Dead)
+            return;
+
         ent.Comp.Dead = true;
+        ent.Comp.ReadyForHarvest = false;
         ent.Comp.Health = Math.Max(0, ent.Comp.Health);
         Dirty(ent);
+        var ev = new PlantDiedEvent();
+        RaiseLocalEvent(ent.Owner, ref ev);
     }
 
     /// <summary>

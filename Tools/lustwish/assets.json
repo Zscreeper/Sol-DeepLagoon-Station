@@ -55,15 +55,24 @@
     },
     {
       "id": "KittyEars",
+      "neutralize": true,
       "states": {
-        "icon": [
-          "icons/obj/clothing/head/costume.dmi",
-          "kitty"
-        ],
-        "equipped-HELMET": [
-          "icons/mob/clothing/head/costume.dmi",
-          "kitty"
-        ]
+        "icon": {
+          "source": ["icons/obj/clothing/head/costume.dmi", "kitty"],
+          "region": "fur"
+        },
+        "trim-icon": {
+          "source": ["icons/obj/clothing/head/costume.dmi", "kitty"],
+          "region": "inner-ears"
+        },
+        "equipped-HELMET": {
+          "source": ["icons/mob/clothing/head/costume.dmi", "kitty"],
+          "region": "fur"
+        },
+        "trim-equipped-HELMET": {
+          "source": ["icons/mob/clothing/head/costume.dmi", "kitty"],
+          "region": "inner-ears"
+        }
       }
     },
     {
@@ -193,19 +202,6 @@
         "equipped-FEET": [
           "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_shoes.dmi",
           "latexheels"
-        ]
-      }
-    },
-    {
-      "id": "LatexSocks",
-      "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_shoes.dmi",
-          "latexsocks"
-        ],
-        "equipped-FEET": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_shoes.dmi",
-          "latexsocks"
         ]
       }
     },
@@ -366,15 +362,6 @@
       }
     },
     {
-      "id": "Pillow",
-      "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi",
-          "pillow_pink_round"
-        ]
-      }
-    },
-    {
       "id": "Belt",
       "states": {
         "icon": [
@@ -410,15 +397,6 @@
         "equipped-BELT": [
           "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi",
           "pinkcuffs"
-        ]
-      }
-    },
-    {
-      "id": "Massager",
-      "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi",
-          "magicwand_off"
         ]
       }
     },
@@ -616,18 +594,14 @@
     {
       "id": "BellCollar",
       "states": {
-        "icon": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "collar_obj"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "bell_tag_obj"
-            ]
-          ]
-        },
+        "strap-icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "collar_obj"
+        ],
+        "icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "bell_tag_obj"
+        ],
         "worn": {
           "layers": [
             [
@@ -640,35 +614,27 @@
             ]
           ]
         },
-        "equipped-NECK": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "bell_mob"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "bell_tag_mob"
-            ]
-          ]
-        }
+        "strap-equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "bell_mob"
+        ],
+        "equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "bell_tag_mob"
+        ]
       }
     },
     {
       "id": "CowCollar",
       "states": {
-        "icon": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "collar_obj"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cow_tag_obj"
-            ]
-          ]
-        },
+        "strap-icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "collar_obj"
+        ],
+        "icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cow_tag_obj"
+        ],
         "worn": {
           "layers": [
             [
@@ -681,35 +647,27 @@
             ]
           ]
         },
-        "equipped-NECK": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cow_mob"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cow_tag_mob"
-            ]
-          ]
-        }
+        "strap-equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cow_mob"
+        ],
+        "equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cow_tag_mob"
+        ]
       }
     },
     {
       "id": "CrossCollar",
       "states": {
-        "icon": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "collar_obj"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cross_tag_obj"
-            ]
-          ]
-        },
+        "strap-icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "collar_obj"
+        ],
+        "icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cross_tag_obj"
+        ],
         "worn": {
           "layers": [
             [
@@ -722,35 +680,27 @@
             ]
           ]
         },
-        "equipped-NECK": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cross_mob"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "cross_tag_mob"
-            ]
-          ]
-        }
+        "strap-equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cross_mob"
+        ],
+        "equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "cross_tag_mob"
+        ]
       }
     },
     {
       "id": "SpikeCollar",
       "states": {
-        "icon": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "spike_obj"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "spike_tag_obj"
-            ]
-          ]
-        },
+        "strap-icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "spike_obj"
+        ],
+        "icon": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "spike_tag_obj"
+        ],
         "worn": {
           "layers": [
             [
@@ -763,35 +713,51 @@
             ]
           ]
         },
-        "equipped-NECK": {
-          "layers": [
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "spike_mob"
-            ],
-            [
-              "modular_skyrat/modules/GAGS/icons/collar.dmi",
-              "spike_tag_mob"
-            ]
-          ]
-        }
+        "strap-equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "spike_mob"
+        ],
+        "equipped-NECK": [
+          "modular_skyrat/modules/GAGS/icons/collar.dmi",
+          "spike_tag_mob"
+        ]
       }
     },
     {
       "id": "KinkCollar",
       "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_neck.dmi",
-          "collar_cyan"
-        ],
+        "strap-icon": {
+          "source": [
+            "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_neck.dmi",
+            "collar_cyan"
+          ],
+          "region": "band"
+        },
+        "icon": {
+          "source": [
+            "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_neck.dmi",
+            "collar_cyan"
+          ],
+          "region": "clasp"
+        },
         "worn": [
           "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
           "collar_cyan"
         ],
-        "equipped-NECK": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
-          "collar_cyan"
-        ]
+        "strap-equipped-NECK": {
+          "source": [
+            "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
+            "collar_cyan"
+          ],
+          "region": "band"
+        },
+        "equipped-NECK": {
+          "source": [
+            "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
+            "collar_cyan"
+          ],
+          "region": "clasp"
+        }
       },
       "neutralize": true
     },
@@ -816,10 +782,10 @@
     {
       "id": "HypnoGlasses",
       "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_eyes.dmi",
-          "hypnogoggles_pink"
-        ],
+        "icon": {
+          "external": "CeladonSS13/Skyrat contributors, https://github.com/CeladonSS13/Skyrat/blob/920c047dacd157e07cf001c477c7f719dc7cf188/icons/map_icons/clothing/_clothing.dmi (state /obj/item/clothing/glasses/hypno)",
+          "delays": [[0.1, 0.1]]
+        },
         "worn": [
           "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_eyes.dmi",
           "hypnogoggles_pink"
@@ -943,49 +909,24 @@
       }
     },
     {
-      "id": "ShockCollar",
-      "states": {
-        "icon": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_neck.dmi",
-          "shockcollar"
-        ],
-        "worn": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
-          "shockcollar"
-        ],
-        "equipped-NECK": [
-          "modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_neck.dmi",
-          "shockcollar"
-        ]
-      }
-    },
-    {
       "id": "ColorMaid",
       "states": {
-        "icon": {
-          "layers": [
-            [
-              "icons/obj/clothing/under/costume.dmi",
-              "maid_base"
-            ],
-            [
-              "icons/obj/clothing/under/costume.dmi",
-              "maid_frill"
-            ]
-          ]
-        },
-        "equipped-INNERCLOTHING": {
-          "layers": [
-            [
-              "icons/mob/clothing/under/costume.dmi",
-              "maid_base"
-            ],
-            [
-              "icons/mob/clothing/under/costume.dmi",
-              "maid_frill"
-            ]
-          ]
-        }
+        "icon": [
+          "icons/obj/clothing/under/costume.dmi",
+          "maid_base"
+        ],
+        "trim-icon": [
+          "icons/obj/clothing/under/costume.dmi",
+          "maid_frill"
+        ],
+        "equipped-INNERCLOTHING": [
+          "icons/mob/clothing/under/costume.dmi",
+          "maid_base"
+        ],
+        "trim-equipped-INNERCLOTHING": [
+          "icons/mob/clothing/under/costume.dmi",
+          "maid_frill"
+        ]
       }
     },
     {

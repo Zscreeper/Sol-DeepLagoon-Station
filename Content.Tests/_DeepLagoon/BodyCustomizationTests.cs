@@ -20,6 +20,47 @@ namespace Content.Tests._DeepLagoon;
 [TestFixture]
 public sealed class BodyCustomizationTests
 {
+    [Test]
+    public void VisibilityPreferencesStayIndependentWhenSavingTheLobbyProfile()
+    {
+        var butt = BodyCustomizationCatalog.Default("butt");
+        var anus = BodyCustomizationCatalog.Default("anus");
+        butt.Enabled = anus.Enabled = true;
+        butt.Visibility = 1;
+        anus.Visibility = 2;
+        var saved = BodyCustomizationCatalog.SanitizeForEditor([butt, anus]);
+        Assert.That(saved.Single(f => f.Part == "anus").Visibility, Is.EqualTo(2));
+        Assert.That(saved.Single(f => f.Part == "butt").Visibility, Is.EqualTo(1));
+    }
+
+    [TestCase("butt")]
+    [TestCase("belly")]
+    [TestCase("breasts")]
+    [TestCase("anus")]
+    [TestCase("penis")]
+    public void PlayerBoundsConstrainBothDirectionsAndClampImmediately(string part)
+    {
+        foreach (var shape in BodyCustomizationCatalog.Parts[part].Keys)
+        {
+            var feature = BodyCustomizationCatalog.Default(part);
+            feature.Shape = shape;
+            feature.Enabled = true;
+            var sizes = BodyCustomizationCatalog.Sizes(part, shape);
+            feature.MinimumSize = 2;
+            feature.MaximumSize = Math.Min(4, sizes.Length);
+            feature.Size = sizes.Last();
+            BodyCustomizationCatalog.ClampSize(feature);
+            Assert.That(feature.Size, Is.EqualTo(sizes[feature.MaximumSize - 1]));
+            Assert.That(BodyCustomizationCatalog.Resize([feature], part, 1), Is.False);
+            for (var i = 0; i < sizes.Length + 2; i++) BodyCustomizationCatalog.Resize([feature], part, -1);
+            Assert.That(feature.Size, Is.EqualTo(sizes[1]));
+            Assert.That(BodyCustomizationCatalog.Resize([feature], part, -1), Is.False);
+            feature.MinimumSize = int.MaxValue;
+            feature.MaximumSize = -1;
+            Assert.That(BodyCustomizationCatalog.SizeBounds(feature), Is.EqualTo((sizes.Length, sizes.Length)));
+        }
+    }
+
     [TestCase("butt", "0", null)]
     [TestCase("butt", "1", null)]
     [TestCase("butt", "2", "1")]
@@ -148,12 +189,20 @@ public sealed class BodyCustomizationTests
         }
         var breast = features.Single(f => f.Part == "breasts");
         breast.SecondaryEnabled = true; breast.SecondaryColor = "#4466FF";
-        var profile = new HumanoidCharacterProfile().WithCharacterAppearance(new HumanoidCharacterAppearance { BodyFeatures = features, PlantigradeLegs = plantigradeLegs });
+        breast.MinimumSize = 2; breast.MaximumSize = 5;
+        var profile = new HumanoidCharacterProfile().WithCharacterAppearance(new HumanoidCharacterAppearance { BodyFeatures = features, PlantigradeLegs = plantigradeLegs })
+            .WithArousalPreferences(new Content.Shared._DeepLagoon.InteractionPanel.BlueMoonPreferences { ChemicalSizeChanges = false })
+            .WithInteractionPanelConsent(Content.Shared._DeepLagoon.InteractionPanel.InteractionPanelCategory.Vore,
+                Content.Shared._DeepLagoon.InteractionPanel.InteractionPanelConsent.No);
         await database.SaveCharacterSlotAsync(user, profile, 0);
+        await database.SaveCharacterSlotAsync(user, new HumanoidCharacterProfile(), 1);
         var loaded = await database.GetPlayerPreferencesAsync(user);
         var saved = (HumanoidCharacterProfile) loaded!.Characters[0];
         Assert.That(BodyCustomizationCatalog.ContentEquals(saved.Appearance.BodyFeatures, features), Is.True);
         Assert.That(saved.Appearance.BodyFeatures, Has.Count.EqualTo(8));
+        Assert.That(saved.ArousalPreferences.ChemicalSizeChanges, Is.False);
+        Assert.That(saved.VoreConsent, Is.EqualTo(Content.Shared._DeepLagoon.InteractionPanel.InteractionPanelConsent.No));
+        Assert.That(((HumanoidCharacterProfile) loaded.Characters[1]).ArousalPreferences.ChemicalSizeChanges, Is.True);
         Assert.That(saved.Appearance.PlantigradeLegs, Is.EqualTo(plantigradeLegs));
         saved.Appearance.PlantigradeLegs = !plantigradeLegs;
         await database.SaveCharacterSlotAsync(user, saved, 0);

@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Shared.ActionBlocker;
@@ -14,6 +15,7 @@ namespace Content.Server.SurveillanceCamera;
 
 public sealed partial class SurveillanceCameraRouterSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private DeviceNetworkSystem _deviceNetworkSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
@@ -115,21 +117,25 @@ public sealed partial class SurveillanceCameraRouterSystem : EntitySystem
         if (args.UiKey is not SurveillanceCameraSetupUiKey key
             || key != SurveillanceCameraSetupUiKey.Router)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Маршрутизатор · неверный интерфейс");
             return;
         }
         if (args.Network < 0 || args.Network >= component.AvailableNetworks.Count)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Маршрутизатор · нет такой сети");
             return;
         }
 
         if (!_prototypeManager.TryIndex<DeviceFrequencyPrototype>(component.AvailableNetworks[args.Network],
                 out var frequency))
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Маршрутизатор · частота недоступна");
             return;
         }
 
         component.SubnetFrequencyId = component.AvailableNetworks[args.Network];
         component.SubnetFrequency = frequency.Frequency;
+        _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Маршрутизатор · подключение к сети настроено");
         component.Active = true;
         UpdateSetupInterface(uid, component);
     }
@@ -190,7 +196,7 @@ public sealed partial class SurveillanceCameraRouterSystem : EntitySystem
         var payload = new NetworkPayload()
         {
             { DeviceNetworkConstants.Command, SurveillanceCameraSystem.CameraSubnetData },
-            { SurveillanceCameraSystem.CameraSubnetData, router.SubnetFrequencyId }
+            { SurveillanceCameraSystem.CameraSubnetData, router.SubnetFrequencyId.Value.Id }
         };
 
         _deviceNetworkSystem.QueuePacket(uid, origin, payload);
@@ -236,7 +242,7 @@ public sealed partial class SurveillanceCameraRouterSystem : EntitySystem
     // Pings a subnet to get all camera information.
     private void PingSubnet(EntityUid uid, SurveillanceCameraRouterComponent? router = null)
     {
-        if (!Resolve(uid, ref router))
+        if (!Resolve(uid, ref router) || router.SubnetFrequencyId == null)
         {
             return;
         }
@@ -244,7 +250,7 @@ public sealed partial class SurveillanceCameraRouterSystem : EntitySystem
         var payload = new NetworkPayload()
         {
             { DeviceNetworkConstants.Command, SurveillanceCameraSystem.CameraPingMessage },
-            { SurveillanceCameraSystem.CameraSubnetData, router.SubnetName }
+            { SurveillanceCameraSystem.CameraSubnetData, router.SubnetFrequencyId.Value.Id }
         };
 
         _deviceNetworkSystem.QueuePacket(uid, null, payload, router.SubnetFrequency);

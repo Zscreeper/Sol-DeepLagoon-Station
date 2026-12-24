@@ -1,6 +1,5 @@
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Content.Server.DeviceNetwork.Systems;
 using Content.Server.StationEvents.Components;
@@ -18,18 +17,6 @@ namespace Content.Server._DeepLagoon.SpaceChunks;
 
 public sealed partial class SpaceChunkSystem
 {
-    private static TextReader OpenRegion(Region region)
-    {
-        var file = new FileStream(region.File, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        try
-        {
-            if (Convert.ToHexString(SHA256.HashData(file)) != region.Hash)
-                throw new InvalidDataException("Space snapshot checksum mismatch.");
-            file.Position = 0; return new StreamReader(file);
-        }
-        catch { file.Dispose(); throw; }
-    }
-
     private sealed class Load(Region region, EntityUid staging, MapLoaderSystem.IncrementalRegionLoad reader)
     {
         public readonly Region Region = region;
@@ -38,21 +25,63 @@ public sealed partial class SpaceChunkSystem
         public IEnumerator<bool>? Prepare;
         public readonly List<EntityUid> Resume = new();
         public bool Published;
+        public bool Urgent;
         public readonly List<JointState> Joints = new();
         public readonly List<(EntityUid A, EntityUid B)> Docks = new();
     }
     private bool StartRequestedLoad()
     {
-        var candidates = Math.Min(32, _requestQueue.Count);
-        for (var attempt = 0; attempt < candidates && _requestQueue.TryDequeue(out var id); attempt++)
+        _waitingForRetirement = false;
+        return TryStartRequestedLoad(_urgentRequestQueue, urgent: true) || TryStartRequestedLoad(_requestQueue, urgent: false);
+    }
+
+    private bool TryStartRequestedLoad(LinkedList<Guid> queue, bool urgent)
+    {
+        var candidates = Math.Min(32, queue.Count);
+        for (var attempt = 0; attempt < candidates && queue.First is { } node; attempt++)
         {
-            if (!_requested.Contains(id)) continue;
+            var id = node.Value;
+            queue.RemoveFirst();
             if (!_cold.TryGetValue(id, out var region)) { _requested.Remove(id); continue; }
-            if (region.Retry > _clock.RealTime || region.RetiringRoots.Any(Exists) || !World(region.Map))
-            { _requestQueue.Enqueue(id); continue; }
-            var staging = _maps.CreateMap(out var mapId, runMapInit: false); _maps.SetPaused(mapId, true); _staging.Add(staging);
-            var reader = _loader.BeginIncrementalRegionLoad(region.Map, staging, region.Alias, () => OpenRegion(region));
-            _load = new(region, staging, reader); return true;
+            if (region.Retry > _clock.RealTime || !World(region.Map))
+            { queue.AddLast(node); continue; }
+            var waiting = false;
+            foreach (var root in region.RetiringRoots)
+            {
+                if (!Exists(root)) continue;
+                waiting = true;
+                if (urgent) EntityManager.System<Performance.StagedMapDeletionSystem>().Prioritize(root);
+            }
+            if (waiting)
+            {
+                _waitingForRetirement |= urgent;
+                queue.AddLast(node);
+                continue;
+            }
+            var staging = EntityUid.Invalid;
+            try
+            {
+                staging = _maps.CreateMap(out var mapId, runMapInit: false);
+                EnsureComp<Reconstruction.ItemStagingComponent>(staging);
+                _maps.SetPaused(mapId, true);
+                _staging.Add(staging);
+                var reader = _loader.BeginIncrementalRegionLoad(region.Map, staging, region.Alias,
+                    () => Performance.RuntimeSnapshotFiles.Open(region.File, region.Hash));
+                _load = new(region, staging, reader) { Urgent = urgent };
+                return true;
+            }
+            catch (Exception error)
+            {
+                region.Retry = _clock.RealTime + TimeSpan.FromSeconds(30);
+                queue.AddLast(node);
+                if (staging.IsValid())
+                {
+                    _staging.Remove(staging);
+                    EntityManager.System<Performance.StagedMapDeletionSystem>().Queue(staging);
+                }
+                Log.Error($"Cannot start space restore; snapshot retained {region.Id}: {error}");
+                return false;
+            }
         }
         return false;
     }
@@ -112,6 +141,8 @@ public sealed partial class SpaceChunkSystem
                         foreach (var (a, b) in work.Docks)
                             EntityManager.System<DockingSystem>().Dock((a, Comp<DockingComponent>(a)), (b, Comp<DockingComponent>(b)), restoreSavedState: true);
                         work.Published = true;
+                        _items.Published(work.Region.Id, "загрузка сектора", work.Reader.ResolveYaml(work.Region.Roots[0]),
+                            work.Reader.Entities);
                         // SetCoordinates can inherit the live map's pause state. Restore
                         // explicit self-pauses before any system can simulate this graph.
                         foreach (var id in work.Region.OriginallyPaused) _meta.SetEntityPaused(work.Reader.ResolveYaml(id), true);
@@ -119,9 +150,10 @@ public sealed partial class SpaceChunkSystem
                         foreach (var root in work.Reader.Roots) Track(root);
                         ForgetRegion(work.Region);
                         work.Prepare.Dispose(); work.Reader.Dispose(); _load = null;
-                        EntityManager.System<Performance.StagedMapDeletionSystem>().Queue(work.Staging); _staging.Remove(work.Staging);
+                        EntityManager.System<Performance.StagedMapDeletionSystem>().QueueSpaceStagingMap(work.Staging);
+                        _staging.Remove(work.Staging);
                         DeleteLater(work.Region.File);
-                        Log.Info($"Space region restored: id={work.Region.Id}, roots={work.Region.Roots.Length}, entities={work.Region.Count}");
+                        Log.Debug($"Space region restored: id={work.Region.Id}, roots={work.Region.Roots.Length}, entities={work.Region.Count}");
                         return;
                     }
                 }
@@ -138,7 +170,8 @@ public sealed partial class SpaceChunkSystem
     }
     private void ForgetRegion(Region region)
     {
-        _cold.Remove(region.Id); _requested.Remove(region.Id);
+        _cold.Remove(region.Id);
+        if (_requested.Remove(region.Id, out var node)) node.List?.Remove(node);
         foreach (var cell in Cells(region.Bounds))
             if (_coldCells.TryGetValue((region.Map, cell), out var ids))
             { ids.Remove(region.Id); if (ids.Count == 0) _coldCells.Remove((region.Map, cell)); }
@@ -147,7 +180,8 @@ public sealed partial class SpaceChunkSystem
     {
         if (_load is not { } work) return;
         work.Prepare?.Dispose(); work.Reader.Dispose(); _load = null;
-        if (_requested.Contains(work.Region.Id)) _requestQueue.Enqueue(work.Region.Id);
+        if (_requested.TryGetValue(work.Region.Id, out var node) && node.List == null)
+            (work.Urgent ? _urgentRequestQueue : _requestQueue).AddLast(node);
         // Partial publication is rolled back to the private map before staged
         // cleanup. The durable copy remains the authority until success.
         foreach (var root in work.Reader.Roots)

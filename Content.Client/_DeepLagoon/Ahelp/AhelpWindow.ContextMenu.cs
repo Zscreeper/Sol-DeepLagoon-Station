@@ -76,6 +76,7 @@ public sealed partial class AhelpWindow
                 ("vv", "VV игрока", AdminFlags.VarEdit),
                 ("time", "Перенос времён", AdminFlags.Moderator),
                 ("logs", "Логи игрока", AdminFlags.Logs),
+                ("trace", "Реконструкция", AdminFlags.Reconstruction),
             })
                 Add(title, () => Flag(flag), () => _network.SendPlayerAction(new AhelpPlayerActionRequest(target, action)));
             Add("Заметки", () => Flag(AdminFlags.ViewNotes), () => _console.ExecuteCommand($"adminnotes \"{target}\""));

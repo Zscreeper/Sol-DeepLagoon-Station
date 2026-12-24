@@ -433,7 +433,8 @@ public abstract partial class SharedMechSystem : EntitySystem
         _container.Insert(toInsert.Value, component.PilotSlot);
         UpdateAppearance(uid, component);
         UpdateHands(toInsert.Value, uid, true); // Goobstation
-        TryComp<MechSpaceFlightComponent>(uid, out var flight);
+        if (TryComp<MechSpaceFlightComponent>(uid, out var flight))
+            UpdateGravityRotation(uid, flight);
         UpdateMechZoom(toInsert.Value, component, flight);
         return true;
     }
@@ -456,14 +457,15 @@ public abstract partial class SharedMechSystem : EntitySystem
         if (pilot == null)
             return false;
 
-        if (TryComp<MechSpaceFlightComponent>(uid, out var flight))
-        {
-            SetFlightMode(uid, flight, false);
-            UpdateGravityRotation(uid, flight);
-        }
         TryComp<MechPilotComponent>(pilot.Value, out var rider);
         RemoveUser(uid, pilot.Value);
         _container.RemoveEntity(uid, pilot.Value);
+        if (TryComp<MechSpaceFlightComponent>(uid, out var flight))
+        {
+            SetFlightMode(uid, flight, false);
+            _mover.ClearMechMovementInput(uid);
+            UpdateGravityRotation(uid, flight);
+        }
         UpdateAppearance(uid, component);
         UpdateHands(pilot.Value, uid, false); // Goobstation
         if (rider?.PreviousMaxZoom is { } maxZoom && rider.PreviousTargetZoom is { } zoom)
@@ -570,6 +572,8 @@ public abstract partial class SharedMechSystem : EntitySystem
 
         var ev = new HandleMechEquipmentBatteryEvent();
         RaiseLocalEvent(uid, ev);
+        if (ev.Cancelled)
+            args.Cancel();
     }
 
     private void UpdateAppearance(EntityUid uid, MechComponent? component = null,
@@ -656,6 +660,7 @@ public sealed partial class MechEntryEvent : SimpleDoAfterEvent
 [Serializable, NetSerializable]
 public sealed partial class HandleMechEquipmentBatteryEvent : EntityEventArgs
 {
+    public bool Cancelled;
 }
 
 [Serializable, NetSerializable]

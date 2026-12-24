@@ -1,0 +1,50 @@
+- type: pointOfInterest
+  id: DLReserved
+  parent: [BasePOI, BaseRepairablePOI]
+  name: Отель «Лагуна»
+  spawnGroup: Required
+  spawnGamePreset: []
+  minimumDistance: 2000
+  maximumDistance: 4000
+  gridPath: /Maps/_DeepLagoon/POI/reserved.yml
+  addComponents:
+  - type: IFF
+    color: "#452119"
+    readOnly: true
+  - type: WorldGenDistanceCarver
+    distanceThresholds:
+    - maxDistance: 800
+      prob: 0.0
+    - maxDistance: 1500
+      prob: 0.3
+
+- type: gameMap
+  id: DLReserved
+  mapName: Отель «Лагуна»
+  mapPath: /Maps/_DeepLagoon/POI/reserved.yml
+  isGrid: true
+  minPlayers: 0
+  stations:
+    DLReserved:
+      stationProto: RecordsFrontierOutpostCargo
+      gridComponents:
+      - type: DLReservedHotelGrid
+      - type: LagoonNetworkStation
+        gridOnly: false
+      - type: GreenZone
+        radius: 1000
+      - type: DeleteNearbyDrones
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: Отель «Лагуна»
+      - type: ExtraStationInformation
+        stationSubtext: dl-reserved-station-subtext
+        stationDescription: dl-reserved-station-description
+      - type: StationSpawning
+        requireJobCryosleep: true
+      - type: StationJobs
+        availableJobs:
+          DLReservedManager: [1, 1]
+          DLReservedGuard: [3, 3]
+          DLReservedDoctor: [1, 1]
+          DLReservedWorker: [4, 4]

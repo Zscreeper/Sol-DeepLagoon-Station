@@ -1,0 +1,28 @@
+- type: entity
+  abstract: true
+  id: DLBaseReservedGateway
+  parent: BaseGateway
+  components:
+  - type: Physics
+    canCollide: false
+  - type: Portal
+    randomTeleport: false
+    canTeleportToOtherMaps: true
+  - type: DLReservedGateway
+
+- type: entity
+  id: DLGatewayReservedHotel
+  parent: DLBaseReservedGateway
+  name: gateway to the Central Outpost
+  description: A two-way gateway connecting the Laguna hotel to the Central Outpost.
+  suffix: Laguna, hotel side
+
+- type: entity
+  id: DLGatewayReservedCentral
+  parent: DLBaseReservedGateway
+  name: gateway to the Laguna hotel
+  description: A two-way gateway connecting the Central Outpost to the Laguna hotel.
+  suffix: Laguna, Central Outpost side
+  components:
+  - type: DLReservedGateway
+    central: true

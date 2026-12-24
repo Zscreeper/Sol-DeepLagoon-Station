@@ -1,0 +1,13 @@
+dl-interaction-panel-tab-settings = Settings
+dl-interaction-panel-settings-body = Arousal and body part settings
+dl-interaction-panel-settings-visibility = Body part visibility settings
+dl-interaction-panel-settings-consent = Consent settings
+dl-interaction-panel-settings-sizes = Maximum body part sizes
+dl-interaction-panel-settings-chemicals = Allow chemical size changes
+dl-interaction-panel-size-minimum = Minimum
+dl-interaction-panel-size-maximum = Maximum
+dl-interaction-panel-size-current = Current size
+dl-interaction-panel-size-help = Numbers are size steps; sprite sizes appear on the right. Limits are saved per character and apply immediately. Manual sizes last for this round. Disabling chemicals blocks growth, shrinking, and creation of parts.
+dl-interaction-panel-size-absent = Part absent. Limits can be set for when it appears.
+dl-interaction-panel-settings-saved = Character settings saved.
+dl-interaction-panel-settings-no-profile = This body has no saved character slot. Settings apply for this round only.

@@ -21,6 +21,9 @@ public sealed partial class GridSpawnerComponent : Component
 
     [DataField]
     public bool NameGrid = true;
+
+    /// <summary>Runtime result, used to bind worldgen ownership to the loaded grid instead of this marker.</summary>
+    [ViewVariables] public EntityUid? SpawnedGrid;
 }
 
 

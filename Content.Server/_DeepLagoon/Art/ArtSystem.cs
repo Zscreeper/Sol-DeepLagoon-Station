@@ -57,6 +57,7 @@ public sealed partial class ArtSystem : EntitySystem
     public override void Initialize()
     {
         InitializeTablet();
+        InitPrints();
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => { _round++; _tabletLeases.Clear(); _tabletUpdates.Clear(); _poolTask = null; _pool = null; _available.Clear(); _uploads.Clear(); _previewUploads.Clear(); _draftUploads.Clear(); _draftAt.Clear(); });
         SubscribeLocalEvent<ArtCanvasComponent, MapInitEvent>((uid, c, _) => { if (c.WorkId == Guid.Empty) c.WorkId = Guid.NewGuid(); });
         SubscribeLocalEvent<ArtCanvasComponent, InteractUsingEvent>(OnUseCanvas);
@@ -90,7 +91,7 @@ public sealed partial class ArtSystem : EntitySystem
 
     private void OnUseCanvas(EntityUid uid, ArtCanvasComponent c, InteractUsingEvent ev)
     {
-        if (ev.Handled || ToolKind(ev.Used) is not { } kind || !_hands.IsHolding(ev.User, ev.Used, out _)
+        if (ev.Handled || HasComp<ArtPhotoPrintComponent>(uid) || ToolKind(ev.Used) is not { } kind || !_hands.IsHolding(ev.User, ev.Used, out _)
             || !_interaction.InRangeUnobstructed(ev.User, uid) || InFrame(uid)) return;
         ev.Handled = true;
         if (c.Artist is { } artist && CanEdit(uid, c, artist))
@@ -132,6 +133,7 @@ public sealed partial class ArtSystem : EntitySystem
         _checkTimer += frameTime;
         if (_checkTimer < .5f) return;
         _checkTimer = 0;
+        RefreshPrints();
         var query = EntityQueryEnumerator<ArtCanvasComponent>();
         while (query.MoveNext(out var uid, out var c))
         {
@@ -343,13 +345,14 @@ public sealed partial class ArtSystem : EntitySystem
         { _popup.PopupEntity(Loc.GetString("dl-art-apartment-owner-only"), uid, ev.User); return; }
         if (privateFrame && !HasComp<ArtDurableCanvasComponent>(ev.Used))
         { _popup.PopupEntity(Loc.GetString("dl-art-durable-only"), uid, ev.User); return; }
+        if (!PrintVisible(ev.Used)) return;
         if (canvas.Artist != null) { _popup.PopupEntity(Loc.GetString("dl-art-close-first"), uid, ev.User); return; }
         if (privateFrame ? CurrentPreview(canvas).Length == 0 : canvas.RevisionHash.Length == 0)
         { _popup.PopupEntity(Loc.GetString("dl-art-empty"), uid, ev.User); return; }
         using var saveLease = privateFrame ? EntityManager.System<ApartmentSystem>().BeginDecorationChange(uid) : null;
         if (privateFrame && saveLease == null) return;
         if (!_hands.TryDropIntoContainer(ev.User, ev.Used, Slot(uid))) return;
-        SetPreview(uid, privateFrame ? CurrentPreview(canvas) : canvas.SavedPreview);
+        SetFramedPreview(uid, ev.Used, privateFrame ? CurrentPreview(canvas) : canvas.SavedPreview);
         if (privateFrame && !await SavePrivateFrame(uid, c))
         {
             if (!Exists(uid) || !Exists(ev.Used)) return;
@@ -380,7 +383,7 @@ public sealed partial class ArtSystem : EntitySystem
             {
                 if (!Exists(uid) || !Exists(canvas)) return;
                 _containers.Insert(canvas, Slot(uid));
-                SetPreview(uid, CurrentPreview(Comp<ArtCanvasComponent>(canvas)));
+                SetFramedPreview(uid, canvas, CurrentPreview(Comp<ArtCanvasComponent>(canvas)));
                 _popup.PopupEntity(Loc.GetString("dl-art-apartment-save-failed"), uid, user);
                 return;
             }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._Shitmed.CCVar;
 using Content.Shared.Body.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -37,14 +38,16 @@ public sealed partial class WoundSystem
             return;
 
         // Start pain decay if there's still pain after healing
-        if (nerveSys.Value.Comp.Pain > FixedPoint2.Zero)
+        var remainingPain = _cfg.GetCVar(SurgeryCVars.DeepLagoonPainEnabled)
+            ? nerveSys.Value.Comp.UnmitigatedPain : nerveSys.Value.Comp.Pain;
+        if (remainingPain > FixedPoint2.Zero)
         {
             // Calculate decay duration based on current pain level - 12 seconds per pain point
             // 50 pain * 12 seconds per pain point = 600 seconds = 10 minutes
-            var decayDuration = TimeSpan.FromSeconds(nerveSys.Value.Comp.Pain.Float() * 12);
+            var decayDuration = TimeSpan.FromSeconds(remainingPain.Float() * 12);
 
             // Start the pain decay process
-            _pain.StartPainDecay(nerveSys.Value, nerveSys.Value.Comp.Pain, decayDuration, nerveSys.Value.Comp);
+            _pain.StartPainDecay(nerveSys.Value, remainingPain, decayDuration, nerveSys.Value.Comp);
         }
     }
 

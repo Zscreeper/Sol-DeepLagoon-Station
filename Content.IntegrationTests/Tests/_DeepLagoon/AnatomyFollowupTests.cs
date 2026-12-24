@@ -6,29 +6,40 @@ using Content.Server.Body.Systems;
 using Content.Server.EntityEffects.Effects;
 using Content.Server.Lathe;
 using Content.Server.Medical;
+using Content.Server.Medical.Components;
 using Content.Server.Power.Components;
+using Content.Server.Research.Systems;
 using Content.Server.Vampiric;
 using Content.Server._Shitmed.Medical.Surgery;
 using Content.Shared._DeepLagoon.Medical;
 using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._Shitmed.Medical.Surgery.Conditions;
 using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
+using Content.Shared._Shitmed.Medical.Surgery.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Armor;
 using Content.Shared.Atmos;
 using Content.Shared.Body.Part;
+using Content.Shared.Buckle;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.EntityEffects;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Materials;
 using Content.Shared.MedicalScanner;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Content.Shared._Shitmed.CCVar;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Research.Prototypes;
@@ -39,11 +50,317 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
+#nullable enable annotations
+
 namespace Content.IntegrationTests.Tests._DeepLagoon;
 
 [TestFixture]
 public sealed class AnatomyFollowupTests
 {
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public async Task SurgicalRepairRestoresAnatomicalIntegrityAndFinishesAfterClosure(bool complex, bool dead)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false, Destructive = true });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            pair.Server.CfgMan.SetCVar(SurgeryCVars.TraceIntegrity, true);
+            var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var machine = entities.SpawnEntity("Autodoc", map.GridCoords);
+            SetUpSurgicalAccess(entities, map.GridCoords, patient, researched: complex, console: complex);
+            var anatomy = entities.System<BodySystem>();
+            var arm = anatomy.GetBodyChildrenOfType(patient, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Single().Id;
+            var torso = anatomy.GetBodyChildrenOfType(patient, BodyPartType.Torso).Single().Id;
+            var woundSystem = entities.System<WoundSystem>();
+            DamagePart(arm, 8.75f);
+            DamagePart(torso, 112.5f);
+            EntityUid? staleTrauma = null;
+            if (complex)
+            {
+                var destroyedOrgan = entities.SpawnEntity("OrganHumanHeart", map.GridCoords);
+                var wound = woundSystem.GetWoundableWounds(torso).Single();
+                staleTrauma = entities.System<TraumaSystem>().AddTrauma(destroyedOrgan,
+                    (torso, entities.GetComponent<WoundableComponent>(torso)),
+                    (wound.Owner, entities.GetComponent<TraumaInflicterComponent>(wound)), "OrganDamage", 10);
+                entities.DeleteEntity(destroyedOrgan);
+            }
+            var damage = entities.System<DamageableSystem>();
+            var damageable = entities.GetComponent<DamageableComponent>(patient);
+            damage.SetAllDamage(patient, damageable, 0);
+            var mobState = entities.System<MobStateSystem>();
+            if (dead)
+                mobState.ChangeMobState(patient, MobState.Dead);
+
+            var operatedPart = complex ? torso : arm;
+            var root = complex ? "DeepLagoonSurgeryTendWoundsAdvanced" : "DeepLagoonSurgeryTendWounds";
+            var surgery = entities.System<SharedSurgerySystem>();
+            var finished = false;
+            var steps = 0;
+            while (steps++ < 30 && surgery.TryGetAutodocStep(machine, patient, operatedPart, root,
+                       out var procedure, out var step, out _, out _))
+            {
+                Assert.That(surgery.CompleteAutodocStep(machine, patient, operatedPart, root,
+                    procedure, step, out finished), Is.True);
+                if (finished)
+                    break;
+            }
+
+            Assert.That(finished, Is.True);
+            Assert.That(entities.HasComponent<IncisionOpenComponent>(operatedPart), Is.False);
+            Assert.That(surgery.TryGetAutodocStep(machine, patient, operatedPart, root, out _, out _, out _, out _), Is.False);
+            Assert.That(woundSystem.TryGetPartIntegrity(arm, out var armIntegrity, out var armCap), Is.True);
+            Assert.That(armIntegrity, Is.EqualTo(armCap));
+            Assert.That(woundSystem.TryGetPartIntegrity(torso, out var torsoIntegrity, out var torsoCap), Is.True);
+            Assert.That(torsoIntegrity, Is.EqualTo(complex ? torsoCap : torsoCap - FixedPoint2.New(112.5f)));
+            Assert.That(entities.GetComponent<WoundableComponent>(operatedPart).WoundableSeverity, Is.EqualTo(WoundableSeverity.Healthy));
+            Assert.That(damageable.TotalDamage.Float(), Is.Zero);
+            Assert.That(mobState.IsDead(patient), Is.EqualTo(dead));
+            if (staleTrauma is { } obsolete)
+                Assert.That(entities.IsQueuedForDeletion(obsolete), Is.True);
+
+            var analyzer = entities.System<HealthAnalyzerSystem>();
+            for (var scanNumber = 0; scanNumber < 2; scanNumber++)
+            {
+                var scan = new HealthAnalyzerScannedUserMessage(entities.GetNetEntity(patient), 0, 1,
+                    true, false, false, false, null, entities.GetNetEntity(operatedPart));
+                analyzer.PopulateDiagnostics(patient, operatedPart, scan);
+                Assert.That(scan.TraumaDiagnosticFractions[0], Is.EqualTo(1f));
+            }
+
+            void DamagePart(EntityUid part, float amount)
+            {
+                entities.System<DamageableSystem>().TryChangeDamage(part,
+                    new DamageSpecifier { DamageDict = { ["Blunt"] = FixedPoint2.New(amount) } },
+                    ignoreResistances: true, canSever: false, originFlag: DamageableSystem.DamageOriginFlag.Chemical);
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [TestCase(false, false, false, false)]
+    [TestCase(true, false, true, true)]
+    [TestCase(true, true, false, true)]
+    [TestCase(true, true, true, false)]
+    [TestCase(true, true, true, true)]
+    public async Task TissueRepairRespectsItsScopeAndSurgicalAccess(bool complex, bool researched, bool console, bool table)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var machine = entities.SpawnEntity("Autodoc", map.GridCoords);
+            SetUpSurgicalAccess(entities, map.GridCoords, patient, researched, console, table);
+            var body = entities.System<BodySystem>();
+            var torso = body.GetBodyChildrenOfType(patient, BodyPartType.Torso).Single().Id;
+            var hand = body.GetBodyChildrenOfType(patient, BodyPartType.Hand).First().Id;
+            var foot = body.GetBodyChildrenOfType(patient, BodyPartType.Foot).First().Id;
+            var damage = entities.System<DamageableSystem>();
+            var hit = new DamageSpecifier { DamageDict = { ["Heat"] = 8 } };
+            damage.TryChangeDamage(hand, hit, true);
+            damage.TryChangeDamage(foot, hit, true);
+            var bone = entities.GetComponent<WoundableComponent>(hand).Bone!.ContainedEntities.Single();
+            var boneComp = entities.GetComponent<BoneComponent>(bone);
+            entities.System<TraumaSystem>().SetBoneIntegrity(bone, 0, boneComp);
+
+            var surgery = entities.System<SurgerySystem>();
+            var rootId = complex ? "DeepLagoonSurgeryTendWoundsBurnAdvanced" : "DeepLagoonSurgeryTendWoundsBurn";
+            var stepId = complex ? "DeepLagoonSurgeryStepRepairTissuesBurnAdvanced" : "DeepLagoonSurgeryStepRepairTissuesBurn";
+            var root = surgery.GetSingleton(rootId)!.Value;
+            var step = surgery.GetSingleton(stepId)!.Value;
+            var site = complex ? torso : hand;
+            var available = !complex || researched && console && table;
+            var validity = new SurgeryValidEvent(patient, site);
+            entities.EventBus.RaiseLocalEvent(root, ref validity);
+            Assert.That(validity.Cancelled, Is.EqualTo(!available));
+            Assert.That(surgery.IsStepComplete(patient, site, stepId, root), Is.False);
+            for (var i = 0; i < 20 && !surgery.IsStepComplete(patient, site, stepId, root); i++)
+            {
+                var repair = new SurgeryStepEvent(machine, patient, site, [machine], root);
+                entities.EventBus.RaiseLocalEvent(step, ref repair);
+            }
+
+            Assert.That(surgery.IsStepComplete(patient, site, stepId, root), Is.EqualTo(available));
+            var wounds = entities.System<WoundSystem>();
+            Assert.That(wounds.TryGetPartIntegrity(hand, out var handIntegrity, out var handCap), Is.True);
+            Assert.That(handIntegrity == handCap, Is.EqualTo(available));
+            Assert.That(wounds.TryGetPartIntegrity(foot, out var footIntegrity, out var footCap), Is.True);
+            Assert.That(footIntegrity == footCap, Is.EqualTo(complex && available));
+            Assert.That(boneComp.BoneIntegrity.Float(), Is.Zero);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    private static void SetUpSurgicalAccess(IEntityManager entities, EntityCoordinates coords, EntityUid patient,
+        bool researched = true, bool console = true, bool table = true)
+    {
+        EntityUid? server = null;
+        if (researched)
+        {
+            server = entities.SpawnEntity("ResearchAndDevelopmentServer", coords);
+            entities.System<ResearchSystem>().AddTechnology(server.Value, "DeepLagoonAdvancedSurgery");
+        }
+        if (console)
+        {
+            var terminal = entities.SpawnEntity("DeepLagoonSurgeryConsole", coords);
+            entities.GetComponent<ApcPowerReceiverComponent>(terminal).Powered = true;
+            if (server != null)
+                entities.System<ResearchSystem>().RegisterClient(terminal, server.Value);
+        }
+        if (table)
+        {
+            var operatingTable = entities.SpawnEntity("OperatingTable", coords);
+            Assert.That(entities.System<SharedBuckleSystem>().TryBuckle(patient, patient, operatingTable), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task AutodocBoardOnlyGrantsClothingAccessWhileInstalled()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var machine = entities.SpawnEntity("Autodoc", map.GridCoords);
+            var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var suit = entities.SpawnEntity("ClothingUniformJumpsuitColorGrey", map.GridCoords);
+            Assert.That(entities.System<InventorySystem>().TryEquip(patient, suit, "jumpsuit", force: true), Is.True);
+            var torso = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Torso).Single().Id;
+            var surgery = entities.System<SurgerySystem>();
+            Assert.That(surgery.CanAutodocAccessIncision(machine, patient, torso), Is.False);
+            var board = entities.SpawnEntity("DeepLagoonAutodocSurgicalAccessBoard", map.GridCoords);
+            var slot = DeepLagoonAutodocComponent.SurgicalAccessSlot;
+            var items = entities.System<ItemSlotsSystem>();
+            var fab = entities.SpawnEntity("MedicalTechFab", map.GridCoords);
+            var server = entities.SpawnEntity("ResearchAndDevelopmentServer", map.GridCoords);
+            var research = entities.System<ResearchSystem>();
+            research.RegisterClient(fab, server);
+            var lathe = entities.System<LatheSystem>();
+            Assert.That(lathe.TryGetAvailableRecipes(fab, out var before), Is.True);
+            Assert.That(before!.Contains("DeepLagoonAutodocSurgicalAccessBoard"), Is.False);
+            research.AddTechnology(server, "DeepLagoonExpertSurgery");
+            Assert.That(lathe.TryGetAvailableRecipes(fab, out var after), Is.True);
+            Assert.That(after!.Contains("DeepLagoonAutodocSurgicalAccessBoard"), Is.True);
+
+            var installer = entities.SpawnEntity("MobHuman", map.GridCoords);
+            Assert.That(entities.System<SharedHandsSystem>().TryPickupAnyHand(installer, board), Is.True);
+            entities.EventBus.RaiseLocalEvent(machine, new InteractUsingEvent(installer, board, machine, map.GridCoords));
+            Assert.That(surgery.CanAutodocAccessIncision(machine, patient, torso), Is.True);
+            Assert.That(entities.System<DeepLagoonSurgeryResearchSystem>().HasComplexAccess(patient), Is.False);
+            Assert.That(items.TryInsert(machine, slot, entities.SpawnEntity("DeepLagoonAutodocSurgicalAccessBoard", map.GridCoords), null), Is.False);
+            Assert.That(items.TryEject(machine, slot, null, out var ejected), Is.True);
+            Assert.That(ejected, Is.EqualTo(board));
+            Assert.That(surgery.CanAutodocAccessIncision(machine, patient, torso), Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task LimbIntegrityAndSeverityReplicateAfterRejuvenate()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true, Destructive = true });
+        var map = await pair.CreateTestMap();
+        var server = pair.Server.EntMan;
+        var client = pair.Client.EntMan;
+        EntityUid patient = default;
+        EntityUid analyzer = default;
+        EntityUid armPart = default;
+        NetEntity netArm = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            patient = server.SpawnEntity("MobHuman", map.GridCoords);
+            pair.Server.PlayerMan.SetAttachedEntity(pair.Server.PlayerMan.Sessions.Single(), patient);
+            armPart = server.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Arm).First().Id;
+            netArm = server.GetNetEntity(armPart);
+            var hit = new DamageSpecifier { DamageDict = { ["Heat"] = 35 } };
+            server.System<DamageableSystem>().TryChangeDamage(armPart, hit, true, canSever: false,
+                originFlag: DamageableSystem.DamageOriginFlag.Chemical);
+            analyzer = server.SpawnEntity("HandheldHealthAnalyzer", map.GridCoords);
+            var ui = server.System<SharedUserInterfaceSystem>();
+            Assert.That(ui.TryOpenUi(patient, SurgeryUIKey.Key, patient), Is.True);
+            Assert.That(ui.TryOpenUi(analyzer, HealthAnalyzerUiKey.Key, patient), Is.True);
+            server.System<HealthAnalyzerSystem>().BeginAnalyzingEntity(
+                (analyzer, server.GetComponent<HealthAnalyzerComponent>(analyzer)), patient, armPart);
+            Assert.That(ui.TryGetUiState<SurgeryBuiState>(patient, SurgeryUIKey.Key, out var state), Is.True);
+            Assert.That(state!.Choices[netArm], Does.Contain(new EntProtoId("DeepLagoonSurgeryTendWoundsBurn")));
+        });
+        await pair.RunTicksSync(30);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var arm = client.GetEntity(netArm);
+            Assert.That(client.System<WoundSystem>().TryGetPartIntegrity(arm, out var current, out var max), Is.True);
+            Assert.That(current.Float(), Is.LessThan(max.Float()));
+            Assert.That(client.GetComponent<WoundableComponent>(arm).WoundableSeverity, Is.Not.EqualTo(WoundableSeverity.Healthy));
+        });
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var ui = server.System<SharedUserInterfaceSystem>();
+            ui.CloseUi(patient, SurgeryUIKey.Key, patient);
+            ui.CloseUi(analyzer, HealthAnalyzerUiKey.Key, patient);
+            server.System<RejuvenateSystem>().PerformRejuvenate(patient);
+            Assert.That(ui.TryOpenUi(patient, SurgeryUIKey.Key, patient), Is.True);
+            Assert.That(ui.TryOpenUi(analyzer, HealthAnalyzerUiKey.Key, patient), Is.True);
+            Assert.That(ui.TryGetUiState<SurgeryBuiState>(patient, SurgeryUIKey.Key, out var reopened), Is.True);
+            Assert.That(reopened!.Choices[netArm], Does.Not.Contain(new EntProtoId("DeepLagoonSurgeryTendWoundsBurn")));
+        });
+        await pair.RunTicksSync(30);
+        await pair.Client.WaitAssertion(() =>
+        {
+            var arm = client.GetEntity(netArm);
+            Assert.That(client.System<WoundSystem>().TryGetPartIntegrity(arm, out var current, out var max), Is.True);
+            Assert.That(current, Is.EqualTo(max));
+            Assert.That(client.GetComponent<WoundableComponent>(arm).WoundableSeverity, Is.EqualTo(WoundableSeverity.Healthy));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RejuvenateClearsRealTraumasFromTheNextScanAtZeroGeneralDamage()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            var arm = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Arm).First().Id;
+            var anatomy = entities.GetComponent<WoundableComponent>(arm);
+            var damage = entities.System<DamageableSystem>();
+            damage.TryChangeDamage(arm, new DamageSpecifier { DamageDict = { ["Heat"] = 25 } }, true,
+                canSever: false, originFlag: DamageableSystem.DamageOriginFlag.Chemical);
+            var trauma = entities.System<TraumaSystem>();
+            Assert.That(trauma.TryInflictTrauma((arm, anatomy), "VeinsDamage", 40), Is.True);
+            Assert.That(trauma.TryInflictTrauma((arm, anatomy), "Shrapnel", 40), Is.True);
+            damage.SetAllDamage(patient, entities.GetComponent<DamageableComponent>(patient), 0);
+            var analyzer = entities.System<HealthAnalyzerSystem>();
+            var before = Scan();
+            Assert.That(before.TraumaDiagnostics, Has.Count.GreaterThanOrEqualTo(3));
+            Assert.That(before.TraumaDiagnosticFractions[0], Is.LessThan(1f));
+
+            entities.System<RejuvenateSystem>().PerformRejuvenate(patient);
+            Assert.That(trauma.HasWoundableTrauma(arm), Is.False);
+            Assert.That(anatomy.WoundableSeverity, Is.EqualTo(WoundableSeverity.Healthy));
+            var after = Scan();
+            Assert.That(after.TraumaDiagnostics, Has.Count.EqualTo(1));
+            Assert.That(after.TraumaDiagnosticFractions[0], Is.EqualTo(1f));
+
+            HealthAnalyzerScannedUserMessage Scan()
+            {
+                var result = new HealthAnalyzerScannedUserMessage(entities.GetNetEntity(patient), 0, 1,
+                    true, false, false, false, null, entities.GetNetEntity(arm));
+                analyzer.PopulateDiagnostics(patient, arm, result);
+                return result;
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [TestPrototypes]
     private const string ArmorPrototypes = """
         - type: entity
@@ -201,7 +518,8 @@ public sealed class AnatomyFollowupTests
             var scan = new HealthAnalyzerScannedUserMessage(entities.GetNetEntity(patient), 0, 1,
                 true, false, false, false, null, entities.GetNetEntity(torso));
             analyzer.PopulateDiagnostics(patient, torso, scan);
-            Assert.That(scan.TraumaDiagnostics.Skip(1).Any(line => line.Contains(FixedPoint2.New(57.6f).ToString())), Is.True);
+            Assert.That(scan.TraumaDiagnostics, Has.Count.EqualTo(1));
+            Assert.That(scan.TraumaDiagnosticFractions[0], Is.LessThan(1f));
 
             switch (treatment)
             {
@@ -375,9 +693,10 @@ public sealed class AnatomyFollowupTests
         await pair.CleanReturnAsync();
     }
 
-    [TestCase("MedicalStitches")]
-    [TestCase("OmnimedTool")]
-    public async Task VesselRepairUsesEitherAdvertisedTool(string prototype)
+    [TestCase("MedicalStitches", false)]
+    [TestCase("OmnimedTool", false)]
+    [TestCase("MedicalStitches", true)]
+    public async Task VesselRepairUsesEitherAdvertisedTool(string prototype, bool wholeBody)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
         var map = await pair.CreateTestMap();
@@ -387,11 +706,15 @@ public sealed class AnatomyFollowupTests
             var prototypes = pair.Server.ResolveDependency<IPrototypeManager>();
 
             var patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            if (wholeBody)
+                SetUpSurgicalAccess(entities, map.GridCoords, patient);
             var tool = entities.SpawnEntity(prototype, map.GridCoords);
             Assert.That(entities.System<SharedHandsSystem>().TryPickupAnyHand(patient, tool), Is.True);
             var torso = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Torso).Single().Id;
             var trauma = entities.System<TraumaSystem>();
             Assert.That(trauma.TryInflictTrauma((torso, entities.GetComponent<WoundableComponent>(torso)), "VeinsDamage", 40), Is.True);
+            var leg = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Leg).First().Id;
+            Assert.That(trauma.TryInflictTrauma((leg, entities.GetComponent<WoundableComponent>(leg)), "VeinsDamage", 40), Is.True);
 
             var damage = entities.System<DamageableSystem>();
             damage.SetAllDamage(patient, entities.GetComponent<DamageableComponent>(patient), 0);
@@ -401,14 +724,16 @@ public sealed class AnatomyFollowupTests
             Assert.That(trauma.HasWoundableTrauma(torso, "VeinsDamage"), Is.True);
 
             var surgery = entities.System<SurgerySystem>();
-            var step = surgery.GetSingleton("DLSurgeryStepRepairVessels").Value;
+            var step = surgery.GetSingleton(wholeBody ? "DLSurgeryStepRestoreAllVessels" : "DLSurgeryStepRepairVessels").Value;
             var tools = surgery.GetStepToolRequirements(step);
             Assert.That(tools, Does.Contain(Loc.GetString("dl-surgery-tool-stitches")));
             Assert.That(tools, Does.Contain(prototypes.Index<EntityPrototype>("OmnimedTool").Name));
             Assert.That(surgery.CanPerformStep(patient, patient, torso, step, false), Is.True);
-            var repair = new SurgeryStepEvent(patient, patient, torso, [tool], surgery.GetSingleton("DLSurgeryStopInternalBleeding").Value);
+            var root = wholeBody ? "DLSurgeryRestoreAllVessels" : "DLSurgeryStopInternalBleeding";
+            var repair = new SurgeryStepEvent(patient, patient, torso, [tool], surgery.GetSingleton(root).Value);
             entities.EventBus.RaiseLocalEvent(step, ref repair);
             Assert.That(trauma.HasWoundableTrauma(torso, "VeinsDamage"), Is.False);
+            Assert.That(trauma.HasWoundableTrauma(leg, "VeinsDamage"), Is.EqualTo(!wholeBody));
         });
         await pair.CleanReturnAsync();
     }

@@ -3,6 +3,8 @@ using Content.Shared._Shitmed.Medical.Surgery.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface.Controls;
@@ -16,6 +18,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
+using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
 
 namespace Content.Client._Shitmed.Medical.Surgery;
 
@@ -77,7 +80,7 @@ public sealed partial class SurgeryBui : BoundUserInterface
         if (_window == null)
         {
             _window = new SurgeryWindow();
-            _window.RefreshPart += RefreshSelectedPart;
+            _window.RefreshPart += RefreshDollAndPart;
             _window.OnClose += Close;
             _window.Title = Loc.GetString("surgery-ui-window-title");
 
@@ -450,7 +453,11 @@ public sealed partial class SurgeryBui : BoundUserInterface
             if (!_entities.TryGetComponent(choice.Entity, out MetaDataComponent? meta))
                 continue;
             _entities.TryGetComponent(choice.Entity, out WoundableComponent? wound);
-            var severity = wound?.WoundableSeverity ?? WoundableSeverity.Healthy;
+            var integrityKnown = _entities.System<WoundSystem>().TryGetPartIntegrity(choice.Entity,
+                out var current, out var maximum);
+            var severity = integrityKnown && current >= maximum ? WoundableSeverity.Healthy
+                : wound is { AllowWounds: true } ? wound.WoundableSeverity
+                : integrityKnown ? WoundableSeverity.Moderate : WoundableSeverity.Healthy;
             var integrity = severity switch
             {
                 WoundableSeverity.Minor => TargetIntegrity.LightlyWounded,
@@ -462,13 +469,39 @@ public sealed partial class SurgeryBui : BoundUserInterface
             };
             var color = severity switch
             {
-                WoundableSeverity.Healthy => Color.FromHex("#71bf8b"),
+                WoundableSeverity.Healthy => Color.FromHex("#68b5ed"),
                 WoundableSeverity.Minor => Color.FromHex("#d4c454"),
                 WoundableSeverity.Moderate => Color.FromHex("#e8ad54"),
                 _ => Color.FromHex("#eb7777"),
             };
-            var part = new SurgeryDollControl.Part(GetDollTexture(slot, integrity), color,
-                wound != null && wound.Bleeds > 0, _part == choice.Entity, meta.EntityName, choice.Select);
+            var fractured = false;
+            if (wound?.Bone != null)
+            {
+                foreach (var bone in wound.Bone.ContainedEntities)
+                {
+                    if (_entities.TryGetComponent(bone, out BoneComponent? boneComp)
+                        && boneComp.BoneSeverity is BoneSeverity.Cracked or BoneSeverity.Broken)
+                    {
+                        fractured = true;
+                        break;
+                    }
+                }
+            }
+
+            var trauma = _entities.System<TraumaSystem>();
+            var internalBleeding = trauma.HasWoundableTrauma(choice.Entity, "VeinsDamage", wound);
+            var shrapnel = trauma.HasWoundableTrauma(choice.Entity, "Shrapnel", wound);
+            var part = new SurgeryDollControl.Part(
+                GetDollTexture(slot, integrity),
+                color,
+                wound != null && wound.Bleeds > 0,
+                _part == choice.Entity,
+                meta.EntityName,
+                choice.Select,
+                IncisionOpen: _entities.HasComponent<IncisionOpenComponent>(choice.Entity),
+                Fractured: fractured,
+                InternalBleeding: internalBleeding,
+                Shrapnel: shrapnel);
             parts[slot] = part;
             // In this fork the chest and lower torso are one entity.
             if (slot == TargetBodyPart.Torso)
@@ -495,7 +528,7 @@ public sealed partial class SurgeryBui : BoundUserInterface
         {
             _window.PartIntegrity.Visible = true;
             _window.PartIntegrity.Text = Loc.GetString("dl-surgery-part-integrity", ("current", current.ToString()), ("max", maximum.ToString()));
-            _window.PartIntegrity.FontColorOverride = current >= maximum ? Color.FromHex("#71bf8b") : Color.FromHex("#e8ad54");
+            _window.PartIntegrity.FontColorOverride = current >= maximum ? Color.FromHex("#68b5ed") : Color.FromHex("#e8ad54");
         }
 
         if (!_entities.TryGetComponent(selected, out WoundableComponent? woundable))

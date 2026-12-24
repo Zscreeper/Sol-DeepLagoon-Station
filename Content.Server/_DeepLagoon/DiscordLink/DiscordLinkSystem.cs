@@ -261,11 +261,13 @@ public sealed partial class DiscordLinkSystem : SharedDiscordBoostSystem
             return;
         }
         _store = new DiscordLinkStore(DiscordLinkStore.ResolvePath(root, _config.GetCVar(CCVars.DiscordLinkDatabaseFile)));
+        StartMappingAudit(root);
     }
 
     public override void Shutdown()
     {
         _enabled = false;
+        StopMappingAudit();
         _players.PlayerStatusChanged -= OnStatusChanged;
         _whitelist.GlobalWhitelistRevoked -= OnWhitelistRevoked;
         _config.UnsubValueChanged(CCVars.DiscordLinkToken, UpdateToken);
@@ -304,7 +306,7 @@ public sealed partial class DiscordLinkSystem : SharedDiscordBoostSystem
             return false;
         context.ResponseHeaders["Cache-Control"] = "no-store";
         if (context.RequestMethod != HttpMethod.Post ||
-            path is not ("/deeplagoon/discord/lc_history" or "/deeplagoon/discord/lc_remove" or "/deeplagoon/discord/lc_add" or "/deeplagoon/discord/moderation" or "/deeplagoon/discord/supporter" or "/deeplagoon/discord/boost" or "/deeplagoon/discord/restore_discord" or "/deeplagoon/discord/reassign_discord" or "/deeplagoon/discord/enroll_launcher" or "/deeplagoon/discord/link" or "/deeplagoon/discord/lookup" or "/deeplagoon/discord/whitelist" or "/deeplagoon/discord/remove_whitelist" or "/deeplagoon/discord/unlink_discord"))
+            path is not (MappingAuditPath or "/deeplagoon/discord/lc_history" or "/deeplagoon/discord/lc_remove" or "/deeplagoon/discord/lc_add" or "/deeplagoon/discord/moderation" or "/deeplagoon/discord/supporter" or "/deeplagoon/discord/boost" or "/deeplagoon/discord/restore_discord" or "/deeplagoon/discord/reassign_discord" or "/deeplagoon/discord/enroll_launcher" or "/deeplagoon/discord/link" or "/deeplagoon/discord/lookup" or "/deeplagoon/discord/whitelist" or "/deeplagoon/discord/remove_whitelist" or "/deeplagoon/discord/unlink_discord"))
         {
             await context.RespondErrorAsync(HttpStatusCode.NotFound);
             return true;
@@ -315,7 +317,7 @@ public sealed partial class DiscordLinkSystem : SharedDiscordBoostSystem
             new[] { _config.GetCVar(CCVars.DiscordIdentityToken), _config.GetCVar(CCVars.DiscordModerationToken),
                 _config.GetCVar(CCVars.DiscordCoinToken), _config.GetCVar(CCVars.DiscordSupporterToken) });
         var scope = path.EndsWith("/supporter", StringComparison.Ordinal) || path.EndsWith("/boost", StringComparison.Ordinal)
-            ? "supporter" : path.EndsWith("/moderation", StringComparison.Ordinal) ? "moderation"
+            ? "supporter" : path == MappingAuditPath || path.EndsWith("/moderation", StringComparison.Ordinal) ? "moderation"
             : path.Contains("/lc_", StringComparison.Ordinal) ? "coin" : "identity";
         var configured = recovery ? recoveryToken : enrollment ? "" : scope switch
         {
@@ -352,6 +354,8 @@ public sealed partial class DiscordLinkSystem : SharedDiscordBoostSystem
         }
         if (path.EndsWith("/lc_history", StringComparison.Ordinal) || path.EndsWith("/lc_add", StringComparison.Ordinal) || path.EndsWith("/lc_remove", StringComparison.Ordinal))
             return await HandleLagoonCoinApi(context);
+        if (path == MappingAuditPath)
+            return await HandleMappingAudit(context);
         if (path.EndsWith("/moderation", StringComparison.Ordinal))
             return await HandleModerationApi(context);
         ApiRequest? request;
@@ -582,12 +586,15 @@ public sealed partial class DiscordLinkSystem : SharedDiscordBoostSystem
         // The identity gateway blocks both subjects while the durable plan is
         // pending. Wait for disconnect callbacks and their database writes.
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (_players.Sessions.Any(s => s.UserId.UserId == plan.OfficialUid || s.UserId.UserId == plan.CanonicalUid) || ServerDbManager.DbActiveOps.Value > 0)
+        while (_players.Sessions.Any(s => s.UserId.UserId == plan.OfficialUid || s.UserId.UserId == plan.CanonicalUid))
         {
             if (DateTime.UtcNow > deadline) throw new DiscordLinkStore.LinkException("merge_pending");
             await Task.Delay(100);
         }
         await _playTime.WaitPendingSavesAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        // Drain writes queued before/during disconnect. New requests from unrelated
+        // players must not keep this account pair blocked on a busy server.
+        await _database.WaitPendingOperationsAsync().WaitAsync(TimeSpan.FromSeconds(30));
         var start = new System.Diagnostics.ProcessStartInfo(python)
         {
             UseShellExecute = false,

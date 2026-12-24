@@ -1,4 +1,4 @@
-﻿using Content.Shared.Database;
+using Content.Shared.Database;
 using Content.Shared.Eui;
 using Robust.Shared.Serialization;
 
@@ -14,6 +14,10 @@ public sealed class AdminLogsEuiState : EuiStateBase
         RoundLogs = roundLogs;
     }
 
+    public bool CanReview { get; init; }
+    public int InitialEntity { get; init; }
+    public bool InitialInventory { get; init; }
+    public int PlayerRound { get; init; }
     public bool IsLoading { get; set; }
     public Guid? InitialPlayer { get; init; }
 
@@ -26,6 +30,15 @@ public sealed class AdminLogsEuiState : EuiStateBase
 
 public static class AdminLogsEuiMsg
 {
+    [Serializable, NetSerializable]
+    public sealed class ReviewLog(int round, long at, Guid player, int entity = 0) : EuiMessageBase
+    {
+        public int Round = round;
+        public long At = at;
+        public Guid Player = player;
+        public int Entity = entity;
+    }
+
     [Serializable, NetSerializable]
     public sealed class SetLogFilter : EuiMessageBase
     {
@@ -44,6 +57,8 @@ public static class AdminLogsEuiMsg
     [Serializable, NetSerializable]
     public sealed class NewLogs : EuiMessageBase
     {
+        public int Revision;
+        public string Error = "";
         public NewLogs(List<SharedAdminLog> logs, bool replace, bool hasNext)
         {
             Logs = logs;
@@ -59,6 +74,7 @@ public static class AdminLogsEuiMsg
     [Serializable, NetSerializable]
     public sealed class LogsRequest : EuiMessageBase
     {
+        public int Revision;
         public LogsRequest(
             int? roundId,
             string? search,
@@ -101,5 +117,6 @@ public static class AdminLogsEuiMsg
     [Serializable, NetSerializable]
     public sealed class NextLogsRequest : EuiMessageBase
     {
+        public int Revision;
     }
 }

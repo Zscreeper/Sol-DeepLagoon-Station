@@ -1,0 +1,7 @@
+- type: latheRecipe
+  parent: BaseToolRecipe
+  id: DLTattooMachine
+  result: DLTattooMachine
+  materials:
+    Steel: 200
+    Plastic: 200

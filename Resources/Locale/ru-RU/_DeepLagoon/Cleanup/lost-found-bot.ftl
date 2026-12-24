@@ -1,0 +1,16 @@
+ent-DLLostFoundBot = уборщик бюро находок
+    .desc = Отвозит забытые вещи в бюро находок в вестибюле Центрального аванпоста.
+dl-finder-countdown = Уборщик сможет забрать предмет через { $time }. Получить его можно в бюро находок в вестибюле.
+dl-finder-due = Уборщик может забрать этот предмет в бюро находок в любой момент.
+dl-finder-collected = Передано в бюро находок в вестибюле — { $count } шт.
+dl-finder-area-dock-one = Док I
+dl-finder-area-dock-two = Док II
+dl-finder-area-dock-three = Док III
+dl-finder-area-dock-four = Док IV
+dl-finder-area-dock-five = Док V
+dl-finder-area-dock-six = Док VI
+dl-finder-area-arrival = Проход у крио
+dl-finder-area-shipyard = Переход у верфи
+dl-finder-area-lobby = Вестибюль
+dl-finder-area-transit = Транзитный причал
+dl-finder-area-corridor = Общественный коридор

@@ -1,48 +1,17 @@
 - type: entity
   parent: SurgeryBase
-  id: DLSurgeryExtractAllShrapnel
-  name: Remove foreign bodies from patient
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Surgery
-    requirement: SurgeryOpenIncision
-    steps:
-    - DLSurgeryStepExtractAllShrapnel
-  - type: DeepLagoonComplexSurgeryCondition
-    procedure: Shrapnel
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
-
-- type: entity
-  parent: SurgeryStepBase
-  id: DLSurgeryStepExtractAllShrapnel
-  name: Remove foreign bodies from patient
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: SurgeryStep
-    tool:
-    - type: Hemostat
-    duration: 10
-  - type: Sprite
-    sprite: _Shitmed/Objects/Specific/Medical/Surgery/hemostat.rsi
-    state: hemostat
-  - type: DeepLagoonComplexSurgeryStep
-    procedure: Shrapnel
-
-- type: entity
-  parent: SurgeryBase
   id: DLSurgeryRestoreAllVessels
   name: Restore blood vessels
   categories: [ HideSpawnMenu ]
   components:
   - type: Surgery
+    complex: true
     requirement: SurgeryOpenIncision
     steps:
     - DLSurgeryStepRestoreAllVessels
-  - type: DeepLagoonComplexSurgeryCondition
-    procedure: Vessels
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
+  - type: DeepLagoonTraumaRepairCondition
+    traumaType: VeinsDamage
+    wholeBody: true
 
 - type: entity
   parent: SurgeryStepBase
@@ -57,8 +26,9 @@
   - type: Sprite
     sprite: Objects/Specific/Medical/medical.rsi
     state: medicated-suture
-  - type: DeepLagoonComplexSurgeryStep
-    procedure: Vessels
+  - type: DeepLagoonTraumaRepairStep
+    traumaType: VeinsDamage
+    wholeBody: true
 
 - type: entity
   parent: SurgeryBase

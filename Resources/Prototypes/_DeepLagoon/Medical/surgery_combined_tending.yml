@@ -10,10 +10,6 @@
     - SurgeryStepCarefulIncisionScalpel
     - DeepLagoonSurgeryStepRepairTissues
     - SurgeryStepSealTendWound
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
-    inverse: true
-    replacedBy: DeepLagoonExpertSurgery
 
 - type: entity
   parent: SurgeryStepBase
@@ -49,10 +45,6 @@
     - SurgeryStepCarefulIncisionScalpel
     - DeepLagoonSurgeryStepRepairTissuesBurn
     - SurgeryStepSealTendWound
-  - type: DeepLagoonSurgeryResearchCondition
-    technology: DeepLagoonAdvancedSurgery
-    inverse: true
-    replacedBy: DeepLagoonExpertSurgery
 
 - type: entity
   parent: SurgeryStepBase

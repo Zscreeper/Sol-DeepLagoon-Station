@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Robust.Shared.Prototypes;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -57,32 +58,47 @@ public sealed partial class CargoSystem
     private void OnPirateBountyAccept(EntityUid uid, PirateBountyConsoleComponent component, PirateBountyAcceptMessage args)
     {
         if (_timing.CurTime < component.NextPrintTime)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · принтер занят");
             return;
+        }
 
         var service = _sectorService.GetServiceEntity();
         if (!TryGetPirateBountyFromId(service, args.BountyId, out var bounty))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · заказ не найден");
             return;
+        }
 
         var bountyObj = bounty.Value;
 
         // Check if the crate for this bounty has already been summoned.  If not, create a new one.
         if (bountyObj.Accepted || !_protoMan.TryIndex(bountyObj.Bounty, out var bountyPrototype))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · заказ принят или недоступен");
             return;
+        }
 
         PirateBountyData bountyData = new PirateBountyData(bountyPrototype!, bountyObj.Id, true);
 
-        TryOverwritePirateBountyFromId(service, bountyData);
+        var accepted = TryOverwritePirateBountyFromId(service, bountyData);
+        var link = _trace.Enabled ? _trace.NewLink() : 0;
+        if (_trace.Enabled)
+            _trace.Record(accepted ? TraceKind.Order : TraceKind.Refusal, args.Actor, uid,
+                detail: accepted ? $"Принят пиратский контракт · {bountyObj.Id}" : "Пиратский контракт · не удалось сохранить", link: link);
 
         if (bountyPrototype.SpawnChest)
         {
             var chest = Spawn(component.BountyCrateId, Transform(uid).Coordinates);
             SetupPirateBountyChest(chest, bountyData, bountyPrototype);
+            _trace.Record(TraceKind.Dispense, args.Actor, chest, source: uid, detail: "Сундук для контракта", link: link);
             _audio.PlayPvs(component.SpawnChestSound, uid);
         }
         else
         {
             var label = Spawn(component.BountyLabelId, Transform(uid).Coordinates);
             SetupPirateBountyManifest(label, bountyData, bountyPrototype);
+            _trace.Record(TraceKind.Dispense, args.Actor, label, source: uid, detail: "Манифест контракта", link: link);
             _audio.PlayPvs(component.PrintSound, uid);
         }
 
@@ -94,13 +110,22 @@ public sealed partial class CargoSystem
     {
         var service = _sectorService.GetServiceEntity();
         if (!TryComp<SectorPirateBountyDatabaseComponent>(service, out var db))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · база недоступна");
             return;
+        }
 
         if (_timing.CurTime < db.NextSkipTime)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · ещё нельзя пропустить");
             return;
+        }
 
         if (!TryGetPirateBountyFromId(service, args.BountyId, out var bounty))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · заказ не найден");
             return;
+        }
 
         if (args.Actor is not { Valid: true } mob)
             return;
@@ -108,12 +133,16 @@ public sealed partial class CargoSystem
         if (TryComp<AccessReaderComponent>(uid, out var accessReaderComponent) &&
             !_accessReaderSystem.IsAllowed(mob, uid, accessReaderComponent))
         {
+            _trace.Record(TraceKind.Refusal, mob, uid, detail: "Пропуск контракта · нет доступа");
             _audio.PlayPvs(component.DenySound, uid);
             return;
         }
 
         if (!TryRemovePirateBounty(service, bounty.Value.Id))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · заказ уже закрыт");
             return;
+        }
 
         FillPirateBountyDatabase(service);
         if (bounty.Value.Accepted)
@@ -124,6 +153,8 @@ public sealed partial class CargoSystem
         var untilNextSkip = db.NextSkipTime - _timing.CurTime;
         _uiSystem.SetUiState(uid, PirateConsoleUiKey.Bounty, new PirateBountyConsoleState(db.Bounties, untilNextSkip));
         _audio.PlayPvs(component.SkipSound, uid);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, mob, uid, detail: $"Пропущен пиратский контракт · {bounty.Value.Id}");
     }
 
     private void SetupPirateBountyChest(EntityUid uid, PirateBountyData bounty, PirateBountyPrototype prototype)
@@ -368,15 +399,24 @@ public sealed partial class CargoSystem
 
         // Component still cooling down.
         if (component.LastRedeemAttempt + _redemptionDelay > _timing.CurTime)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · повторите позже");
             return;
+        }
 
         EntityUid gridUid = Transform(uid).GridUid ?? EntityUid.Invalid;
         if (gridUid == EntityUid.Invalid)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · нет грида");
             return;
+        }
 
         // 1. Separate out accepted crate and non-crate bounties.  Create a tracker for non-crate bounties.
         if (!TryComp<SectorPirateBountyDatabaseComponent>(_sectorService.GetServiceEntity(), out var bountyDb))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · база недоступна");
             return;
+        }
 
         PirateBountyEntitySearchState bountySearchState = new PirateBountyEntitySearchState();
 
@@ -427,6 +467,7 @@ public sealed partial class CargoSystem
         }
 
         // 4. When done, note all completed bounties.  Remove them from the list of accepted bounties, and spawn the rewards.
+        var link = _trace.Enabled ? _trace.NewLink() : 0;
         bool bountiesRemoved = false;
         string redeemedBounties = string.Empty;
         foreach (var (id, bounty) in bountySearchState.CrateBounties)
@@ -452,6 +493,7 @@ public sealed partial class CargoSystem
                 amount += prototype.Reward;
                 foreach (var entity in bounty.Entities)
                 {
+                    _trace.Record(TraceKind.Action, args.Actor, entity, uid, detail: "Сдано по пиратскому контракту", link: link);
                     Del(entity);
                 }
             }
@@ -480,6 +522,7 @@ public sealed partial class CargoSystem
                 amount += prototype.Reward;
                 foreach (var entity in bounty.Entities)
                 {
+                    _trace.Record(TraceKind.Action, args.Actor, entity, uid, detail: "Сдано по пиратскому контракту", link: link);
                     Del(entity);
                 }
             }
@@ -487,13 +530,20 @@ public sealed partial class CargoSystem
 
         if (amount > 0)
         {
-            _stack.SpawnMultiple("Doubloon", amount, Transform(uid).Coordinates);
+            var coins = _stack.SpawnMultiple("Doubloon", amount, Transform(uid).Coordinates);
+            if (_trace.Enabled)
+            {
+                _trace.Record(TraceKind.Payment, args.Actor, uid, detail: $"Награда за пиратские контракты · {redeemedBounties}", count: amount, link: link);
+                foreach (var coin in coins)
+                    _trace.Record(TraceKind.Dispense, args.Actor, coin, source: uid, detail: "Дублоны", link: link);
+            }
             _audio.PlayPvs(component.AcceptSound, uid);
             _popup.PopupEntity(Loc.GetString("pirate-bounty-redemption-success", ("bounties", redeemedBounties), ("amount", amount)), args.Actor);
         }
         else
         {
             _audio.PlayPvs(component.DenySound, uid);
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Пиратский контракт · условия выплаты не выполнены");
             _popup.PopupEntity(Loc.GetString("pirate-bounty-redemption-deny"), args.Actor);
         }
 

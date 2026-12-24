@@ -94,11 +94,11 @@ public sealed partial class ShipTargetingSystem : EntitySystem
                 comp.WeaponCheckAccum += comp.WeaponCheckSpacing;
             }
 
-            FireWeapons(shipUid.Value, comp.Cannons, mapTarget, linVel, comp.CurrentLeadingVelocity);
+            FireWeapons(uid, shipUid.Value, comp.Cannons, mapTarget, linVel, comp.CurrentLeadingVelocity);
         }
     }
 
-    private void FireWeapons(EntityUid shipUid, List<EntityUid> cannons, MapCoordinates destMapPos, Vector2 ourVel, Vector2 otherVel)
+    private void FireWeapons(EntityUid pilot, EntityUid shipUid, List<EntityUid> cannons, MapCoordinates destMapPos, Vector2 ourVel, Vector2 otherVel)
     {
         var shipXform = Transform(shipUid);
         if (!_physQuery.TryComp(shipUid, out var shipBody))
@@ -175,7 +175,7 @@ public sealed partial class ShipTargetingSystem : EntitySystem
 
             var targetMapPos = destMapPos.Offset(leadBy * hitTime);
 
-            _cannon.AttemptFire(uid, uid, _transform.ToCoordinates(targetMapPos), noServer: true);
+            _cannon.AttemptFire(uid, pilot, _transform.ToCoordinates(targetMapPos), noServer: true);
         }
     }
 

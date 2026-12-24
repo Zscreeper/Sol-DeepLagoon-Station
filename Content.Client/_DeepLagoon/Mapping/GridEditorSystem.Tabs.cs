@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -14,11 +15,9 @@ public sealed partial class GridEditorSystem
     private sealed class EditorTab
     {
         public long OpenOrder;
+        public (float X, float Y, float Zoom)? Camera;
         public GridEditorStateEvent? State;
         public SnapshotTransfer? Snapshot;
-        public string SearchQuery = "";
-        public string SearchCategory = "tile";
-        public int SearchPage;
         public string? UploadId;
         public int UploadCount;
         public int UploadChunks;
@@ -57,6 +56,8 @@ public sealed partial class GridEditorSystem
         public string? DraftUpload;
         public string UploadPurpose = "apply";
         public string UploadName = "";
+        public bool UploadToClipboard;
+        public string? ClipboardCopyRequest;
         public bool ReferenceImporting;
     }
 
@@ -124,7 +125,6 @@ public sealed partial class GridEditorSystem
                 .Number("draftChunks", transfer.RecoveryChunks)).ToString());
             PublishPendingPatches(); PublishPeerDrafts();
             if (_tab.EnvironmentState is { } environment) EnvironmentState(environment);
-            Search(_tab.SearchQuery, _tab.SearchCategory, _tab.SearchPage);
             PublishLibrary();
         }
     }
@@ -150,6 +150,7 @@ public sealed partial class GridEditorSystem
         _activeTab = token;
         _tab = _tabs[token];
         _editingText = false;
+        _canvasFocused = false;
         _window?.Panel.Web.Send("update", new TguiData().Object("data", new TguiData().String("activeEditorTab", token.ToString())
             .Array("editorTabOrder", builder =>
             {
@@ -171,6 +172,16 @@ public sealed partial class GridEditorSystem
             var yaml = new YamlStream(); yaml.Load(new StringReader(payload));
             if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode.ToDataNode() is not MappingDataNode root ||
                 !Guid.TryParse(Field(root, "tabToken"), out var token)) return;
+            if (action == "camera")
+            {
+                // Local view state survives WebView recovery, but never leaves this client tab.
+                if (_tabs.TryGetValue(token, out var tab) &&
+                    float.TryParse(Field(root, "x"), NumberStyles.Float, CultureInfo.InvariantCulture, out var x) && float.IsFinite(x) &&
+                    float.TryParse(Field(root, "y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && float.IsFinite(y) &&
+                    float.TryParse(Field(root, "zoom"), NumberStyles.Float, CultureInfo.InvariantCulture, out var zoom) && zoom is >= 0.001f and <= 4f)
+                    tab.Camera = (x, y, zoom);
+                return;
+            }
             if (action == "activateTab") { ActivateTab(token); return; }
             InTab(token, () => Action(action, payload));
         }

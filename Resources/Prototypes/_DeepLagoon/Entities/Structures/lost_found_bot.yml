@@ -1,0 +1,14 @@
+- type: entity
+  id: DLLostFoundBot
+  parent: MobSiliconBase
+  name: lost and found bot
+  description: Collects unattended items in public areas and delivers them to the lobby.
+  components:
+  - type: Sprite
+    sprite: Mobs/Silicon/Bots/cleanbot.rsi
+    state: cleanbot
+    color: "#78ffea"
+  - type: CleanupImmune
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 2.5
+    baseSprintSpeed: 2.5

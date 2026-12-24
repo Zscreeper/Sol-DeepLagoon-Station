@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Content.Shared._DeepLagoon.ShuttleParking;
 using Content.Shared._Mono.ShipRepair.Components;
@@ -9,6 +10,8 @@ namespace Content.Shared._Mono.ShipRepair;
 
 public abstract partial class SharedShipRepairSystem
 {
+    protected virtual IDisposable? BeginOriginalLookup() => null;
+
     public bool HasActiveToolRepairs(EntityUid grid)
     {
         var tools = EntityQueryEnumerator<ShipRepairToolComponent>();
@@ -24,6 +27,7 @@ public abstract partial class SharedShipRepairSystem
     {
         var result = new List<ParkingRepairPart>();
         if (!TryComp<ShipRepairDataComponent>(uid, out var data) || !TryComp<MapGridComponent>(uid, out var grid)) return result;
+        using var lookup = BeginOriginalLookup();
         foreach (var (indices, chunk) in data.Chunks.OrderBy(p => p.Key.X).ThenBy(p => p.Key.Y))
         {
             for (var i = 0; i < chunk.Tiles.Length; i++)
@@ -102,6 +106,8 @@ public abstract partial class SharedShipRepairSystem
         _transform.SetLocalRotation(entity, spec.Rotation);
         spec.OriginalEntity = GetNetEntity(entity);
         Dirty(uid, data);
+        if (part.Original != null)
+            OnRepairFragmentReturned(uid, entity);
         return entity;
     }
 }

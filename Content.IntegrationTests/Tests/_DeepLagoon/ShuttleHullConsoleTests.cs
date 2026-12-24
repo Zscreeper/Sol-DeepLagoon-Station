@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Power.Components;
 using Content.Server.Shuttles.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Shuttles.Systems;
+using Content.Shared.Atmos;
 using Content.Shared.Maps;
 using Content.Shared.Power.Components;
 using Content.Shared.Shuttles.BUIStates;
@@ -17,6 +20,36 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 [TestFixture, NonParallelizable]
 public sealed class ShuttleHullConsoleTests
 {
+    [Test]
+    public async Task DeletingShuttleDoesNotRebuildHullHistoryFromChildEvents()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, Connected = false });
+        await pair.Server.WaitAssertion(() =>
+        {
+            var entities = pair.Server.EntMan;
+            var maps = entities.System<SharedMapSystem>();
+            var console = entities.System<ShuttleConsoleSystem>();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var names = (System.Collections.IDictionary) typeof(ShuttleConsoleSystem)
+                .GetField("_hullEntityNames", flags)!.GetValue(console)!;
+            var dirty = (HashSet<EntityUid>) typeof(ShuttleConsoleSystem)
+                .GetField("_dirtyHullGrids", flags)!.GetValue(console)!;
+            maps.CreateMap(out var mapId);
+            var floor = new Tile(pair.Server.ResolveDependency<ITileDefinitionManager>()["Plating"].TileId);
+            for (var i = 0; i < 8; i++)
+            {
+                var grid = maps.CreateGridEntity(mapId);
+                maps.SetTile(grid, Vector2i.Zero, floor);
+                Spawn(entities, grid.Owner, "Thruster", 0);
+                Assert.That(names.Contains(grid.Owner), Is.True, "Live shuttle must record the thruster");
+                entities.DeleteEntity(grid.Owner);
+                Assert.That(names.Contains(grid.Owner), Is.False, "Deleted shuttle retained its children's names");
+                Assert.That(dirty.Contains(grid.Owner), Is.False, "Deleted shuttle queued for a hull refresh");
+            }
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task NamedLossAndResetUseCurrentShipAsBaselineForEveryConsole()
     {
@@ -259,7 +292,13 @@ public sealed class ShuttleHullConsoleTests
         {
             var entities = pair.Server.EntMan;
             var maps = entities.System<SharedMapSystem>();
-            maps.CreateMap(out var mapId);
+            var map = maps.CreateMap(out var mapId);
+            // The viewers spend 18 seconds here before reset. In vacuum they can
+            // be stunned by exposure and correctly lose permission to interact.
+            var air = new float[Atmospherics.AdjustedNumberOfGases];
+            air[(int) Gas.Oxygen] = Atmospherics.OxygenMolesStandard;
+            air[(int) Gas.Nitrogen] = Atmospherics.NitrogenMolesStandard;
+            entities.System<AtmosphereSystem>().SetMapAtmosphere(map, false, new GasMixture(air, Atmospherics.T20C));
             var created = maps.CreateGridEntity(mapId);
             grid = created.Owner;
             var floor = new Tile(pair.Server.ResolveDependency<ITileDefinitionManager>()["Plating"].TileId);
@@ -315,6 +354,8 @@ public sealed class ShuttleHullConsoleTests
         {
             var entities = pair.Server.EntMan;
             Assert.That(Cache(entities)[grid], Is.Not.SameAs(paused), "One viewer closing must not stop another viewer's scans");
+            Assert.That(entities.System<Content.Shared.ActionBlocker.ActionBlockerSystem>().CanInteract(secondActor, console),
+                Is.True, "The remaining viewer must be able to operate the console before reset.");
             entities.EventBus.RaiseLocalEvent(console,
                 new ShuttleHullResetMessage { Actor = secondActor, UiKey = ShuttleConsoleUiKey.Key });
             Assert.That(entities.System<ShuttleConsoleSystem>().GetDestroyedWeapons(grid), Is.Empty);

@@ -13,6 +13,7 @@ public sealed partial record BlueMoonPreferences
     [DataField] public int Potency { get; set; } = 15;
     [DataField] public bool Aphrodisiacs { get; set; } = true;
     [DataField] public bool HormoneChanges { get; set; }
+    [DataField] public bool ChemicalSizeChanges { get; set; } = true;
     [DataField] public bool FluidGrowth { get; set; }
     [DataField] public bool ReceiveFluids { get; set; }
     [DataField] public bool Messy { get; set; }

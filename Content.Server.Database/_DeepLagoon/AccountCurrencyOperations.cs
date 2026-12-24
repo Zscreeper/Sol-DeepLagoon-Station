@@ -8,7 +8,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Content.Server.Database;
 
 public readonly record struct BankTransfer(long SenderBalance, long RecipientBalance);
-public readonly record struct LagoonCoinResult(long Balance, long Awarded, bool Applied);
+public readonly record struct LagoonCoinResult(long Balance, long Awarded, bool Applied)
+{
+    public int BoostyMonth { get; init; }
+}
 public readonly record struct LagoonCoinTransfer(long SenderBalance, long RecipientBalance, bool Applied);
 
 public sealed class InsufficientLagoonCoinsException : InvalidOperationException

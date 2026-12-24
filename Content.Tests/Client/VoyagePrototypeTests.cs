@@ -1,6 +1,8 @@
 using System;
 using Content.Shared._DeepLagoon.Voyages;
 using System.Linq;
+using System.Collections.Generic;
+using Robust.Shared.Enums;
 using Content.Client._DeepLagoon.Voyages;
 using NUnit.Framework;
 
@@ -9,6 +11,79 @@ namespace Content.Tests.Client;
 [TestFixture]
 public sealed class VoyagePrototypeTests
 {
+    [Test]
+    public void CustomerPortraitsCoverTheCatalogAndNeverGiveMenLongHair()
+    {
+        var paths = new List<string>();
+        foreach (var species in new[] { "Human", "Reptilian", "Moth", "SlimePerson" })
+            foreach (var gender in new[] { "male", "female" })
+                foreach (var palette in species is "Moth" or "SlimePerson" ? new[] { "a", "b", "c", "d" } : new[] { "default" })
+                {
+                    paths.Add(VoyageCustomers.PartsRoot + species + "/" + gender + "/" + palette + "/base/head.png");
+                    foreach (var hair in gender == "male" ? new[] { "short" } : new[] { "short", "long", "ponytail" })
+                        paths.Add(VoyageCustomers.PartsRoot + species + "/" + gender + "/" + palette + "/hair/" + hair + ".png");
+                }
+        var catalog = new VoyagePortraitCatalog(paths);
+        var portraits = new HashSet<string>();
+        for (var index = 0; index < 8192; index++)
+        {
+            var id = "customer-order-" + index;
+            var appearance = VoyageCustomers.Appearance(id, catalog);
+            Assert.That(VoyageCustomers.Appearance(id, catalog), Is.EqualTo(appearance));
+            Assert.That(appearance.Species, Is.AnyOf("Human", "Reptilian", "Moth", "SlimePerson"));
+            if (appearance.Gender == Gender.Male)
+                Assert.That(appearance.Portrait, Does.Contain("|hair=short"));
+            foreach (var emotion in new[] { "calm", "bored", "irritated" }) portraits.Add(VoyageCustomers.WithEmotion(appearance.Portrait, emotion));
+        }
+        Assert.That(portraits, Has.Count.EqualTo(120), "All four species, both genders, emotions, allowed hair and color variants are reachable.");
+    }
+
+    [Test]
+    public void OneAddedPngExtendsOnlyTheNextCatalogAndMissingExpressionsFallBackToCalm()
+    {
+        var root = VoyageCustomers.PartsRoot + "Human/female/default/";
+        var files = new List<string> { root + "base/head.png", root + "hair/short.png", root + "eyes/calm/default.png" };
+        var previous = new VoyagePortraitCatalog(files);
+        var recipe = previous.Appearance("stable-customer").Portrait;
+        files.Add(root + "hair/new-style.png");
+        files.Add(root + "../bad/evil.png");
+        var next = new VoyagePortraitCatalog(files);
+        Assert.That(previous.Variants("Human/female/default", "hair"), Is.EqualTo(new[] { "short" }));
+        Assert.That(next.Variants("Human/female/default", "hair"), Is.EquivalentTo(new[] { "short", "new-style" }));
+        Assert.That(next.Resolve(recipe), Is.EqualTo(previous.Resolve(recipe)), "An existing recipe keeps its selected component IDs.");
+        Assert.That(next.Resolve(VoyageCustomers.WithEmotion(recipe, "irritated")), Does.Contain(root + "eyes/calm/default.png"));
+        Assert.That(next.Resolve(recipe + "|accessories=../../bad"), Does.Not.Contain("evil"));
+    }
+
+    [Test]
+    public void OrderDescriptionsSurviveSnapshotsAndRefreshWithoutChangingTheReward()
+    {
+        var model = new VoyageRouteModel();
+        var snapshot = new VoyageSnapshot
+        {
+            Origin = "Колосс", Known = ["helios"],
+            Orders = [new("order", "helios", "NT-1", "FoodBurgerPlain", 3, 4500, "Заказчик", "Бургеры ×3",
+                "Полное описание заказа.", "Краткое описание.", "Припасы для столовой", "Еда и напитки", new("Марта Соколова", "human/female/short-calm-0"))]
+        };
+        model.Apply(snapshot);
+        var order = model.System("helios").Orders.Single();
+        Assert.That(order.Description, Is.EqualTo("Полное описание заказа."));
+        Assert.That(order.Summary, Is.EqualTo("Краткое описание."));
+        Assert.That(order.Title, Is.EqualTo("Припасы для столовой"));
+        Assert.That(order.Category, Is.EqualTo("Еда и напитки"));
+        Assert.That(order.Customer, Is.EqualTo(snapshot.Orders[0].Customer));
+        var revision = model.Revision;
+        snapshot.Clock++;
+        model.Apply(snapshot);
+        Assert.That(model.Revision, Is.EqualTo(revision), "Clock-only updates must preserve card controls.");
+        snapshot.Orders[0] = snapshot.Orders[0] with { Description = "Уточнённые условия.", Summary = "Уточнение." };
+        model.Apply(snapshot);
+        order = model.System("helios").Orders.Single();
+        Assert.That(order.Description, Is.EqualTo("Уточнённые условия."));
+        Assert.That(order.Summary, Is.EqualTo("Уточнение."));
+        Assert.That(order.Reward, Is.EqualTo(4500));
+        Assert.That(order.Quantity, Is.EqualTo(3));
+    }
     [TestCase(0)]
     [TestCase(213)]
     [TestCase(932941)]

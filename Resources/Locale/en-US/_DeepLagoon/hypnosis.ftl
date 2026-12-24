@@ -1,0 +1,13 @@
+dl-hypno-settings = Configure hypnotic goggles
+dl-hypno-hue = Screen effect color
+dl-hypno-violet = Violet
+dl-hypno-pink = Pink
+dl-hypno-navy = Navy blue
+dl-hypno-turquoise = Turquoise
+dl-hypno-phrase = Suggestion (up to { $max } characters)
+dl-hypno-empty = Leave blank to disable the suggestion
+dl-hypno-save = Save
+dl-hypno-alert = Hypnosis
+dl-hypno-ooc-escape = OOC escape
+dl-hypno-refusal = For some reason, you don't want to take these goggles off.
+dl-hypno-alert-description = Your character must follow this suggestion while the goggles are active.

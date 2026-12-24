@@ -234,7 +234,7 @@ public sealed class PersonalStorageTests
         var purchase = Guid.NewGuid(); var expand = Guid.NewGuid();
         await Purchase(purchase); await Purchase(purchase);
         for (var i = 0; i < 2; i++)
-        { await using var db = Db(); Assert.That((await PersonalStorageOperations.Expand(db, "test", _run, _user, expand)).Capacity, Is.EqualTo(60)); }
+        { await using var db = Db(); Assert.That((await PersonalStorageOperations.Expand(db, "test", _run, _user, expand)).Capacity, Is.EqualTo(110)); }
         await using var read = Db();
         Assert.Multiple(() =>
         {
@@ -245,14 +245,35 @@ public sealed class PersonalStorageTests
     }
 
     [Test]
+    public async Task LegacyCapacityIsRecomputedWithoutLosingPurchasedSlotsOrContents()
+    {
+        await Purchase();
+        await using (var db = Db()) await PersonalStorageOperations.Expand(db, "test", _run, _user, Guid.NewGuid());
+        var snapshot = Item();
+        snapshot = snapshot with { Item = snapshot.Item with { Contents = [new("Crowbar", "Nested crowbar", 1)] } };
+        await Deposit(snapshot);
+        await using (var db = Db())
+        {
+            var row = await db.LagoonEconomyRecords.SingleAsync(r => r.Id == "personal-v1:test:owner:" + _user.ToString("N"));
+            var account = System.Text.Json.JsonSerializer.Deserialize<PersonalStorageAccount>(row.Data)!;
+            row.Data = System.Text.Json.JsonSerializer.Serialize(account with { Capacity = 60 });
+            await db.SaveChangesAsync();
+        }
+        var restored = await Account();
+        Assert.That(restored.Capacity, Is.EqualTo(110));
+        Assert.That(restored.Catalog.Single().Id, Is.EqualTo(snapshot.Item.Id));
+        Assert.That(restored.Catalog.Single().Contents!.Single().Name, Is.EqualTo("Nested crowbar"));
+    }
+
+    [Test]
     public async Task FailedExpansionRollsBackReceiptAndCanRetryWithSameRequest()
     {
         await Purchase(); var request = Guid.NewGuid();
         await using (var db = Db()) await db.Preference.ExecuteUpdateAsync(s => s.SetProperty(p => p.LagoonCoins, 0));
         await using (var db = Db()) Assert.ThrowsAsync<InsufficientLagoonCoinsException>(() => PersonalStorageOperations.Expand(db, "test", _run, _user, request));
-        Assert.That((await Account()).Capacity, Is.EqualTo(50));
+        Assert.That((await Account()).Capacity, Is.EqualTo(100));
         await using (var db = Db()) await db.Preference.ExecuteUpdateAsync(s => s.SetProperty(p => p.LagoonCoins, 5));
-        await using (var db = Db()) Assert.That((await PersonalStorageOperations.Expand(db, "test", _run, _user, request)).Capacity, Is.EqualTo(60));
+        await using (var db = Db()) Assert.That((await PersonalStorageOperations.Expand(db, "test", _run, _user, request)).Capacity, Is.EqualTo(110));
     }
 
     [Test]
@@ -268,7 +289,7 @@ public sealed class PersonalStorageTests
         {
             Assert.That(restored.Purchased, Is.True);
             Assert.That(restored.CrashVoucher, Is.True);
-            Assert.That(restored.Capacity, Is.EqualTo(60));
+            Assert.That(restored.Capacity, Is.EqualTo(110));
             Assert.That(restored.Catalog.Single().State, Is.EqualTo("stored"));
             Assert.That(restored.Catalog.Single().Claim, Is.EqualTo(Guid.Empty));
         });
@@ -292,7 +313,7 @@ public sealed class PersonalStorageTests
         {
             Assert.That(reset.Purchased, Is.True);
             Assert.That(reset.CrashVoucher, Is.True);
-            Assert.That(reset.Capacity, Is.EqualTo(60), "LC-purchased capacity is permanent across clean rounds");
+            Assert.That(reset.Capacity, Is.EqualTo(110), "LC-purchased capacity is permanent across clean rounds");
             Assert.That(reset.Catalog.Single().Id, Is.EqualTo(item.Item.Id));
             Assert.That(reset.Epoch, Is.EqualTo(0), "An unissued crash claim must retain the epoch owning its snapshots.");
             Assert.That(reset.RecoveryOrigin, Is.EqualTo(original));
@@ -492,7 +513,7 @@ public sealed class PersonalStorageTests
             Assert.That(await db.LagoonEconomyRecords.AnyAsync(r => r.Id.Contains(":upgrades:")), Is.True);
         }
         await Crash();
-        Assert.That((await Account()).Capacity, Is.EqualTo(60));
+        Assert.That((await Account()).Capacity, Is.EqualTo(110));
         Assert.That((await Account()).Catalog, Is.Empty);
     }
 

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "BlueMoon-Station and upstream contributors. Original smoke state from https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/d3809f95537a5c7dcaa1512f5aff16b216980bd0/icons/effects/effects.dmi. Converted to RSI by regrouping frames by direction.",
+  "states": [
+    {
+      "name": "smoke",
+      "directions": 4,
+      "delays": [
+        [
+          0.3,
+          0.3,
+          0.3,
+          0.3
+        ],
+        [
+          0.3,
+          0.3,
+          0.3,
+          0.3
+        ],
+        [
+          0.3,
+          0.3,
+          0.3,
+          0.3
+        ],
+        [
+          0.3,
+          0.3,
+          0.3,
+          0.3
+        ]
+      ]
+    }
+  ]
+}

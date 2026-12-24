@@ -1,0 +1,108 @@
+# A separate requirement keeps a holiday sword order from accepting VT-7 firearms.
+- type: cargoBounty
+  id: DLEnergySwordBounty
+  voyageCategory: security
+  voyageMinimumReward: 100000
+  reward: 35000
+  rewardSuffix: spesso
+  description: dl-voyage-sword-requirement
+  stories: [sword-garland, sword-combat]
+  idPrefix: DL
+  entries:
+  - name: dl-voyage-sword-item
+    amount: 1
+    whitelist:
+      tags:
+      - EnergySword
+
+- type: cargoBounty
+  id: DLMedicalSuppliesBounty
+  voyageCategory: medical
+  reward: 4620
+  rewardSuffix: spesso
+  voyageAccount: Medical
+  description: dl-story-medical-requirement
+  stories: [medical-training, medical-reserve, medical-emergency]
+  idPrefix: MED
+  entries:
+  - name: dl-story-bandages
+    amount: 16
+    whitelist:
+      tags: [Brutepack]
+  - name: dl-story-ointment
+    amount: 15
+    whitelist:
+      tags: [Ointment]
+
+- type: cargoBounty
+  id: DLEngineeringBoardsBounty
+  voyageCategory: industrial
+  reward: 6000
+  rewardSuffix: spesso
+  voyageAccount: Mieyo
+  description: dl-story-engineering-requirement
+  stories: [engineering-hobby, engineering-service, engineering-outage]
+  idPrefix: ENG
+  entries:
+  - name: dl-story-apc-boards
+    amount: 3
+    whitelist:
+      components: [ApcElectronics]
+  - name: dl-story-airalarm-boards
+    amount: 2
+    whitelist:
+      tags: [AirAlarmElectronics]
+
+- type: cargoBounty
+  id: DLOxygenBounty
+  voyageCategory: gases
+  reward: 4500
+  rewardSuffix: spesso
+  voyageAccount: Mieyo
+  description: dl-story-gas-requirement
+  stories: [gas-training, gas-reserve, gas-leak]
+  idPrefix: ATM
+  entries:
+  - name: dl-story-oxygen-tanks
+    amount: 3
+    requiredGas: Oxygen
+    minimumGasMoles: 3.5
+    minimumGasPurity: 0.95
+    whitelist:
+      components: [GasTank]
+
+- type: cargoBounty
+  id: DLRobotSensorsBounty
+  voyageCategory: robotics
+  reward: 6000
+  rewardSuffix: spesso
+  voyageAccount: Mieyo
+  description: dl-story-robotics-requirement
+  stories: [robotics-club, robotics-service, robotics-rescue]
+  idPrefix: ROB
+  entries:
+  - name: dl-story-proximity-sensors
+    amount: 8
+    whitelist:
+      tags: [ProximitySensor]
+
+- type: cargoBounty
+  id: DLConstructionMaterialsBounty
+  voyageCategory: materials
+  reward: 8000
+  rewardSuffix: spesso
+  voyageAccount: Mieyo
+  description: dl-story-materials-requirement
+  stories: [materials-decoration, materials-workshop, materials-breach]
+  idPrefix: MAT
+  entries:
+  - name: dl-story-steel
+    amount: 50
+    requiredStack: Steel
+    whitelist:
+      components: [Stack]
+  - name: dl-story-glass
+    amount: 30
+    requiredStack: Glass
+    whitelist:
+      components: [Stack]

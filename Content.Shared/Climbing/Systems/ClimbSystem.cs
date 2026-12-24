@@ -53,6 +53,7 @@ public sealed partial class ClimbSystem : VirtualController
     public override void Initialize()
     {
         base.Initialize();
+        InitializeTables();
 
         _climbableQuery = GetEntityQuery<ClimbableComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
@@ -155,6 +156,13 @@ public sealed partial class ClimbSystem : VirtualController
         if (TryComp(args.Dragged, out ClimbingComponent? climbing) && climbing.IsClimbing)
             return;
 
+        if (args.User == args.Dragged && component.IsTable)
+        {
+            args.CanDrop = CanClimbTable(args.User, uid, component);
+            args.Handled = true;
+            return;
+        }
+
         var canVault = args.User == args.Dragged
             ? CanVault(component, args.User, uid, out _)
             : CanVault(component, args.User, args.Dragged, uid, out _);
@@ -171,6 +179,13 @@ public sealed partial class ClimbSystem : VirtualController
     {
         if (args.Handled)
             return;
+
+        if (args.User == args.Dragged && component.IsTable)
+        {
+            args.Handled = true;
+            TryClimbTable(args.User, uid, component);
+            return;
+        }
 
         // Goobstation - DragnDrop climbing fix after GoobDragDropSystem
         args.Handled = TryClimb(args.User, args.Dragged, uid, out _, component);
@@ -427,7 +442,7 @@ public sealed partial class ClimbSystem : VirtualController
     /// <param name="user">The entity that wants to vault</param>
     /// <param name="target">The object that is being vaulted</param>
     /// <param name="reason">The reason why it cant be dropped</param>
-    public bool CanVault(ClimbableComponent component, EntityUid user, EntityUid target, out string reason)
+    public bool CanVault(ClimbableComponent component, EntityUid user, EntityUid target, out string reason, bool tableClimb = false)
     {
         if (!component.Vaultable)
         {
@@ -435,7 +450,7 @@ public sealed partial class ClimbSystem : VirtualController
             return false;
         }
 
-        if (!_actionBlockerSystem.CanInteract(user, target))
+        if (!_actionBlockerSystem.CanInteract(user, target, tableClimb && component.IsTable))
         {
             reason = Loc.GetString("comp-climbable-cant-interact");
             return false;
@@ -519,12 +534,13 @@ public sealed partial class ClimbSystem : VirtualController
 
     private void OnGlassClimbed(EntityUid uid, GlassTableComponent component, ref ClimbedOnEvent args)
     {
-        if (TryComp<PhysicsComponent>(args.Climber, out var physics) && physics.Mass <= component.MassLimit)
+        if (EntityManager.IsQueuedForDeletion(uid) || !WouldShatter(args.Climber, component))
             return;
 
         _damageableSystem.TryChangeDamage(args.Climber, component.ClimberDamage, origin: args.Climber);
         _damageableSystem.TryChangeDamage(uid, component.TableDamage, origin: args.Climber);
-        _stunSystem.TryParalyze(args.Climber, TimeSpan.FromSeconds(component.StunTime), true);
+        _stunSystem.TryKnockdown(args.Climber, TimeSpan.FromSeconds(10), true);
+        _stunSystem.TryStun(args.Climber, TimeSpan.FromSeconds(component.StunTime), true);
 
         // Not shown to the user, since they already get a 'you climb on the glass table' popup
         _popupSystem.PopupEntity(

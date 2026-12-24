@@ -18,6 +18,8 @@ using Content.Shared.Popups;
 using Content.Shared.Power;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Power.Components;
+using Content.Shared.Projectiles;
+using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Verbs;
@@ -75,7 +77,7 @@ public sealed partial class MechSystem : SharedMechSystem
         SubscribeLocalEvent<MechFuelCellComponent, EmpPulseEvent>(OnFuelCellPulse);
         SubscribeLocalEvent<MechComponent, MechEquipmentRemoveMessage>(OnRemoveEquipmentMessage);
         SubscribeLocalEvent<MechComponent, MechEquipmentSelectMessage>(OnSelectEquipmentMessage);
-        SubscribeLocalEvent<MechSpaceFlightComponent, MechRadarFireMessage>(OnMechRadarFire);
+        SubscribeLocalEvent<MechRadarComponent, MechRadarFireMessage>(OnMechRadarFire);
         SubscribeLocalEvent<MechComponent, RefreshMovementSpeedModifiersEvent>(OnMechRefreshMovementSpeed); // Mono
 
 
@@ -84,6 +86,7 @@ public sealed partial class MechSystem : SharedMechSystem
         SubscribeLocalEvent<MechPilotComponent, ExhaleLocationEvent>(OnExhale);
         SubscribeLocalEvent<MechPilotComponent, AtmosExposedGetAirEvent>(OnExpose);
         SubscribeLocalEvent<MechPilotComponent, MobStateChangedEvent>(OnPilotMobStateChanged);
+        SubscribeLocalEvent<MechPilotComponent, BeforeDamageChangedEvent>(OnPilotBeforeDamage);
         SubscribeLocalEvent<MechPilotComponent, ComponentShutdown>(OnPilotShutdown);
         SubscribeLocalEvent<MechPilotComponent, PlayerDetachedEvent>(OnPilotDetached);
 
@@ -295,16 +298,7 @@ public sealed partial class MechSystem : SharedMechSystem
     private void OnDamageChanged(EntityUid uid, MechComponent component, DamageChangedEvent args)
     {
         var integrity = component.MaxIntegrity - args.Damageable.TotalDamage;
-        var pilot = component.PilotSlot.ContainedEntity;
         SetIntegrity(uid, integrity, component);
-
-        if (args.DamageIncreased &&
-            args.DamageDelta != null &&
-            pilot != null)
-        {
-            var damage = args.DamageDelta * component.MechToPilotDamageMultiplier;
-            _damageable.TryChangeDamage(pilot, damage);
-        }
     }
 
     private void OnPilotMobStateChanged(EntityUid uid, MechPilotComponent component, MobStateChangedEvent args)
@@ -314,6 +308,15 @@ public sealed partial class MechSystem : SharedMechSystem
             return;
 
         TryEject(component.Mech, pilot: uid);
+    }
+
+    private void OnPilotBeforeDamage(Entity<MechPilotComponent> pilot, ref BeforeDamageChangedEvent args)
+    {
+        if ((args.OriginFlag == DamageableSystem.DamageOriginFlag.Explosion
+                || HasComp<ProjectileComponent>(args.Tool) || HasComp<HitscanBasicDamageComponent>(args.Tool))
+            && args.Damage.AnyPositive() && TryComp<MechComponent>(pilot.Comp.Mech, out var mech)
+            && !mech.Broken && mech.PilotSlot.ContainedEntity == pilot.Owner)
+            args.Cancelled = true;
     }
 
     private void OnPilotShutdown(EntityUid uid, MechPilotComponent component, ComponentShutdown args)

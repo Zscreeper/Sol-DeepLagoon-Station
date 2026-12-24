@@ -32,6 +32,7 @@ public sealed partial class MoverController
     private bool _movementBranchDiagnostics;
     private MoverBranchCounts _movementBranchTotal;
     private long _movementBranchSamples;
+    private long _fastSleepingSamples;
     private readonly Content.Server._DeepLagoon.Diagnostics.PerformanceLogWriter _movementLogWriter = new();
 
     private void WriteMovementWarning(string message) => _movementLogWriter.Write(Log, message, LogLevel.Warning, () => _movementDiagnostics);
@@ -68,6 +69,7 @@ public sealed partial class MoverController
         _movementMaxShuttles = _movementMaxActiveShuttles = _movementMaxShuttleSources = 0;
         _movementBranchTotal = default;
         _movementBranchSamples = 0;
+        _fastSleepingSamples = 0;
     }
 
     private bool BeginMovementTiming()
@@ -150,6 +152,7 @@ public sealed partial class MoverController
                 // The bounded writer permits one pending info message per producer.
                 // Keep both summaries in that message so neither can displace the other.
                 branchSuffix = $" Mover branches: ticks={_movementTicks} captured_substeps={_movementBranchSamples} entered={b.Entered} relay={b.Relay} relay_missing={b.RelayMissing} no_transform={b.NoTransform} cannot_move={b.CannotMove} no_physics={b.NoPhysics} pulled={b.Pulled} air_blocked={b.AirBlocked} air_weightless_no_controls={b.AirWeightless} prepared={b.Prepared} queued={b.Queued} serial={b.Serial} prepared_contained={b.Contained} prepared_asleep={b.Asleep} prepared_noncollidable={b.NonCollidable} prepared_zero_wish={b.ZeroWish} prepared_actors={b.Actors} prepared_active_npcs={b.ActiveNpcs} prepared_brains={b.Brains}";
+                branchSuffix += $" sleeping_idle_fast={_fastSleepingSamples}";
             }
             WriteMovementInfo($"Mover summary: end_tick={tick} window_s={(end - _movementWindow) / (double)Stopwatch.Frequency:F1} ticks={_movementTicks} substeps={_movementSamples} substeps_per_tick={_movementSamples / (double)_movementTicks:F2} avg_ms_per_tick={_movementTotal.Total * scale:F3} max_substep_ms={_movementMax * MovementMs:F3} collect_ms_per_tick={_movementTotal.Collect * scale:F3} mob_prepare_or_serial_ms_per_tick={_movementTotal.Mob * scale:F3} batch_calc_ms_per_tick={_movementTotal.Calculate * scale:F3} batch_apply_ms_per_tick={_movementTotal.Apply * scale:F3} batch_other_ms_per_tick={_movementTotal.ParallelOther * scale:F3} pilots_ms_per_tick={_movementTotal.Pilots * scale:F3} shuttles_ms_per_tick={_movementTotal.Shuttles * scale:F3} shuttle_input_handlers_ms_per_tick={_movementTotal.ShuttleInputHandlers * scale:F3} shuttle_apply_ms_per_tick={_movementTotal.ShuttleApply * scale:F3} shuttle_other_ms_per_tick={_movementTotal.ShuttleOther * scale:F3} shuttles_max={_movementMaxShuttles} active_shuttles_max={_movementMaxActiveShuttles} shuttle_sources_max={_movementMaxShuttleSources} shuttle_sources_per_tick={_movementTotal.ShuttleSources / (double)_movementTicks:F2} active_shuttle_sources_per_tick={_movementTotal.ActiveShuttleSources / (double)_movementTicks:F2} movers_max={_movementMaxMovers} parallel_max={_movementMaxParallel}{branchSuffix} sleeping_idle={_movementBranchTotal.SleepingIdle}");
         }
@@ -159,6 +162,7 @@ public sealed partial class MoverController
         _movementMaxShuttles = _movementMaxActiveShuttles = _movementMaxShuttleSources = 0;
         _movementBranchTotal = default;
         _movementBranchSamples = 0;
+        _fastSleepingSamples = 0;
         _movementWindow = end;
         _movementNextSummary = end + _movementSummaryPeriod;
     }

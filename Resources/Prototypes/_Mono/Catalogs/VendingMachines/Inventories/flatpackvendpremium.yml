@@ -2,6 +2,11 @@
   id: FlatpackVendPremiumInventory
   startingInventory:
     ExpeditionUpgradeKit: 4294967295 # LC purchase, never a random/free eject
+    DLPhotoCamera: 4294967295
+    DLVideoCamera: 4294967295 # LC purchase
+    DLDigitalCamera: 4294967295 # LC purchase
+    DLDigitalCameraTripod: 4294967295
+    DLLagoonLaptop: 4294967295
     #ShuttleGunKineticFlatpack: 4294967295 # Infinite
     OreProcessorFlatpack: 4294967295 # Infinite
     OreMagnetFlatpack: 4294967295 # Infinite

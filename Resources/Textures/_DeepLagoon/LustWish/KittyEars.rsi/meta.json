@@ -11,7 +11,44 @@
       "name": "icon"
     },
     {
+      "name": "trim-icon"
+    },
+    {
       "name": "equipped-HELMET",
+      "directions": 4,
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "trim-equipped-HELMET",
       "directions": 4,
       "delays": [
         [

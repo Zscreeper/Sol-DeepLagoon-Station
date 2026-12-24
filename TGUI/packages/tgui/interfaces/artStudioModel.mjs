@@ -112,7 +112,7 @@ export function brushSegment(ctx, a, b, options) {
 }
 
 // Keep coverage for a complete gesture. Overlapping segments must not compound opacity.
-export const beginStroke = (ctx, base) => ({ ctx, base, paint: surface(), scratch: surface() });
+export const beginStroke = (ctx, base, selection = null) => ({ ctx, base, selection, paint: surface(), scratch: surface() });
 export function extendStroke(stroke, a, b, options, fromPressure = 1, toPressure = 1) {
   const { size, flow, shape, erase, mask, pressureSize, pressureOpacity } = options;
   const color = mask ? erase ? '#ffffff' : '#000000' : options.color;
@@ -126,7 +126,21 @@ export function extendStroke(stroke, a, b, options, fromPressure = 1, toPressure
   if (width <= 0 || height <= 0) return;
   const scratch = stroke.scratch.getContext('2d', { willReadFrequently: true });
   scratch.clearRect(x, y, width, height);
-  if (shape === 'round') {
+  if (options.pixel) {
+    // Integer square stamps, connected at every crossed pixel. No subpixel edges.
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))));
+    const coverage = scratch.createImageData(width, height), rgb = [1, 3, 5].map(n => parseInt(color.slice(n, n + 2), 16));
+    for (let n = 0; n <= steps; n++) {
+      const t = n / steps, diameter = Math.max(1, Math.round((ra + (rb - ra) * t) * 2));
+      const left = Math.floor(a.x + (b.x - a.x) * t) - Math.floor(diameter / 2), top = Math.floor(a.y + (b.y - a.y) * t) - Math.floor(diameter / 2), alpha = Math.round((fromAlpha + (toAlpha - fromAlpha) * t) * 255);
+      for (let yy = Math.max(y, top); yy < Math.min(y + height, top + diameter); yy++) for (let xx = Math.max(x, left); xx < Math.min(x + width, left + diameter); xx++) {
+        const i = ((yy - y) * width + xx - x) * 4;
+        if (coverage.data[i + 3] >= alpha) continue;
+        coverage.data[i] = rgb[0]; coverage.data[i + 1] = rgb[1]; coverage.data[i + 2] = rgb[2]; coverage.data[i + 3] = alpha;
+      }
+    }
+    scratch.putImageData(coverage, x, y);
+  } else if (shape === 'round') {
     const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
     const rgb = [1, 3, 5].map(n => parseInt(color.slice(n, n + 2), 16));
     if (distance > .01 && fromAlpha !== toAlpha) {
@@ -144,7 +158,13 @@ export function extendStroke(stroke, a, b, options, fromPressure = 1, toPressure
     scratch.moveTo(a.x + ra, a.y); scratch.arc(a.x, a.y, ra, 0, Math.PI * 2);
     scratch.moveTo(b.x + rb, b.y); scratch.arc(b.x, b.y, rb, 0, Math.PI * 2);
     scratch.fill();
-  } else brushSegment(scratch, a, b, { ...options, color, mask: false, erase: false, size: rb * 2, flow: toAlpha });
+  } else {
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, Math.min(ra, rb) * .24)));
+    for (let n = 1; n <= steps; n++) {
+      const t = n / steps, p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      brushSegment(scratch, p, p, { ...options, color, mask: false, erase: false, size: (ra + (rb - ra) * t) * 2, flow: fromAlpha + (toAlpha - fromAlpha) * t });
+    }
+  }
   const paint = stroke.paint.getContext('2d', { willReadFrequently: true });
   const previous = paint.getImageData(x, y, width, height), next = scratch.getImageData(x, y, width, height);
   for (let i = 0; i < previous.data.length; i += 4) {
@@ -155,6 +175,9 @@ export function extendStroke(stroke, a, b, options, fromPressure = 1, toPressure
   paint.putImageData(previous, x, y);
   const ctx = stroke.ctx;
   ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  if (stroke.selection) {
+    ctx.beginPath(); stroke.selection.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
+  }
   ctx.clearRect(x, y, width, height);
   ctx.drawImage(stroke.base, x, y, width, height, x, y, width, height);
   ctx.globalCompositeOperation = erase && !mask ? 'destination-out' : 'source-over'; ctx.globalAlpha = flow;

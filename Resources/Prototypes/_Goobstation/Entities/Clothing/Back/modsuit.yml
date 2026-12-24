@@ -28,6 +28,7 @@
       toggleable-clothing: !type:Container
       cell_slot: !type:ContainerSlot
       core-container: !type:ContainerSlot
+      mod-modules: !type:Container {}
   - type: UserInterface
     interfaces:
       enum.ModRadialKey.Key:
@@ -73,8 +74,7 @@
   - type: SealableClothingControl
     sealAction: null
     allowPartialActivation: true
-    partSealingTime: 0.9
-    finalSealingTime: 0.9
+    partSealingTime: 0.65
   - type: SealableClothingRequiresPower
   - type: SealableClothingVisuals
     spriteLayer: sealed
@@ -106,6 +106,7 @@
       toggleable-clothing: !type:Container
       cell_slot: !type:ContainerSlot
       core-container: !type:ContainerSlot
+      mod-modules: !type:Container {}
   - type: UserInterface
     interfaces:
       enum.StorageUiKey.Key:

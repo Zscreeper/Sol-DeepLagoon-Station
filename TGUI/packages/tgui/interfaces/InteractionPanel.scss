@@ -70,8 +70,8 @@
   &__customTools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: #9db4c1; flex-shrink: 0; }
   &__customScroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-  fieldset > label { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; color: #adbfca; font-size: 11px; }
-  fieldset input, fieldset .EmbeddedSelect { width: 100%; font-size: 13px; color: #e0e9ee; }
+  &__custom fieldset > label { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; color: #adbfca; font-size: 11px; }
+  &__custom fieldset input, &__custom fieldset .EmbeddedSelect { width: 100%; font-size: 13px; color: #e0e9ee; }
   &__flags { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 8px 0; }
   &__flags label { display: flex; align-items: center; gap: 5px; font-size: 12px; }
   &__flags input { width: auto; accent-color: var(--ip-accent); }
@@ -116,6 +116,22 @@
   input { flex: 1 1 90px; width: 0; padding: 0; accent-color: var(--ip-accent); }
   input:disabled { opacity: .45; }
   output { min-width: 40px; text-align: right; }
+}
+.InteractionPanel__settingsMenu {
+  display: flex; flex-direction: column; gap: 10px;
+  button { padding: 12px 10px; text-align: left; white-space: normal; }
+}
+.InteractionPanel__settingsHint, .InteractionPanel__settingsStatus {
+  color: #a6bdc9; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.InteractionPanel__settingsStatus { margin: 8px 0; }
+.InteractionPanel__sizePart {
+  border: 1px solid #37515e; border-radius: 4px; padding: 10px; margin: 10px 0;
+  small { display: block; color: #a6bdc9; margin-top: 5px; }
+  label { flex-wrap: nowrap; }
+  label > span { flex: 1; min-width: 0; }
+  input { width: 68px; min-width: 0; }
+  output { width: 55px; overflow-wrap: anywhere; color: #a6bdc9; }
 }
  .InteractionPanel__gear { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
  .InteractionPanel__gearControls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

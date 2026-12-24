@@ -1,0 +1,17 @@
+- type: shader
+  id: DLHypnoVision
+  kind: source
+  path: /Textures/_DeepLagoon/Shaders/hypno_vision.swsl
+
+- type: shader
+  id: DLHypnoLensDye
+  kind: source
+  path: /Textures/_DeepLagoon/Shaders/hypno_lens_dye.swsl
+
+- type: alert
+  id: DLLustWishHypnosis
+  icons:
+  - sprite: /Textures/_DeepLagoon/LustWish/HypnoGlasses.rsi
+    state: icon
+  name: dl-hypno-alert
+  description: dl-hypno-alert-description

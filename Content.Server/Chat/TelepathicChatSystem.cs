@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Server.Chat.Managers;
@@ -24,6 +25,7 @@ namespace Content.Server.Chat;
 /// </summary>
 public sealed partial class TelepathicChatSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IAdminManager _adminManager = default!;
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private IRobustRandom _random = default!;
@@ -106,6 +108,8 @@ public sealed partial class TelepathicChatSystem : EntitySystem
         adminMessageWrap = Loc.GetString("chat-manager-send-telepathic-chat-wrap-message-admin",
             ("source", source), ("message", message));
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Chat, source, detail: $"Телепатия · {message}");
         _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Telepathic chat from {ToPrettyString(source):Player}: {message}");
 
         _chatManager.ChatMessageToMany(ChatChannel.Telepathic, message, messageWrap, source, hideChat, true, clients.normal.Where(channel => !admins.Contains(channel)).ToList(), Color.PaleVioletRed);

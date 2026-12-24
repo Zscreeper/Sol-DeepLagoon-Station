@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Globalization;
 using System.Linq;
 using Content.Server._DeepLagoon.Currency;
@@ -31,6 +32,7 @@ namespace Content.Server._DeepLagoon.PaymentTerminal;
 
 public sealed partial class PaymentTerminalSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IServerDbManager _db = default!;
     [Dependency] private BankSystem _bank = default!;
     [Dependency] private ExchangeSystem _exchange = default!;
@@ -50,9 +52,11 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
     private readonly Dictionary<EntityUid, HashSet<EntityUid>> _viewers = new();
     private readonly Dictionary<Guid, PaymentJob> _jobs = new();
     private TimeSpan _nextPrint;
-    private sealed class PaymentJob(EntityUid terminal, TerminalPaymentRequest request)
+    private sealed class PaymentJob(EntityUid terminal, TerminalPaymentRequest request, EntityUid payer, long link)
     {
         public readonly EntityUid Terminal = terminal;
+        public readonly EntityUid Payer = payer;
+        public readonly long Link = link;
         public readonly TerminalPaymentRequest Request = request;
         public bool Running;
         public TimeSpan RetryAt;
@@ -90,9 +94,10 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
     private bool Owner(PaymentTerminalComponent comp, BankCharacterComponent identity)
         => comp.Owner == identity.User && comp.OwnerProfile == identity.Profile;
 
-    private bool Controls(EntityUid uid, PaymentTerminalComponent comp, EntityUid actor, BankCharacterComponent identity)
+    private bool Controls(EntityUid uid, PaymentTerminalComponent comp, EntityUid actor, BankCharacterComponent identity, string name)
     {
-        if (comp.Account == SectorBankAccount.Invalid) return Owner(comp, identity);
+        if (comp.Hotel != ReservedTerminalMode.None) return HotelAccess(actor, name);
+        if (comp.Personal) return Owner(comp, identity);
         var company = comp.Account switch
         {
             SectorBankAccount.Frontier or SectorBankAccount.Medical => "Colonial",
@@ -106,7 +111,9 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
             HasComp<AccessReaderComponent>(uid) && _access.IsAllowed(actor, uid);
     }
 
-    private string Recipient(PaymentTerminalComponent comp) => comp.Account == SectorBankAccount.Invalid
+    private string Recipient(PaymentTerminalComponent comp) => comp.Hotel != ReservedTerminalMode.None
+        ? Loc.GetString("dl-terminal-reserved-hotel")
+        : comp.Personal
         ? comp.Owner == Guid.Empty ? Loc.GetString("dl-terminal-unbound") : comp.OwnerName
         : Loc.GetString("ledger-tab-" + comp.Account);
 
@@ -114,12 +121,15 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
     {
         if (!_viewers.TryGetValue(uid, out var viewers)) _viewers[uid] = viewers = new();
         viewers.Add(args.Actor); Send(uid, comp, args.Actor);
+        RefreshHotelIfManager(comp, args.Actor);
     }
 
     private void OnClose(EntityUid uid, PaymentTerminalComponent comp, BoundUIClosedEvent args)
     {
-        if (_viewers.TryGetValue(uid, out var viewers)) viewers.Remove(args.Actor);
+        if (_viewers.TryGetValue(uid, out var viewers) && viewers.Remove(args.Actor) && viewers.Count == 0)
+            _viewers.Remove(uid);
         comp.Authorizations.Remove(args.Actor);
+        comp.WithdrawalTokens.Remove(args.Actor);
     }
 
     private void OnExamined(EntityUid uid, PaymentTerminalComponent comp, ExaminedEvent args)
@@ -149,11 +159,12 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
             !Identity(args.User, out _, out var identity, out var name)) return;
         args.Handled = true;
         // The card authorizes its user's character; it never exposes somebody else's bank account.
-        if (comp.Account == SectorBankAccount.Invalid && comp.Owner == Guid.Empty && comp.Invoice == null)
+        if (comp.Personal && comp.Owner == Guid.Empty && comp.Invoice == null)
         {
             comp.Owner = identity.User; comp.OwnerProfile = identity.Profile;
             comp.OwnerSlot = identity.Slot; comp.OwnerName = name; comp.Status = "bound";
             comp.OwnerBankRestricted = HasComp<IronmanComponent>(args.User);
+            _trace.Record(TraceKind.Action, args.User, uid, source: args.Used, detail: "Привязка платёжного терминала");
         }
         if (comp.Invoice is { } invoice)
             comp.Authorizations[args.User] = new(invoice.Id, identity.User, identity.Profile);
@@ -167,26 +178,45 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
         if (!Alive(actor) || !_interaction.InRangeUnobstructed(actor, uid) ||
             !_ui.IsUiOpen(uid, PaymentTerminalUiKey.Key, actor) ||
             !Identity(actor, out var session, out var identity, out var name)) return;
-        if (args.Action == "refresh") { Send(uid, comp, actor); return; }
-        if (comp.Busy) return;
+        if (args.Action == "refresh") { Send(uid, comp, actor); RefreshHotelIfManager(comp, actor); return; }
+        if (args.Action == "withdraw")
+        {
+            if (!comp.Busy && comp.Hotel == ReservedTerminalMode.Manager && HotelAccess(actor, name, true))
+                WithdrawHotelCash(uid, comp, args, identity);
+            return;
+        }
+        if (args.Action is not ("create" or "cancel" or "pay" or "unbind"))
+            return;
+        var link = _trace.NewLink();
+        void Refuse(string reason)
+        {
+            if (_trace.Enabled)
+                _trace.Record(TraceKind.Refusal, actor, uid, detail: $"Терминал · {args.Action} · {reason}",
+                    link: link, user: identity.User);
+        }
+        if (comp.Busy) { Refuse("занят"); return; }
         switch (args.Action)
         {
             case "unbind":
-                if (comp.Account != SectorBankAccount.Invalid || !Owner(comp, identity) || comp.Invoice != null) return;
+                if (!comp.Personal || !Owner(comp, identity) || comp.Invoice != null)
+                { Refuse("нет прав на отвязку или есть открытый счёт"); return; }
                 comp.Owner = Guid.Empty; comp.OwnerProfile = comp.OwnerSlot = 0; comp.OwnerName = "";
                 comp.OwnerBankRestricted = false;
                 comp.Authorizations.Clear(); comp.Status = "unbound";
                 break;
             case "cancel":
                 if (comp.Invoice is not { } cancelled || cancelled.Id != args.Invoice ||
-                    cancelled.Creator != identity.User || cancelled.CreatorProfile != identity.Profile) return;
+                    cancelled.Creator != identity.User || cancelled.CreatorProfile != identity.Profile ||
+                    comp.Hotel != ReservedTerminalMode.None && !HotelAccess(actor, name))
+                { Refuse("счёт изменился или нет прав на отмену"); return; }
                 comp.Invoice = null; comp.Authorizations.Clear(); comp.Status = "cancelled";
                 break;
             case "create":
-                if (comp.Invoice != null || !Controls(uid, comp, actor, identity) || comp.Receipts.Count >= PaymentTerminalComponent.ReceiptCapacity) return;
+                if (comp.Invoice != null || !Controls(uid, comp, actor, identity, name) || comp.Receipts.Count >= PaymentTerminalComponent.ReceiptCapacity)
+                { Refuse("счёт открыт, нет прав или очередь чеков полна"); return; }
                 if (args.Purpose is not ("service" or "contract" or "medical" or "trade") ||
                     !Parse(args.Amount, args.Currency, out var units) ||
-                    comp.Account != SectorBankAccount.Invalid && args.Currency != "spessos")
+                    !comp.Personal && args.Currency != "spessos")
                 { comp.Status = "invalid_invoice"; break; }
                 if (args.Currency == "spessos" && comp.OwnerBankRestricted)
                 { comp.Status = "bank_restricted"; break; }
@@ -202,18 +232,20 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
                         address = wallet.Address;
                     }
                     if (!Exists(uid) || comp.Deleted || !Identity(actor, out _, out var current, out _) ||
-                        current.User != identity.User || current.Profile != identity.Profile || !Controls(uid, comp, actor, current)) return;
+                        current.User != identity.User || current.Profile != identity.Profile || !Controls(uid, comp, actor, current, name))
+                    { Refuse("доступ изменился"); return; }
                     comp.Invoice = new() { Id = Guid.NewGuid(), Creator = identity.User, CreatorProfile = identity.Profile,
                         CreatorName = name, Units = units, Purpose = args.Purpose, Currency = args.Currency, RecipientAddress = address };
                     comp.Authorizations.Clear(); comp.Status = "invoice_ready";
                 }
-                catch (Exception e) { comp.Status = Known(e) ? e.Message : "unavailable"; }
+                catch (Exception e) { comp.Status = e is OverflowException ? "overflow" : Known(e) ? e.Message : "unavailable"; }
                 finally { comp.Busy = false; }
                 break;
             case "pay":
                 if (comp.Invoice is not { } payable || payable.Id != args.Invoice ||
                     !comp.Authorizations.TryGetValue(actor, out var authorization) || authorization.Invoice != payable.Id ||
-                    authorization.User != identity.User || authorization.Profile != identity.Profile) return;
+                    authorization.User != identity.User || authorization.Profile != identity.Profile)
+                { Refuse("счёт изменился или оплата не авторизована"); return; }
                 if (payable.Currency == "spessos" && (HasComp<IronmanComponent>(actor) || comp.OwnerBankRestricted))
                 { comp.Status = "bank_restricted"; break; }
                 ExchangeWalletBinding? source = null;
@@ -226,13 +258,30 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
                 { comp.Status = "unavailable"; break; }
                 var request = new TerminalPaymentRequest(payable.Id, identity.User, identity.Slot, identity.Profile,
                     comp.Owner, comp.OwnerSlot, comp.OwnerProfile,
-                    comp.Account == SectorBankAccount.Invalid ? "" : comp.Account.ToString(), payable.Currency, payable.Units,
+                    comp.Hotel != ReservedTerminalMode.None ? ExchangeOperations.ReservedHotel :
+                        comp.Personal ? "" : comp.Account.ToString(), payable.Currency, payable.Units,
                     payable.CreatorName, Recipient(comp), payable.Purpose, source?.Address ?? "", source?.Version, payable.RecipientAddress, budgetEpoch);
-                var job = new PaymentJob(uid, request);
+                var job = new PaymentJob(uid, request, actor, link);
                 if (!_jobs.TryAdd(payable.Id, job)) { comp.Status = "verifying"; break; }
                 comp.Busy = true; comp.Status = "paying";
+                if (_trace.Enabled)
+                    _trace.Record(TraceKind.Order, actor, uid, detail: $"Оплата счёта · {Format(payable.Units, payable.Currency)}",
+                        link: link, user: identity.User);
                 Process(job);
-                break;
+                if (Exists(uid)) SendAll(uid, comp);
+                return;
+        }
+        if (_trace.Enabled)
+        {
+            if (comp.Status is "cancelled" or "unbound" or "invoice_ready")
+            {
+                var info = comp.Invoice is { } created
+                    ? $"Выставлен счёт · {Format(created.Units, created.Currency)}"
+                    : comp.Status == "cancelled" ? "Счёт отменён" : "Терминал отвязан";
+                _trace.Record(TraceKind.Action, actor, uid, detail: info, link: link, user: identity.User);
+            }
+            else
+                Refuse(comp.Status);
         }
         if (Exists(uid)) SendAll(uid, comp);
     }
@@ -253,15 +302,25 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
         job.Running = true;
         try
         {
-            job.Result ??= await _db.PayTerminalAsync(job.Request);
+            if (job.Result == null)
+            {
+                job.Result = await _db.PayTerminalAsync(job.Request);
+                _exchange.LogTransfer(job.Result.Transfer, job.Terminal, "Платёжный терминал");
+            }
             if (!Complete(job, job.Result)) { job.RetryAt = _timing.RealTime + TimeSpan.FromSeconds(5); return; }
             _jobs.Remove(job.Request.Invoice);
+            if (_trace.Enabled)
+                _trace.Record(TraceKind.Payment, job.Payer, job.Terminal, link: job.Link, user: job.Request.Sender,
+                    detail: $"Счёт оплачен · {Format(job.Request.Units, job.Request.Currency)}");
         }
         catch (Exception e)
         {
             if (Known(e) && job.Result == null)
             {
                 _jobs.Remove(job.Request.Invoice);
+                if (_trace.Enabled)
+                    _trace.Record(TraceKind.Refusal, job.Payer, job.Terminal, link: job.Link, user: job.Request.Sender,
+                        detail: $"Счёт · {(e is OverflowException ? "overflow" : e.Message)}");
                 if (TryComp<PaymentTerminalComponent>(job.Terminal, out var comp))
                 { comp.Busy = false; comp.Status = e is OverflowException ? "overflow" : e.Message; SendAll(job.Terminal, comp); }
             }
@@ -280,7 +339,9 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
     private bool Complete(PaymentJob job, TerminalPaymentResult result)
     {
         var request = result.Request;
-        if (request.Organization.Length > 0 && (!_bank.TryCreditTerminalPayment(request.Invoice,
+        if (request.Organization == ExchangeOperations.ReservedHotel)
+            RefreshHotelBalance();
+        else if (request.Organization.Length > 0 && (!_bank.TryCreditTerminalPayment(request.Invoice,
                 Enum.Parse<SectorBankAccount>(request.Organization), request.Units, request.BudgetEpoch))) return false;
         // Cache/UI publication is separate from the durable receipt and must not retry the money movement.
         if (!job.Published)
@@ -346,6 +407,7 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
             if (!job.Running && _timing.RealTime >= job.RetryAt) Process(job);
         if (_timing.RealTime < _nextPrint) return;
         _nextPrint = _timing.RealTime + TimeSpan.FromSeconds(1);
+        UpdateHotelCash();
         var query = EntityQueryEnumerator<PaymentTerminalComponent>();
         while (query.MoveNext(out var uid, out var comp))
             if (comp.Receipts.Count > 0 && comp.Paper.ContainedEntities.Count > 0)
@@ -362,17 +424,29 @@ public sealed partial class PaymentTerminalSystem : EntitySystem
 
     private void Send(EntityUid uid, PaymentTerminalComponent comp, EntityUid actor)
     {
-        if (!Identity(actor, out _, out var identity, out _)) return;
+        if (!Identity(actor, out _, out var identity, out var name))
+        {
+            comp.WithdrawalTokens.Remove(actor);
+            return;
+        }
         var invoice = comp.Invoice;
+        var manager = comp.Hotel == ReservedTerminalMode.Manager && HotelAccess(actor, name, true);
+        if (!manager || comp.Busy)
+            comp.WithdrawalTokens.Remove(actor);
+        else if (!comp.WithdrawalTokens.ContainsKey(actor))
+            comp.WithdrawalTokens[actor] = Guid.NewGuid();
         _ui.ServerSendUiMessage(uid, PaymentTerminalUiKey.Key, new PaymentTerminalState
         {
-            Personal = comp.Account == SectorBankAccount.Invalid, Bound = comp.Account != SectorBankAccount.Invalid || comp.Owner != Guid.Empty,
+            Personal = comp.Personal, Bound = !comp.Personal || comp.Owner != Guid.Empty,
+            TreasuryBalance = manager ? _hotelBalance : -1,
+            WithdrawalToken = comp.WithdrawalTokens.GetValueOrDefault(actor),
             Recipient = Recipient(comp), Creator = invoice?.CreatorName ?? "", Amount = invoice == null ? "" : Format(invoice.Units, invoice.Currency),
             Currency = invoice?.Currency ?? "spessos", Purpose = invoice?.Purpose ?? "service", Wallet = invoice?.RecipientAddress ?? "",
             Invoice = invoice?.Id ?? Guid.Empty, Busy = comp.Busy, Paper = comp.Paper.ContainedEntities.Count, PendingReceipts = comp.Receipts.Count,
-            CanCreate = !comp.Busy && invoice == null && Controls(uid, comp, actor, identity) && comp.Receipts.Count < PaymentTerminalComponent.ReceiptCapacity,
-            CanCancel = !comp.Busy && invoice != null && invoice.Creator == identity.User && invoice.CreatorProfile == identity.Profile,
-            CanUnbind = !comp.Busy && comp.Account == SectorBankAccount.Invalid && invoice == null && Owner(comp, identity),
+            CanCreate = !comp.Busy && invoice == null && Controls(uid, comp, actor, identity, name) && comp.Receipts.Count < PaymentTerminalComponent.ReceiptCapacity,
+            CanCancel = !comp.Busy && invoice != null && invoice.Creator == identity.User && invoice.CreatorProfile == identity.Profile &&
+                        (comp.Hotel == ReservedTerminalMode.None || HotelAccess(actor, name)),
+            CanUnbind = !comp.Busy && comp.Personal && invoice == null && Owner(comp, identity),
             CanPay = !comp.Busy && invoice != null && comp.Authorizations.TryGetValue(actor, out var auth) && auth.Invoice == invoice.Id &&
                 auth.User == identity.User && auth.Profile == identity.Profile,
             Status = comp.Status,

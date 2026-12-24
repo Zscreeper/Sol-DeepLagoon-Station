@@ -1,4 +1,9 @@
 using Content.Shared.Examine;
+using Content.Shared._DeepLagoon.LustWish;
+using Content.Shared.DoAfter;
+using Content.Shared.Hands.EntitySystems;
+using Content.Server.Popups;
+using Robust.Shared.Map;
 using Content.Shared.Coordinates.Helpers;
 using Content.Server.PowerCell;
 using Content.Shared.Interaction;
@@ -9,6 +14,10 @@ namespace Content.Server.Holosign;
 
 public sealed partial class HolosignSystem : EntitySystem
 {
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private PopupSystem _popup = default!;
     [Dependency] private PowerCellSystem _powerCell = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
@@ -17,6 +26,7 @@ public sealed partial class HolosignSystem : EntitySystem
         base.Initialize();
         SubscribeLocalEvent<HolosignProjectorComponent, BeforeRangedInteractEvent>(OnBeforeInteract);
         SubscribeLocalEvent<HolosignProjectorComponent, ExaminedEvent>(OnExamine);
+        SubscribeLocalEvent<HolosignProjectorComponent, LustWishProjectEvent>(OnProjected);
     }
 
     private void OnExamine(EntityUid uid, HolosignProjectorComponent component, ExaminedEvent args)
@@ -41,21 +51,65 @@ public sealed partial class HolosignSystem : EntitySystem
     private void OnBeforeInteract(EntityUid uid, HolosignProjectorComponent component, BeforeRangedInteractEvent args)
     {
 
-        if (args.Handled
-            || !args.CanReach // prevent placing out of range
-            || HasComp<StorageComponent>(args.Target) // if it's a storage component like a bag, we ignore usage so it can be stored
-            || !_powerCell.TryUseCharge(uid, component.ChargeUse, user: args.User) // if no battery or no charge, doesn't work
-            )
+        if (args.Handled || !args.CanReach || HasComp<StorageComponent>(args.Target))
             return;
 
-        // places the holographic sign at the click location, snapped to grid.
-        // overlapping of the same holo on one tile remains allowed to allow holofan refreshes
-        var holoUid = Spawn(component.SignProto, args.ClickLocation.SnapToGrid(EntityManager));
-        var xform = Transform(holoUid);
-        if (!xform.Anchored)
-            _transform.AnchorEntity(holoUid, xform); // anchor to prevent any tempering with (don't know what could even interact with it)
+        if (TryComp<LustWishStudioComponent>(uid, out var studio) && studio.Kind == StudioKind.Privacy)
+        {
+            args.Handled = true;
+            if (!_hands.IsHolding(args.User, uid, out _)) return;
+            if (args.Target is { } sign && !TerminatingOrDeleted(sign) &&
+                MetaData(sign).EntityPrototype?.ID == "DLLustWishAdvisory" &&
+                _interaction.InRangeAndAccessible(args.User, sign))
+            {
+                studio.Signs.Remove(sign);
+                QueueDel(sign);
+                return;
+            }
+            if (!HasRoom(studio, args.User) ||
+                !_powerCell.HasCharge(uid, component.ChargeUse, user: args.User)) return;
+            var ev = new LustWishProjectEvent(GetNetCoordinates(args.ClickLocation), component.SignProto.Id);
+            _doAfter.TryStartDoAfter(new DoAfterArgs(EntityManager, args.User, TimeSpan.FromSeconds(3), ev, uid, used: uid)
+            {
+                NeedHand = true, BreakOnMove = true, BreakOnDamage = true, MultiplyDelay = false, CancelDuplicate = false,
+            });
+            return;
+        }
+
+        if (!_powerCell.TryUseCharge(uid, component.ChargeUse, user: args.User)) return;
+        Project(component, args.ClickLocation);
+        args.Handled = true;
+    }
+
+    private bool HasRoom(LustWishStudioComponent studio, EntityUid user)
+    {
+        studio.Signs.RemoveAll(sign => TerminatingOrDeleted(sign) || EntityManager.IsQueuedForDeletion(sign));
+        if (studio.Signs.Count < 3) return true;
+        _popup.PopupEntity(Loc.GetString("dl-studio-projection-limit"), user, user);
+        return false;
+    }
+
+    private void OnProjected(EntityUid uid, HolosignProjectorComponent component, LustWishProjectEvent args)
+    {
+        if (args.Cancelled || args.Handled || args.Sign != component.SignProto.Id ||
+            !TryComp<LustWishStudioComponent>(uid, out var studio) || studio.Kind != StudioKind.Privacy ||
+            !_hands.IsHolding(args.User, uid, out _) || !HasRoom(studio, args.User)) return;
 
         args.Handled = true;
+        var location = GetCoordinates(args.Location);
+        if (!location.IsValid(EntityManager) || !_interaction.InRangeUnobstructed(args.User, location) ||
+            !_powerCell.TryUseCharge(uid, component.ChargeUse, user: args.User)) return;
+
+        studio.Signs.Add(Project(component, location));
+    }
+
+    private EntityUid Project(HolosignProjectorComponent component, EntityCoordinates location)
+    {
+        var sign = Spawn(component.SignProto, location.SnapToGrid(EntityManager));
+        var xform = Transform(sign);
+        if (!xform.Anchored)
+            _transform.AnchorEntity(sign, xform);
+        return sign;
     }
 
     private int UsesRemaining(HolosignProjectorComponent component, BatteryComponent? battery = null)

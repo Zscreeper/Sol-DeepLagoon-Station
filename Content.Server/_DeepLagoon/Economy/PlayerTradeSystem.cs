@@ -1,7 +1,9 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server._DeepLagoon.CrashRecovery;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Server._DeepLagoon.CryptoFarm;
 using Content.Server._NF.Bank;
 using Content.Server._NF.Market.Components;
@@ -46,7 +48,9 @@ namespace Content.Server._DeepLagoon.Economy;
 /// <summary>Existing market terminals provide durable escrow, private buy orders and full-state delivery.</summary>
 public sealed partial class PlayerTradeSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private Content.Server._DeepLagoon.Exchange.ExchangeSystem _exchange = default!;
+    [Dependency] private ItemHistorySystem _items = default!;
     [Dependency] private SectorEconomySystem _economy = default!;
     [Dependency] private IServerDbManager _db = default!;
     [Dependency] private IServerPreferencesManager _prefs = default!;
@@ -76,11 +80,15 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         public required Access Access;
         public required Func<Task> Apply;
         public Action? PostCommit;
-        public EntityUid? Root, Escrow;
+        public EntityUid? Root, Escrow, Actor;
+        public ItemManifest? Manifest;
+        public TradeResult? Receipt;
+        public BasketResult? Basket;
+        public long Link;
         public EntityCoordinates Original;
-        public bool Committed, Busy;
+        public bool Committed, Busy, Payment;
         public EntityUid[] Entities = [];
-        public Guid Delivery, Lease;
+        public Guid Cycle, Delivery, Lease;
         public RecoveryExternal? Recovery;
         public NetUserId? Counterparty;
         public int CounterpartySlot = -1;
@@ -88,6 +96,8 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         public BasketSeller[] BasketSellers = [];
         public Guid[] PurchasedDeliveries = [];
         public bool ToTelepad, Automatic, Issued;
+        public bool DeliveryLeaseStarted, DeliveryConfirmationStarted;
+        public bool FactionEquipmentExpired;
         public EntityUid? ReceivingPad;
         public TradeRequest Query = new();
     }
@@ -117,11 +127,20 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         var session = args.SenderSession;
         if (!TryGetEntity(request.Console, out var target) || target is not { } console || !CanUse(session, console)) return;
         if (HasComp<Content.Shared.PDA.PdaComponent>(console) && request.Action is not (TradeAction.Refresh or TradeAction.Comment)) return;
-        if (!_economy.Enabled) { Status(session, console, "disabled"); return; }
-        if (!_tradeReady) { Status(session, console, _allowNewTradeCycle ? "processing" : "round_closed"); return; }
+        var actor = session.AttachedEntity;
+        var link = request.Action != TradeAction.Refresh ? _trace.NewLink() : 0;
+        void Refuse(string reason)
+        {
+            if (_trace.Enabled && request.Action != TradeAction.Refresh)
+                _trace.Record(TraceKind.Refusal, actor, console, detail: $"Рынок · {request.Action} · {reason}",
+                    link: link, user: session.UserId.UserId);
+        }
+
+        if (!_economy.Enabled) { Refuse("рынок отключён"); Status(session, console, "disabled"); return; }
+        if (!_tradeReady) { Refuse("торги недоступны"); Status(session, console, _allowNewTradeCycle ? "processing" : "round_closed"); return; }
         if (_requests.TryGetValue(session.UserId, out var next) && _timing.RealTime < next) return;
         _requests[session.UserId] = _timing.RealTime + TimeSpan.FromSeconds(.5);
-        if (_work.ContainsKey(session.UserId)) { Status(session, console, "processing"); return; }
+        if (request.Action != TradeAction.Refresh && _work.ContainsKey(session.UserId)) { Refuse("предыдущая операция в работе"); Status(session, console, "processing"); return; }
         if (!_reading.Add(session.UserId)) return;
         var payment = false;
         Work? work = null;
@@ -129,10 +148,17 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         {
             if (!_bank.TryGetCharacter(session, out _, out _, out var slot)) return;
             if (!TradeCurrency.Valid(request.Currency)) throw new InvalidOperationException("invalid_currency");
-            if (request.Action == TradeAction.Refresh) { await Board(session, console, slot, request.Search, request.Page, request.Filter, request.Sort, request.Category, request.Group, request.SellerPage, commentOffer: request.Offer, currency: request.Currency); return; }
-            if (_work.Count >= 64) { Status(session, console, "busy"); return; }
+            if (request.Action == TradeAction.Refresh)
+            {
+                await Board(session, console, slot, request.Search, request.Page, request.Filter, request.Sort, request.Category,
+                    request.Group, request.SellerPage, commentOffer: request.Offer, currency: request.Currency);
+                // Browsing is safe while a transaction is unresolved. Keep its busy state after publishing the board.
+                if (_work.ContainsKey(session.UserId)) Status(session, console, "processing");
+                return;
+            }
+            if (_work.Count >= 64) { Refuse("рынок занят"); Status(session, console, "busy"); return; }
             if (!_access.TryGetValue(session.UserId, out var access) || access.Token != request.Token || access.Console != console ||
-                access.Slot != slot || access.Until < _timing.RealTime) { await Board(session, console, slot, request.Search, request.Page, request.Filter, request.Sort, request.Category, currency: request.Currency); return; }
+                access.Slot != slot || access.Until < _timing.RealTime) { Refuse("устаревшая сессия"); await Board(session, console, slot, request.Search, request.Page, request.Filter, request.Sort, request.Category, currency: request.Currency); return; }
             if (request.Action == TradeAction.Comment)
             {
                 if (request.Description.Length is < 1 or > 500) throw new InvalidOperationException("invalid_comment");
@@ -141,6 +167,9 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                 if (!access.Owners.ContainsKey(request.Offer)) throw new InvalidOperationException("offer_missing");
                 await _db.AddTradeCommentAsync(_tradeCycle, request.Offer, session.UserId.UserId, author,
                     TradeText.Plain(request.Description), SectorEconomySystem.UtcNow);
+                if (_trace.Enabled)
+                    _trace.Record(TraceKind.Chat, actor, console, detail: $"Комментарий к лоту · {TradeText.Plain(request.Description)}",
+                        link: link, user: session.UserId.UserId);
                 await Board(session, console, slot, request.Search, request.Page, request.Filter, request.Sort, request.Category,
                     request.Group, request.SellerPage, commentOffer: request.Offer, currency: request.Currency);
                 return;
@@ -156,9 +185,13 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                     new(plan.Id, plan.Rows.Sum(r => r.Price), plan.Rows.Select(r => new TradeQuoteLineView(r.Offer, r.Prototype, r.Name, r.Character, r.Units, r.Price)).ToArray()) { Currency = plan.Currency }, currency: request.Currency);
                 return;
             }
-            if (!_bank.BeginExchangePayment(session.UserId)) { Status(session, console, "busy"); return; }
-            payment = true;
-            work = new Work { Session = session, Access = access, Apply = () => Task.CompletedTask, Query = request };
+            // Claiming already owned goods does not move money. A stalled delivery must not lock the bank.
+            if (request.Action != TradeAction.Claim)
+            {
+                if (!_bank.BeginExchangePayment(session.UserId)) { Refuse("счёт занят"); Status(session, console, "busy"); return; }
+                payment = true;
+            }
+            work = new Work { Session = session, Actor = actor, Link = link, Access = access, Apply = () => Task.CompletedTask, Query = request, Payment = payment, Cycle = _tradeCycle };
             work.ToTelepad = UsesTelepad(console);
             if (work.ToTelepad && (request.Action is TradeAction.PurchaseBasket or TradeAction.Claim || request.Action == TradeAction.Deal && request.Item == null) && !_cargo.HasMarketTelepad(console))
                 throw new InvalidOperationException("telepad_unavailable");
@@ -170,7 +203,8 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                 if (request.Item is not { } net || !TryGetEntity(net, out var entity) || entity is not { } root ||
                     !_cargo.TradingPalletItems(console).Contains(root)) throw new InvalidOperationException("invalid_item");
                 var entities = Bundle(root);
-                item = Capture(root, entities);
+                work.Manifest = _items.BeginManifest();
+                item = Capture(root, entities, work.Manifest);
                 removal = _recovery.ConsumedItems(entities);
                 work.Root = root;
                 work.Entities = entities;
@@ -196,6 +230,7 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                     work.Apply = async () =>
                     {
                         var result = await _db.PurchaseTradeBasketAsync(purchase, SectorEconomySystem.UtcNow);
+                        basketWork.Basket = result;
                         basketWork.BasketSellers = result.Sellers;
                         basketWork.PurchasedDeliveries = result.Deliveries;
                         basketWork.PostCommit = () => _basketQuotes.Remove(session.UserId);
@@ -210,7 +245,8 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                         request.Price, new(request.Condition, request.Charge, request.StackUnits), item, removal) { Cycle = _tradeCycle, Currency = request.Currency == TradeCurrency.Spessos ? null : request.Currency,
                         WalletAddress = MarketWallet(session, access.Profile, request.Currency, expected: access.Wallet)?.Address,
                         WalletVersion = MarketWallet(session, access.Profile, request.Currency, expected: access.Wallet)?.Version };
-                    work.Apply = async () => { await _db.CreateTradeOfferAsync(create, SectorEconomySystem.UtcNow); };
+                    var createWork = work;
+                    work.Apply = async () => { createWork.Receipt = await _db.CreateTradeOfferAsync(create, SectorEconomySystem.UtcNow); };
                     break;
                 case TradeAction.Deal:
                     if (!access.Owners.TryGetValue(request.Offer, out var ownerId)) throw new InvalidOperationException("offer_missing");
@@ -225,6 +261,7 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                     work.Apply = async () =>
                     {
                         var result = await _db.ExecuteTradeAsync(deal, SectorEconomySystem.UtcNow);
+                        tradeWork.Receipt = result;
                         tradeWork.CounterpartySlot = result.CounterpartySlot;
                         if (item == null && result.Delivery is { } delivery) tradeWork.PurchasedDeliveries = [delivery];
                         tradeWork.PostCommit = () =>
@@ -235,16 +272,26 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                     };
                     break;
                 case TradeAction.Cancel:
-                    work.Apply = async () => { await _db.CancelTradeOfferAsync(session.UserId.UserId, access.Profile, request.Offer, operation, SectorEconomySystem.UtcNow); };
+                    var cancelWork = work;
+                    work.Apply = async () => { cancelWork.Receipt = await _db.CancelTradeOfferAsync(session.UserId.UserId, access.Profile, request.Offer, operation, SectorEconomySystem.UtcNow); };
                     break;
                 case TradeAction.Claim:
                     if (_automaticDeliveries.TryGetValue(request.Offer, out var queued))
                     {
                         if (queued.Session.UserId != session.UserId || queued.Access.Profile != access.Profile) throw new InvalidOperationException("delivery_missing");
-                        if (queued.Busy) throw new InvalidOperationException("busy");
-                        ReleaseDeliveryPad(queued, false);
+                        if (queued.Busy || queued.Committed) throw new InvalidOperationException("telepad_busy");
+                        if (work.ToTelepad)
+                        {
+                            if (!_cargo.TryReserveMarketTelepad(console, queued.Lease, out var receivingPad, requireEmpty: true))
+                                throw new InvalidOperationException("telepad_busy");
+                            if (queued.ReceivingPad != receivingPad) ReleaseDeliveryPad(queued, false);
+                            queued.ReceivingPad = receivingPad;
+                        }
+                        else ReleaseDeliveryPad(queued, false);
                         queued.Access = access; queued.Session = session;
+                        queued.Actor = actor;
                         queued.ToTelepad = work.ToTelepad;
+                        queued.Query = request;
                         Status(session, console, "processing"); return;
                     }
                     work.Delivery = request.Offer; work.Lease = operation;
@@ -255,12 +302,14 @@ public sealed partial class PlayerTradeSystem : EntitySystem
             }
             _work.Add(session.UserId, work);
             payment = false;
-            _access.Remove(session.UserId);
+            if (request.Action != TradeAction.Claim) _access.Remove(session.UserId);
             await Process(work);
         }
         catch (Exception e)
         {
             if (work != null) Restore(work);
+            if (work?.Committed != true && request.Action != TradeAction.Comment)
+                Refuse(IsRejection(e) ? e.Message : "операция недоступна");
             Status(session, console, IsRejection(e) ? e.Message : "unavailable");
         }
         finally
@@ -276,7 +325,8 @@ public sealed partial class PlayerTradeSystem : EntitySystem
     }
 
     private async Task Board(ICommonSession session, EntityUid console, int slot, string search, int page,
-        TradeFilter filter = TradeFilter.All, TradeSort sort = TradeSort.Newest, string category = "", string group = "", int sellerPage = 0, TradeQuoteView? quote = null, bool purchased = false, Guid commentOffer = default, string currency = TradeCurrency.Spessos)
+        TradeFilter filter = TradeFilter.All, TradeSort sort = TradeSort.Newest, string category = "", string group = "", int sellerPage = 0, TradeQuoteView? quote = null, bool purchased = false, Guid commentOffer = default, string currency = TradeCurrency.Spessos,
+        string status = "ready")
     {
         var generation = _tradeGeneration;
         var account = await _db.ReadEconomyAccountAsync(session.UserId.UserId, slot);
@@ -327,7 +377,7 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         _access[session.UserId] = access;
         RaiseNetworkEvent(new TradeSnapshot { Console = GetNetEntity(console), Token = access.Token, Enabled = true, Bank = board.Bank,
             WalletAddress = balance?.Address ?? "", Crypto = balance?.Wallet ?? new(),
-            Page = page, Pages = pages, Total = offers.Length, Status = "ready", Items = items.ToArray(),
+            Page = page, Pages = pages, Total = offers.Length, Status = status, Items = items.ToArray(),
             ReadOnly = readOnly, CanComment = author.Length > 0, CommentAuthor = author, CommentOffer = commentOffer,
             Comments = comments.Select(c => new TradeCommentView(c.Author, c.Text, c.Time)).ToArray(),
             Groups = pageGroups, Group = group, SellerPage = sellerPage, SellerPages = sellerPages, Quote = quote, BasketPurchased = purchased,
@@ -355,18 +405,69 @@ public sealed partial class PlayerTradeSystem : EntitySystem
             _ => query.OrderByDescending(o => o.Created),
         }).ThenBy(o => o.Id).ToArray();
     }
+    // A client order is not a receipt. Capture the IDs returned by the committed transaction
+    // and join them to the replacement entity only once it has actually left escrow.
+    private void TraceCommitted(Work work)
+    {
+        if (!_trace.Enabled || work.Delivery != Guid.Empty)
+            return;
+
+        if (work.Basket is { } basket)
+        {
+            for (var i = 0; i < basket.Rows.Length; i++)
+            {
+                var row = basket.Rows[i];
+                var delivery = i < basket.Deliveries.Length ? basket.Deliveries[i] : Guid.Empty;
+                if (delivery != Guid.Empty)
+                    _items.Rebind(row.Offer, delivery, row.Units < row.RemainingUnits);
+                _trace.Record(TraceKind.Market, work.Actor, work.Access.Console,
+                    detail: $"Рынок · куплено {row.Prototype} × {row.Units} · {row.Price} {work.Query.Currency}",
+                    count: row.Units, link: work.Link, user: work.Session.UserId.UserId);
+            }
+            return;
+        }
+
+        if (work.Receipt is not { } receipt)
+            return;
+
+        var deliveryId = receipt.Delivery;
+        if (work.Root is { } sold)
+            _items.Stored(deliveryId ?? receipt.Offer, work.Manifest, "рынок", sold, work.Actor, work.Access.Console);
+        else if (deliveryId is { } key)
+            _items.Rebind(receipt.Offer, key);
+
+        var amount = work.Query.Action switch
+        {
+            TradeAction.Sell or TradeAction.BuyOrder => $" · {work.Query.Price} {work.Query.Currency}",
+            TradeAction.Deal => $" · {receipt.Price} {receipt.Currency}",
+            _ => ""
+        };
+        _trace.Record(TraceKind.Market, work.Actor, work.Access.Console, target: work.Root,
+            detail: $"Рынок · {work.Query.Action}{amount}",
+            link: work.Link, user: work.Session.UserId.UserId);
+    }
+
+    private void TraceRejected(Work work, string reason)
+    {
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Refusal, work.Actor, work.Access.Console,
+                detail: $"Рынок · {work.Query.Action} · {reason}", link: work.Link, user: work.Session.UserId.UserId);
+    }
+
     private async Task Process(Work work)
     {
         if (work.Busy) return;
         work.Busy = true;
         try
         {
+            if (DropClosedDelivery(work)) return;
             if (work.ToTelepad && work.Delivery != Guid.Empty && !work.Issued && !ReserveDeliveryPad(work))
                 throw new InvalidOperationException("telepad_busy");
             if (!work.Committed)
             {
                 await work.Apply();
                 work.Committed = true;
+                TraceCommitted(work);
                 if (work.Delivery == Guid.Empty && work.Root is { } sold && Exists(sold)) Del(sold);
                 var postCommit = work.PostCommit;
                 work.PostCommit = null;
@@ -380,15 +481,22 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                     var account = await _db.ReadEconomyAccountAsync(work.Session.UserId.UserId, work.Access.Slot);
                     if (account.Profile != work.Access.Profile || !SameCharacter(work)) return;
                 }
+                if (DropClosedDelivery(work)) return;
                 if (work.ToTelepad && (work.ReceivingPad is not { } target || !_cargo.ValidMarketArrival(target, work.Lease)))
                     throw new InvalidOperationException("telepad_unavailable");
                 _recovery.AcceptExternalDelivery(work.Recovery, work.Entities);
                 _containers.TryRemoveFromContainer(delivered, force: true);
                 _transform.SetCoordinates(delivered, Transform(work.ToTelepad ? work.ReceivingPad!.Value : work.Session.AttachedEntity!.Value).Coordinates);
                 work.Issued = true;
+                if (_trace.Enabled)
+                {
+                    _items.Published(work.Delivery, "рынок", delivered, work.Entities, work.Actor, work.Access.Console);
+                    _trace.Record(TraceKind.Dispense, work.Actor, delivered, work.ReceivingPad, work.Access.Console,
+                        "Рынок · товар выдан", link: work.Link, user: work.Session.UserId.UserId);
+                }
                 ReleaseDeliveryPad(work, true);
             }
-            if (!work.Automatic) await _bank.PublishExchangeBalance(work.Session.UserId, work.Access.Slot);
+            if (work.Payment) await _bank.PublishExchangeBalance(work.Session.UserId, work.Access.Slot);
             if (work.Counterparty is { } owner && work.CounterpartySlot >= 0)
                 await _bank.PublishExchangeBalance(owner, work.CounterpartySlot);
             foreach (var seller in work.BasketSellers) await _bank.PublishExchangeBalance(new NetUserId(seller.User), seller.Slot);
@@ -400,16 +508,26 @@ public sealed partial class PlayerTradeSystem : EntitySystem
             }
             if (!_work.ContainsKey(work.Session.UserId) && CanUse(work.Session, work.Access.Console)) await Board(work.Session, work.Access.Console, work.Access.Slot,
                 work.Query.Search, work.Query.Page, work.Query.Filter, work.Query.Sort, work.Query.Category, work.Query.Group, work.Query.SellerPage,
-                purchased: !work.Automatic && work.Query.Action == TradeAction.PurchaseBasket, currency: work.Query.Currency);
+                purchased: !work.Automatic && work.Query.Action == TradeAction.PurchaseBasket, currency: work.Query.Currency,
+                status: work.FactionEquipmentExpired ? "faction_equipment_expired" : "ready");
         }
         catch (Exception e) when (work.Automatic && !work.Committed && e is InvalidOperationException &&
-                                  e.Message is "telepad_busy" or "telepad_unavailable" or "recovery_unavailable" or "delivery_busy")
+                                  e.Message is "telepad_busy" or "telepad_unavailable" or "recovery_unavailable" or "delivery_busy" &&
+                                  (e.Message != "recovery_unavailable" || work.Root == null))
         {
             ReleaseDeliveryPad(work, false);
+        }
+        catch (Exception e) when (work.Delivery != Guid.Empty && !work.Committed &&
+                                  (!work.DeliveryConfirmationStarted || e is InvalidOperationException { Message: "round_closed" or "delivery_missing" }))
+        {
+            // Discard the staged entity only before confirmation or after an explicit database rejection.
+            TraceRejected(work, IsRejection(e) ? e.Message : "не удалось выдать товар");
+            await RejectUnissuedDelivery(work, e);
         }
         catch (Exception e) when (!work.Committed && IsRejection(e))
         {
             // Only explicit authoritative business rejections release the original item.
+            TraceRejected(work, e.Message);
             Restore(work); Finish(work); Status(work.Session, work.Access.Console, e.Message);
         }
         catch (Exception e)
@@ -422,13 +540,17 @@ public sealed partial class PlayerTradeSystem : EntitySystem
     private static bool IsRejection(Exception e) => (e is InvalidOperationException or ArgumentException) && e.Message is
         "invalid_item" or "invalid_offer" or "invalid_order" or "offer_limit" or "offer_missing" or "offer_closed" or
         "own_offer" or "self_trade" or "item_mismatch" or "supply_item" or "insufficient_spessos" or "character_missing" or
-        "delivery_missing" or "delivery_busy" or "recovery_unavailable" or "invalid_snapshot" or "busy" or "not_owner" or "round_closed" or
+        "delivery_missing" or "delivery_busy" or "delivery_unavailable" or "recovery_unavailable" or "invalid_snapshot" or "busy" or "not_owner" or "round_closed" or
         "invalid_currency" or "mixed_currency" or "wallet_locked" or "wallet_missing" or "insufficient_crypto" or "invalid_basket" or "basket_changed" or "basket_stock" or "basket_limit" or "quote_expired" or "telepad_unavailable" or "telepad_busy" or "comment_id" or "comment_rate" or "invalid_comment";
     private void Finish(Work work)
     {
         ReleaseDeliveryPad(work, false);
         if (work.Automatic) _automaticDeliveries.Remove(work.Delivery);
-        else { _work.Remove(work.Session.UserId); _bank.EndExchangePayment(work.Session.UserId); }
+        else
+        {
+            _work.Remove(work.Session.UserId);
+            if (work.Payment) _bank.EndExchangePayment(work.Session.UserId);
+        }
         if (work.Counterparty is { } owner) _bank.EndExchangePayment(owner);
         foreach (var seller in work.BasketLocks) _bank.EndExchangePayment(seller);
         if (work.Escrow is { } escrow && Exists(escrow)) QueueDel(escrow);
@@ -500,7 +622,7 @@ public sealed partial class PlayerTradeSystem : EntitySystem
             ? composition.MaterialComposition.ToDictionary(p => p.Key.Id, p => (double)p.Value * count) : new Dictionary<string, double>();
         return new(proto.ID, Name(root), "", condition, charge, count, materials) { HasBattery = battery != null };
     }
-    private TradeItem Capture(EntityUid root, EntityUid[] entities)
+    private TradeItem Capture(EntityUid root, EntityUid[] entities, ItemManifest? manifest = null)
     {
         var inside = entities.ToHashSet();
         var serializer = new EntitySerializer(_dependencies, new SerializationOptions { Category = FileCategory.Entity,
@@ -508,27 +630,43 @@ public sealed partial class PlayerTradeSystem : EntitySystem
         serializer.OnIsSerializeable += (Entity<MetaDataComponent> entity, ref bool serialize) => serialize &= inside.Contains(entity.Owner);
         serializer.SerializerProvider.RegisterSerializer(typeof(RecoveryDictionaryWriter<,>));
         serializer.SerializeEntityRecursive([root]);
-        foreach (var data in serializer.EntityData.Values)
+        foreach (var (yamlId, data) in serializer.EntityData)
+        {
+            if (manifest != null)
+                _items.Remember(manifest, yamlId, data.Uid);
             if (data.Node.TryGet<SequenceDataNode>("components", out var components))
                 foreach (var component in components.Cast<MappingDataNode>().ToArray())
                     if (component.Get<ValueDataNode>("type").Value is "RecoveryIdentity" or "ParkingOriginal") components.Remove(component);
+        }
         using var writer = new StringWriter();
-        new YamlStream(new YamlDocument(serializer.Write().ToYaml())).Save(new YamlMappingFix(new Emitter(writer)), false);
+        var document = (YamlMappingNode)serializer.Write().ToYaml();
+        RemoveExternalTradeLinks(document);
+        new YamlStream(new YamlDocument(document)).Save(new YamlMappingFix(new Emitter(writer)), false);
         var snapshot = writer.ToString();
         if (snapshot.Length > 2000000) throw new InvalidOperationException("invalid_item");
         var item = Describe(root);
         var commodity = TradeCatalogue.Commodity(item.Prototype);
         var plain = IsPlainCommodity(root, entities, item);
-        return item with { Snapshot = snapshot, Splittable = plain, Prototype = plain ? commodity! : item.Prototype };
+        return item with { Snapshot = snapshot, Splittable = plain, Prototype = plain ? commodity! : item.Prototype,
+            SavedRun = _recovery.RunIdentity };
     }
     private async Task Claim(Work work)
     {
-        if (work.Root == null)
+        if (work.Root == null && !work.DeliveryConfirmationStarted)
         {
             if (!_recovery.ExternalDeliveriesReady) throw new InvalidOperationException("recovery_unavailable");
-            var delivery = await _db.ClaimTradeDeliveryAsync(work.Session.UserId.UserId, work.Access.Profile, work.Delivery, work.Lease, SectorEconomySystem.UtcNow);
-            if (!_loader.TryLoadEntity(new StringReader(delivery.Snapshot), "market delivery", out var loaded,
-                    new DeserializationOptions { LogInvalidEntities = false })) throw new InvalidOperationException("invalid_snapshot");
+            work.DeliveryLeaseStarted = true;
+            TradeDelivery delivery;
+            try
+            {
+                delivery = await _db.ClaimTradeDeliveryAsync(work.Session.UserId.UserId, work.Access.Profile, work.Delivery, work.Lease, SectorEconomySystem.UtcNow);
+            }
+            catch (Exception e) when (!IsRejection(e))
+            {
+                throw new InvalidOperationException("delivery_unavailable", e);
+            }
+            if (!_loader.TryLoadEntity(new StringReader(PrepareTradeSnapshot(delivery.Snapshot)), "market delivery", out var loaded,
+                    new DeserializationOptions { LogInvalidEntities = false, StoreYamlUids = _items.Enabled })) throw new InvalidOperationException("invalid_snapshot");
             var root = loaded.Value.Owner;
             work.Root = root;
             work.Entities = Bundle(root);
@@ -540,16 +678,30 @@ public sealed partial class PlayerTradeSystem : EntitySystem
                 EntityManager.System<SharedStackSystem>().SetCount(root, delivery.StackUnits, stack);
                 if (stack.Count != delivery.StackUnits) throw new InvalidOperationException("invalid_snapshot");
             }
-            work.Escrow = Spawn(null, MapCoordinates.Nullspace);
-            EntityManager.System<MetaDataSystem>().SetEntityPaused(work.Escrow.Value, true);
-            if (!_containers.Insert(root, _containers.EnsureContainer<Container>(work.Escrow.Value, "delivery"))) throw new InvalidOperationException("invalid_snapshot");
-            foreach (var uid in work.Entities)
-                if (TryComp<CryptoFarmComponent>(uid, out var farm) && farm.WalletUser != work.Session.UserId.UserId)
-                { farm.WalletUser = Guid.Empty; farm.WalletProfileId = 0; farm.WalletCharacter = ""; }
-            work.Recovery = _recovery.CaptureExternalDelivery(work.Session.UserId.UserId, work.Access.Profile, work.Entities);
+            if (delivery.SavedRun != _recovery.RunIdentity)
+            {
+                var count = work.Entities.Length;
+                foreach (var _ in EntityManager.System<Persistence.FactionServerTransferSystem>().RemoveFromSnapshot(root)) { }
+                work.Entities = work.Entities.Where(uid => !TerminatingOrDeleted(uid)).ToArray();
+                work.FactionEquipmentExpired = work.Entities.Length != count;
+                if (TerminatingOrDeleted(root))
+                    work.Root = null;
+            }
+            if (work.Root != null)
+            {
+                work.Escrow = Spawn(null, MapCoordinates.Nullspace);
+                EntityManager.System<MetaDataSystem>().SetEntityPaused(work.Escrow.Value, true);
+                if (!_containers.Insert(root, _containers.EnsureContainer<Container>(work.Escrow.Value, "delivery"))) throw new InvalidOperationException("invalid_snapshot");
+                foreach (var uid in work.Entities)
+                    if (TryComp<CryptoFarmComponent>(uid, out var farm) && farm.WalletUser != work.Session.UserId.UserId)
+                    { farm.WalletUser = Guid.Empty; farm.WalletProfileId = 0; farm.WalletCharacter = ""; }
+                work.Recovery = _recovery.CaptureExternalDelivery(work.Session.UserId.UserId, work.Access.Profile, work.Entities);
+            }
         }
         if (work.ToTelepad && (work.ReceivingPad is not { } pad || !_cargo.ValidMarketTelepad(work.Access.Console, pad, work.Lease)))
             throw new InvalidOperationException("telepad_unavailable");
+        // Never discard the staged item merely because an acknowledgement response was lost.
+        work.DeliveryConfirmationStarted = true;
         await _db.CompleteTradeDeliveryAsync(work.Session.UserId.UserId, work.Access.Profile, work.Delivery, work.Lease, work.Recovery);
     }
 }

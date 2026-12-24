@@ -1,0 +1,9 @@
+- type: cargoProduct
+  id: DLReservedLustWish
+  icon:
+    sprite: _DeepLagoon/LustWish/Vendor.rsi
+    state: normal
+  product: VendingMachineLustWish
+  cost: 25000
+  category: cargoproduct-category-name-service
+  group: DLReserved

@@ -1,5 +1,9 @@
 using System.Numerics;
+using Content.Client._DeepLagoon.Climbing;
 using Content.Client.CombatMode;
+using Content.Shared._DeepLagoon.LustWish;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Item;
 using Content.Client.Gameplay;
 using Content.Client.Outline;
 using Content.Shared.ActionBlocker;
@@ -29,6 +33,7 @@ namespace Content.Client.Interaction;
 /// </summary>
 public sealed partial class DragDropSystem : SharedDragDropSystem
 {
+    [Dependency] private TableClimbVisualSystem _tables = default!;
     [Dependency] private IStateManager _stateManager = default!;
     [Dependency] private IInputManager _inputManager = default!;
     [Dependency] private IEyeManager _eyeManager = default!;
@@ -256,7 +261,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
             dragSprite.DrawDepth = (int) DrawDepth.Overlays;
             if (!dragSprite.NoRotation)
             {
-                _transformSystem.SetWorldRotationNoLerp(_dragShadow.Value, _transformSystem.GetRenderWorldRotation(_draggedEntity.Value));
+                _transformSystem.SetWorldRotationNoLerp(_dragShadow.Value, _transformSystem.GetWorldRotation(_draggedEntity.Value));
             }
 
             // drag initiated
@@ -371,28 +376,11 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
             entities = Array.Empty<EntityUid>();
         }
 
-        var outOfRange = false;
         var user = localPlayer.Value;
-
-        foreach (var entity in entities)
+        var dragged = _draggedEntity.Value;
+        if (ResolveDrop(user, dragged, entities, out var outOfRange) is { } target)
         {
-            if (entity == _draggedEntity)
-                continue;
-
-            // check if it's able to be dropped on by current dragged entity
-            var valid = ValidDragDrop(user, _draggedEntity.Value, entity);
-
-            if (valid != true) continue;
-
-            if (!_interactionSystem.InRangeUnobstructed(user, entity)
-                || !_interactionSystem.InRangeUnobstructed(user, _draggedEntity.Value))
-            {
-                outOfRange = true;
-                continue;
-            }
-
-            // tell the server about the drop attempt
-            RaisePredictiveEvent(new DragDropRequestEvent(GetNetEntity(_draggedEntity.Value), GetNetEntity(entity)));
+            RaisePredictiveEvent(new DragDropRequestEvent(GetNetEntity(dragged), GetNetEntity(target)));
             EndDrag();
             return true;
         }
@@ -404,6 +392,45 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
 
         EndDrag();
         return false;
+    }
+
+    private EntityUid? ResolveDrop(EntityUid user, EntityUid dragged, IEnumerable<EntityUid> entities, out bool outOfRange)
+    {
+        outOfRange = false;
+        EntityUid? table = null;
+        foreach (var entity in entities)
+        {
+            if (entity == dragged)
+                continue;
+
+            // Prefer a valid explicit interaction (e.g. a seat or another character).
+            // A covered tabletop remains available via a loose item or the pole on that tile.
+            if (user == dragged)
+            {
+                if (CompOrNull<ClimbableComponent>(entity)?.IsTable == true)
+                {
+                    table ??= entity;
+                    continue;
+                }
+
+                if (HasComp<LustWishDancePoleComponent>(entity) || HasComp<ItemComponent>(entity))
+                    table ??= _tables.TableAt(Transform(entity), out _);
+            }
+
+            if (ValidDragDrop(user, dragged, entity) != true)
+                continue;
+
+            if (_interactionSystem.InRangeUnobstructed(user, entity) &&
+                _interactionSystem.InRangeUnobstructed(user, dragged))
+                return entity;
+
+            outOfRange = true;
+        }
+
+        if (table is { } surface && ValidDragDrop(user, dragged, surface) == true)
+            return surface;
+
+        return null;
     }
 
     // TODO make this just use TargetOutlineSystem
@@ -495,6 +522,9 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
     /// </returns>
     private bool? ValidDragDrop(EntityUid user, EntityUid dragged, EntityUid target)
     {
+        if (user == dragged && TryComp<ClimbableComponent>(target, out var table) && table.IsTable)
+            return TableClimbing.CanClimbTable(user, target, table);
+
         if (!_actionBlockerSystem.CanInteract(user, target))
             return null;
 
@@ -565,7 +595,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
             // Stay relative to the cursor's map, including across FTL map changes.
             // Grid traversal is disabled on this visual-only prototype.
             _transformSystem.SetCoordinates(_dragShadow.Value, _transformSystem.ToCoordinates(mousePos));
-            _transformSystem.SnapRenderTransform(_dragShadow.Value);
+            Transform(_dragShadow.Value).LerpParent = EntityUid.Invalid;
         }
     }
 }

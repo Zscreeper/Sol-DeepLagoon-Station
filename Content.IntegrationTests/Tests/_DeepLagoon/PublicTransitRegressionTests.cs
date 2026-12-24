@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Content.Server._DeepLagoon.Mapping;
 using Content.Server._NF.PublicTransit;
 using Content.Server._NF.PublicTransit.Components;
@@ -26,7 +27,7 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 public sealed class PublicTransitRegressionTests
 {
     [Test]
-    public async Task MappedBusReachesTheResidentialStopWithDefaultTimings()
+    public async Task MappedBusReachesADockingStopWithDefaultTimings()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true });
         var map = await pair.CreateTestMap();
@@ -44,9 +45,16 @@ public sealed class PublicTransitRegressionTests
             transit.RegisterStop(map.Grid);
 
             residentialMap = maps.CreateMap(out var residentialId);
-            Assert.That(entities.System<MapLoaderSystem>().TryLoadGridTracked(residentialId,
-                new ResPath("/Maps/_DeepLagoon/Apartments/residential_stop.yml"), out var loaded), Is.True);
-            residential = loaded!.Value.Owner;
+            // The apartment hub uses gates, not bus docks. Keep this transit regression
+            // independent of gameplay maps with a small dockable stop on another map.
+            var stop = maps.CreateGridEntity(residentialId);
+            residential = stop.Owner;
+            for (var x = 0; x < 4; x++) for (var y = 0; y < 3; y++)
+                maps.SetTile(residential, stop.Comp, new Vector2i(x, y), map.Tile.Tile);
+            entities.EnsureComponent<ShuttleComponent>(residential);
+            var port = entities.SpawnEntity("AirlockExternalGlassShuttleTransit",
+                new EntityCoordinates(residential, new Vector2(.5f, 1.5f)));
+            entities.System<SharedTransformSystem>().SetLocalRotation(port, Angle.FromDegrees(270));
             entities.EnsureComponent<FTLDestinationComponent>(residentialMap).Enabled = true;
             transit.RegisterStop(residential);
             // The shipped bus and the 10-second travel/dwell defaults reproduced

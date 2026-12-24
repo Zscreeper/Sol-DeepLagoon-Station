@@ -1,0 +1,268 @@
+{
+  "revision": "e1b994d073514db0d716a342fee533668eea1eb4",
+  "repository": "iamasay/MOLOT-BlueMoon-Station",
+  "authors": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors",
+  "assets": [
+    {
+      "id": "Massager",
+      "states": {
+        "icon": [
+          "modular_bluemoon/icons/obj/lewd_items/lewd_items.dmi",
+          "magicwand"
+        ],
+        "worn": [
+          "modular_bluemoon/icons/mob/clothing/underwear.dmi",
+          "magicwand"
+        ],
+        "active": [
+          "modular_bluemoon/icons/obj/lewd_items/lewd_items.dmi",
+          "magicwand_1"
+        ],
+        "worn-active": [
+          "modular_bluemoon/icons/mob/clothing/underwear.dmi",
+          "magicwand_1"
+        ],
+        "inhand-left": [
+          "modular_bluemoon/icons/mob/inhands/items/items_lefthand.dmi",
+          "magicwand"
+        ],
+        "inhand-right": [
+          "modular_bluemoon/icons/mob/inhands/items/items_righthand.dmi",
+          "magicwand"
+        ]
+      }
+    },
+    {
+      "id": "Pillow",
+      "states": {
+        "icon": [
+          "modular_splurt/icons/obj/lewd_items/lewd_items.dmi",
+          "pillow_pink_round"
+        ],
+        "icon-inhand-left": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_left.dmi",
+          "pillow_pink_round"
+        ],
+        "icon-inhand-right": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_right.dmi",
+          "pillow_pink_round"
+        ],
+        "pink-square": [
+          "modular_splurt/icons/obj/lewd_items/lewd_items.dmi",
+          "pillow_pink_square"
+        ],
+        "pink-square-inhand-left": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_left.dmi",
+          "pillow_pink_square"
+        ],
+        "pink-square-inhand-right": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_right.dmi",
+          "pillow_pink_square"
+        ],
+        "teal-round": [
+          "modular_splurt/icons/obj/lewd_items/lewd_items.dmi",
+          "pillow_teal_round"
+        ],
+        "teal-round-inhand-left": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_left.dmi",
+          "pillow_teal_round"
+        ],
+        "teal-round-inhand-right": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_right.dmi",
+          "pillow_teal_round"
+        ],
+        "teal-square": [
+          "modular_splurt/icons/obj/lewd_items/lewd_items.dmi",
+          "pillow_teal_square"
+        ],
+        "teal-square-inhand-left": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_left.dmi",
+          "pillow_teal_square"
+        ],
+        "teal-square-inhand-right": [
+          "modular_splurt/icons/mob/inhands/lewd_items/lewd_inhand_right.dmi",
+          "pillow_teal_square"
+        ],
+        "feathers": [
+          "modular_bluemoon/icons/effects/effects.dmi",
+          "feathers"
+        ]
+      }
+    },
+    {
+      "id": "PillowPile",
+      "states": {
+        "pink-round": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillow_pink_round"
+        ],
+        "pink-square": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillow_pink_square"
+        ],
+        "small-pink": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_small_pink"
+        ],
+        "front-pink": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_small_pink_armrest"
+        ],
+        "large-pink": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_large_pink"
+        ],
+        "teal-round": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillow_teal_round"
+        ],
+        "teal-square": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillow_teal_square"
+        ],
+        "small-teal": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_small_teal"
+        ],
+        "front-teal": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_small_teal_armrest"
+        ],
+        "large-teal": [
+          "modular_bluemoon/icons/obj/pillows.dmi",
+          "pillowpile_large_teal"
+        ]
+      }
+    },
+    {
+      "id": "XStandFront",
+      "states": {
+        "straps": [
+          "modular_bluemoon/icons/obj/structures/bdsm_furniture.dmi",
+          "xstand_overlay"
+        ]
+      }
+    },
+    {
+      "id": "StripperGreen",
+      "states": {
+        "icon": [
+          "icons/obj/clothing/uniforms.dmi",
+          "stripper_g"
+        ],
+        "equipped-INNERCLOTHING": [
+          "icons/mob/clothing/uniform.dmi",
+          "stripper_g"
+        ]
+      }
+    },
+    {
+      "id": "StripperPink",
+      "states": {
+        "icon": [
+          "icons/obj/clothing/uniforms.dmi",
+          "stripper_p"
+        ],
+        "equipped-INNERCLOTHING": [
+          "icons/mob/clothing/uniform.dmi",
+          "stripper_p"
+        ]
+      }
+    },
+    {
+      "id": "StripperBlack",
+      "states": {
+        "icon": [
+          "modular_splurt/icons/obj/clothing/uniforms.dmi",
+          "syclothing"
+        ],
+        "equipped-INNERCLOTHING": [
+          "modular_splurt/icons/mob/clothing/uniform.dmi",
+          "syclothing"
+        ]
+      }
+    },
+    {
+      "id": "NunRobe",
+      "states": {
+        "icon": [
+          "icons/obj/clothing/suits.dmi",
+          "nun"
+        ],
+        "equipped-INNERCLOTHING": [
+          "icons/mob/clothing/suit.dmi",
+          "nun"
+        ]
+      }
+    },
+    {
+      "id": "PerformerColor",
+      "states": {
+        "icon": [
+          "modular_splurt/icons/obj/clothing/uniforms.dmi",
+          "poly_performer"
+        ],
+        "equipped-INNERCLOTHING": [
+          "modular_splurt/icons/mob/clothing/uniform.dmi",
+          "poly_performer"
+        ]
+      }
+    },
+    {
+      "id": "Performer",
+      "states": {
+        "icon": [
+          "modular_splurt/icons/obj/clothing/uniforms.dmi",
+          "performer"
+        ],
+        "equipped-INNERCLOTHING": [
+          "modular_splurt/icons/mob/clothing/uniform.dmi",
+          "performer"
+        ]
+      }
+    },
+    {
+      "id": "BallGag",
+      "states": {
+        "icon": [
+          "modular_splurt/icons/obj/clothing/masks.dmi",
+          "ballgag"
+        ],
+        "equipped-MASK": [
+          "modular_splurt/icons/mob/clothing/mask.dmi",
+          "ballgag"
+        ]
+      }
+    },
+    {
+      "id": "MouthRing",
+      "states": {
+        "icon": [
+          "modular_bluemoon/icons/obj/clothing/masks.dmi",
+          "mouthring"
+        ],
+        "equipped-MASK": [
+          "modular_bluemoon/icons/mob/clothing/masks.dmi",
+          "mouthring"
+        ]
+      }
+    },
+    {
+      "id": "ShockCollar",
+      "states": {
+        "icon": [
+          "modular_citadel/icons/obj/clothing/cit_neck.dmi",
+          "shockcollar"
+        ],
+        "worn": [
+          "modular_citadel/icons/mob/citadel/neck.dmi",
+          "shockcollar"
+        ],
+        "equipped-NECK": [
+          "modular_citadel/icons/mob/citadel/neck.dmi",
+          "shockcollar"
+        ]
+      }
+    }
+  ]
+}

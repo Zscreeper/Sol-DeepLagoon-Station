@@ -1,5 +1,6 @@
 - type: cargoBounty
   id: DLEconomyFoodBurger
+  stories: [food-community, food-shift, food-evacuation]
   idPrefix: FOOD
   foodProcurement: true
   reward: 4500
@@ -38,6 +39,7 @@
 
 - type: cargoBounty
   id: DLEconomyFoodSoup
+  stories: [food-community, food-shift, food-evacuation]
   idPrefix: FOOD
   foodProcurement: true
   reward: 4500
@@ -62,6 +64,7 @@
 
 - type: cargoBounty
   id: DLEconomyFoodBread
+  stories: [food-community, food-shift, food-evacuation]
   idPrefix: FOOD
   foodProcurement: true
   reward: 4500
@@ -87,6 +90,7 @@
 
 - type: cargoBounty
   id: DLEconomyFoodPizza
+  stories: [food-community, food-shift, food-evacuation]
   idPrefix: FOOD
   foodProcurement: true
   reward: 4500
@@ -111,6 +115,7 @@
 
 - type: cargoBounty
   id: DLEconomyFoodPie
+  stories: [food-community, food-shift, food-evacuation]
   idPrefix: FOOD
   foodProcurement: true
   reward: 4500

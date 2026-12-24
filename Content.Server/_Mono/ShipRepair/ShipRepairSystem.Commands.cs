@@ -21,25 +21,38 @@ public sealed partial class ShipRepairSystem
     [AdminCommand(AdminFlags.Admin)]
     public void RepairGridCmd(IConsoleShell shell, string argstr, string[] args)
     {
+        var audit = EntityManager.System<ShipRepairAuditSystem>();
+        using var auditScope = audit.BeginScope(new("repairgrid", shell.Player?.AttachedEntity,
+            User: shell.Player?.UserId.UserId ?? Guid.Empty));
+        if (args.Length != 1)
+        {
+            audit.Write("rejected", null, null, "reason=invalid-arguments");
+            shell.WriteError("Usage: repairgrid <uid>");
+            return;
+        }
         if (!EntityUid.TryParse(args[0], out var uid))
         {
+            audit.Write("rejected", null, null, "reason=invalid-grid-uid");
             shell.WriteError("Couldn't parse entity.");
             return;
         }
 
         if (!TryComp<MapGridComponent>(uid, out var grid))
         {
+            audit.Write("rejected", uid, null, "reason=not-a-grid");
             shell.WriteError("Entity is not a grid.");
             return;
         }
 
         if (!TryComp<ShipRepairDataComponent>(uid, out var data))
         {
+            audit.Write("rejected", uid, null, "reason=no-blueprint");
             shell.WriteError("Entity does not have a repair snapshot.");
             return;
         }
 
         var tileSet = new List<(Vector2i, Tile)>();
+        var changedTiles = new List<(Vector2i Indices, int Before, int After)>();
         foreach (var (chunkPos, chunk) in data.Chunks)
         {
             for (var x = 0; x < data.ChunkSize; x++)
@@ -49,38 +62,47 @@ public sealed partial class ShipRepairSystem
                     var idx = x + y * data.ChunkSize;
                     var tileToPlace = chunk.Tiles[idx];
                     if (tileToPlace != Tile.Empty.TypeId)
+                    {
                         tileSet.Add((chunkPos * data.ChunkSize + new Vector2i(x, y), new Tile(tileToPlace)));
+                        var indices = chunkPos * data.ChunkSize + new Vector2i(x, y);
+                        var previous = _map.GetTileRef(uid, grid, indices).Tile.TypeId;
+                        if (previous != tileToPlace) changedTiles.Add((indices, previous, tileToPlace));
+                    }
                 }
             }
         }
         _map.SetTiles(uid, grid, tileSet);
+        foreach (var (indices, before, after) in changedTiles)
+            audit.Write("tile-restored", uid, null,
+                $"tile_indices={indices} tile_before={audit.Tile(before)} tile_after={audit.Tile(after)} charges_spent=0 snapshot={data.SnapshotVersion}");
 
-        foreach (var (chunkPos, chunk) in data.Chunks)
+        var lineages = EntityManager.System<ShipRepairLineageSystem>();
+        using var reconstruction = lineages.BeginBatch();
+        foreach (var chunk in data.Chunks.Values)
         {
             foreach (var (_, spec) in chunk.Entities)
             {
                 var coords = new EntityCoordinates(uid, spec.LocalPosition);
 
-                var origUid = spec.OriginalEntity == null ? (EntityUid?)null : GetEntity(spec.OriginalEntity.Value);
-                if (origUid != null && !TerminatingOrDeleted(origUid.Value))
+                if (lineages.TryFindCurrent(spec, out var original))
                 {
-                    var origXform = Transform(origUid.Value);
-                    // if it's not on another grid just teleport it
-                    if (origXform.Coordinates.TryDistance(EntityManager, coords, out var distance)
-                        && distance > 0.01f
-                    )
-                        // delete it before making replacement, will troll anyone who stole it but this is an admin command and we do not care
-                        QueueDel(origUid);
-                    else
-                        continue; // it's already real and in-place so just move on
+                    var origXform = Transform(original);
+                    if (origXform.Coordinates.TryDistance(EntityManager, coords, out var distance) && distance <= 0.01f)
+                        continue;
                 }
 
                 var protoId = data.EntityPalette[spec.ProtoIndex];
-                var spawned = Spawn(protoId, coords);
-                _transform.SetLocalRotation(spawned, spec.Rotation);
-                spec.OriginalEntity = GetNetEntity(spawned);
+                if (!lineages.TryReconstruct(uid, spec, protoId, out _, out var error))
+                {
+                    audit.Write("rejected", uid, null,
+                        $"reason={error} prototype={protoId} lineage={spec.RepairLineage} blueprint_position={spec.LocalPosition}");
+                    shell.WriteError(Loc.GetString(error));
+                    return;
+                }
             }
         }
+        reconstruction.Commit();
+        audit.Write("command-completed", uid, null, $"snapshot={data.SnapshotVersion} changed_tiles={changedTiles.Count}");
 
         Dirty(uid, data);
     }

@@ -1,35 +1,50 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Threading;
 using Content.Server.Administration.Logs;
 using Content.Server.Database;
 using Content.Server.GameTicking;
 using Content.Server.Hands.Systems;
 using Content.Server.Popups;
+using Content.Server.Power.Components;
 using Content.Server.Preferences.Managers;
+using Content.Server._DeepLagoon.DigitalCamera;
 using Content.Server._NF.Bank;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Construction;
+using Content.Shared.GameTicking;
+using Content.Shared.Containers.ItemSlots;
+using Content.Shared.Database;
+using Content.Shared.Item;
+using Content.Shared.Labels.Components;
+using Content.Shared.Labels.EntitySystems;
+using Content.Shared.PowerCell.Components;
+using Content.Shared.PowerCell;
+using Content.Shared.Preferences;
+using Content.Shared.Stacks;
+using Content.Shared.Storage.EntitySystems;
+using Content.Shared.Storage;
+using Content.Shared.Whitelist;
+using Content.Shared._DeepLagoon.DigitalCamera;
 using Content.Shared._NF.Bank.Components;
 using Content.Shared._WF.SafetyDepositBox.BUI;
 using Content.Shared._WF.SafetyDepositBox.Components;
 using Content.Shared._WF.SafetyDepositBox.Events;
-using Content.Shared.Construction;
-using Content.Shared.Database;
-using Content.Shared.Storage;
-using Content.Shared.Storage.EntitySystems;
-using Content.Shared.Containers.ItemSlots;
-using Content.Shared.Item;
-using Content.Shared.Labels.Components;
-using Content.Shared.Labels.EntitySystems;
-using Content.Shared.Preferences;
 using Robust.Server.GameObjects;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.EntitySerialization.Systems;
+using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
-using Robust.Shared.EntitySerialization.Systems;
 
 namespace Content.Server._WF.SafetyDepositBox;
 
 public sealed partial class SafetyDepositBoxSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -45,18 +60,27 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
     [Dependency] private IServerPreferencesManager _prefsManager = default!;
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
+    [Dependency] private DigitalCameraSystem _devices = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
     [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private SharedContainerSystem _container = default!;
-    [Dependency] private Content.Shared.Whitelist.EntityWhitelistSystem _whitelist = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private EntityWhitelistSystem _whitelist = default!;
     [Dependency] private SharedItemSystem _items = default!;
 
+    // The box GUID scopes the row keys to the exact committed deposit in this round.
+    private readonly Dictionary<Guid, (EntityUid Entity, long Link, Dictionary<int, int> Originals)> _storedBoxes = new();
+    private readonly record struct RestoredItem(int RowId, EntityUid Entity, int MergedCount = 0);
+    // Bound transient binary buffers when several terminals withdraw full laptops together.
+    private readonly SemaphoreSlim _mediaReads = new(1, 1);
     private readonly HashSet<Guid> _pendingBoxes = new();
+    private readonly HashSet<EntityUid> _savingBoxes = new();
 
     public override void Initialize()
     {
         base.Initialize();
 
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(_ => _storedBoxes.Clear());
         SubscribeLocalEvent<SafetyDepositConsoleComponent, ComponentInit>(OnConsoleInit);
         SubscribeLocalEvent<SafetyDepositConsoleComponent, BoundUIOpenedEvent>(OnUIOpen);
         SubscribeLocalEvent<SafetyDepositConsoleComponent, SafetyDepositPurchaseMessage>(OnPurchase);
@@ -66,16 +90,60 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         SubscribeLocalEvent<SafetyDepositConsoleComponent, EntInsertedIntoContainerMessage>(OnSlotChanged);
         SubscribeLocalEvent<SafetyDepositConsoleComponent, EntRemovedFromContainerMessage>(OnSlotChanged);
         SubscribeLocalEvent<SafetyDepositBoxComponent, ContainerIsInsertingAttemptEvent>(OnBoxInsertAttempt);
+        SubscribeLocalEvent<SafetyDepositBoxComponent, ContainerIsRemovingAttemptEvent>(OnBoxRemoveAttempt);
+        SubscribeLocalEvent<SafetyDepositBoxComponent, StorageInteractAttemptEvent>(OnBoxStorageInteractAttempt);
         SubscribeLocalEvent<ItemSlotsComponent, ItemSlotInsertAttemptEvent>(OnItemSlotInsert);
+        SubscribeLocalEvent<ItemSlotsComponent, ItemSlotEjectAttemptEvent>(OnItemSlotEject);
         SubscribeLocalEvent<ItemComponent, ConstructionInteractDoAfterEvent>(OnConstructionInteractDoAfter);
     }
 
-    private bool CanDepositItem(EntityUid item, EntityUid box)
+    private void OnItemSlotEject(Entity<ItemSlotsComponent> ent, ref ItemSlotEjectAttemptEvent args)
+    {
+        if (_savingBoxes.Count > 0 && TryFindDepositBox(args.SlotEntity, out var box) && _savingBoxes.Contains(box))
+            args.Cancelled = true;
+    }
+
+    // Ordinary power cells have an injectable battery reservoir. Only waive
+    // this single blacklist entry for a clean cell in an actual device slot.
+    private bool IsCleanDeviceCell(EntityUid device, EntityUid cell, ItemSlot? incoming)
+    {
+        if (!HasComp<DigitalCameraComponent>(device) && !HasComp<LagoonLaptopComponent>(device) ||
+            !HasComp<PowerCellComponent>(cell) || TryComp<RiggableComponent>(cell, out var rig) && rig.IsRigged ||
+            !TryComp<PowerCellSlotComponent>(device, out var power) ||
+            !_itemSlots.TryGetSlot(device, power.CellSlotId, out var slot) ||
+            (incoming == null ? slot.Item != cell : slot != incoming))
+            return false;
+
+        var found = false;
+        foreach (var (name, solution) in _solutions.EnumerateSolutions((cell, null)))
+        {
+            if (name != "battery" || solution.Comp.Solution.Volume != 0)
+                return false;
+            found = true;
+        }
+
+        return found;
+    }
+
+    private bool CanDepositItem(EntityUid item, EntityUid box, EntityUid parent, ItemSlot? incoming = null)
     {
         if (!TryComp<StorageComponent>(box, out var storage) || !TryComp<ItemComponent>(item, out var itemComp))
             return false;
-        if (_whitelist.IsWhitelistFail(storage.Whitelist, item) || _whitelist.IsBlacklistPass(storage.Blacklist, item))
+        if (_whitelist.IsWhitelistFail(storage.Whitelist, item))
             return false;
+        var blacklist = storage.Blacklist;
+        if (blacklist != null && _whitelist.IsBlacklistPass(blacklist, item))
+        {
+            if (!IsCleanDeviceCell(parent, item, incoming) || blacklist.RequireAll ||
+                _whitelist.IsBlacklistPass(new EntityWhitelist
+                {
+                    Tags = blacklist.Tags,
+                    MindRoles = blacklist.MindRoles,
+                    Sizes = blacklist.Sizes,
+                    Components = blacklist.Components?.Where(c => c != "SolutionContainerManager").ToArray(),
+                }, item))
+                return false;
+        }
         var maxSize = _storage.GetMaxItemSize((box, storage));
         return _items.GetSizePrototype(itemComp.Size) <= maxSize
             && (!TryComp<StorageComponent>(item, out var nested) || _storage.GetMaxItemSize((item, nested)) < maxSize);
@@ -86,7 +154,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         var children = Transform(item).ChildEnumerator;
         while (children.MoveNext(out var child))
         {
-            if (HasComp<ItemComponent>(child) && !CanDepositItem(child, box)
+            if (HasComp<ItemComponent>(child) && !CanDepositItem(child, box, item)
                 || !CanInsertContents(child, box))
                 return false;
         }
@@ -111,15 +179,27 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
     private void OnBoxInsertAttempt(Entity<SafetyDepositBoxComponent> ent, ref ContainerIsInsertingAttemptEvent args)
     {
-        if (!CanInsertContents(args.EntityUid, ent))
+        if (_savingBoxes.Contains(ent.Owner) || !CanInsertContents(args.EntityUid, ent))
             args.Cancel();
+    }
+
+    private void OnBoxRemoveAttempt(Entity<SafetyDepositBoxComponent> ent, ref ContainerIsRemovingAttemptEvent args)
+    {
+        if (_savingBoxes.Contains(ent.Owner))
+            args.Cancel();
+    }
+
+    private void OnBoxStorageInteractAttempt(Entity<SafetyDepositBoxComponent> ent, ref StorageInteractAttemptEvent args)
+    {
+        if (_savingBoxes.Contains(ent.Owner))
+            args.Cancelled = true;
     }
 
     private void OnItemSlotInsert(Entity<ItemSlotsComponent> ent, ref ItemSlotInsertAttemptEvent args)
     {
         if (!TryFindDepositBox(args.SlotEntity, out var box))
             return;
-        if (!CanDepositItem(args.Item, box)
+        if (_savingBoxes.Contains(box) || !CanDepositItem(args.Item, box, args.SlotEntity, args.Slot)
             || !CanInsertContents(args.Item, box))
         {
             args.Cancelled = true;
@@ -250,6 +330,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         }
         else
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · недопустимый размер");
             ConsolePopup(player, "Error: Invalid box size.");
             PlayDenySound(uid, component);
             return;
@@ -259,6 +340,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         // Create the box in the database
         if (!_playerManager.TryGetSessionByEntity(player, out var session) || !_bankSystem.TryGetCharacter(session, out var prefs, out var profile, out var bankSlot))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет данных персонажа");
             ConsolePopup(player, "Error: Could not load character data.");
             PlayDenySound(uid, component);
             return;
@@ -267,6 +349,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         // Check bank account
         if (!TryComp<BankAccountComponent>(player, out var bank))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет счёта");
             ConsolePopup(player, "Error: No bank account found.");
             PlayDenySound(uid, component);
             return;
@@ -278,6 +361,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         if (initialBankBalance < cost)
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · недостаточно средств");
             ConsolePopup(player, $"Insufficient funds. You need ${cost:N0}, but only have ${bank.Balance:N0} in your character account.");
             PlayDenySound(uid, component);
             return;
@@ -285,16 +369,22 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         // Withdraw from bank
         var recovery = EntityManager.System<Content.Server._DeepLagoon.CrashRecovery.CrashRecoverySystem>();
-        if (!recovery.CanProtectBuyer(player)) return;
+        if (!recovery.CanProtectBuyer(player))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · недоступна защита покупки");
+            return;
+        }
         var recoveryPayment = recovery.BeginPurchase(player, cost);
         if (!_bankSystem.TryBankWithdraw(session!, prefs!, profile, initialBankBalance - bankBalance, out var newBalance, recoveryPayment))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · платёж отклонён");
             ConsolePopup(player, "Transaction failed.");
             PlayDenySound(uid, component);
             return;
         }
 
         _bankSystem.SetConfirmedBankBalance(player, newBalance.Value);
+        _trace.Record(TraceKind.Payment, player, uid, detail: "Покупка банковской ячейки", count: cost);
 
         var characterIndex = bankSlot;
         var characterName = MetaData(player).EntityName;
@@ -338,6 +428,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         var recovery = EntityManager.System<Content.Server._DeepLagoon.CrashRecovery.CrashRecoverySystem>();
         recovery.AttachPurchase(boxEntity, recoveryPayment);
         recovery.BindPurchasedProduct(boxEntity, boxEntity);
+        _trace.Record(TraceKind.Dispense, player, boxEntity, consoleUid, detail: "Банковская ячейка куплена", count: cost);
 
         // Try to put it in player's hands
         if (!_hands.TryPickupAnyHand(player, boxEntity))
@@ -369,6 +460,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         var boxEntity = component.BoxSlot.Item;
         if (boxEntity == null)
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · пустой слот");
             ConsolePopup(player, "Please insert a safety deposit box.");
             PlayDenySound(uid, component);
             return;
@@ -376,6 +468,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         if (!TryComp<SafetyDepositBoxComponent>(boxEntity.Value, out var boxComp) || !boxComp.BoxId.HasValue)
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · неверный предмет");
             ConsolePopup(player, "Invalid safety deposit box.");
             PlayDenySound(uid, component);
             return;
@@ -385,6 +478,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         var userId = actor.PlayerSession.UserId;
         if (!_bankSystem.TryGetCharacter(actor.PlayerSession, out _, out _, out var characterIndex))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет данных персонажа");
             ConsolePopup(player, "Error: Could not load character data.");
             PlayDenySound(uid, component);
             return;
@@ -393,6 +487,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         if (boxComp.OwnerId != userId.UserId || boxComp.CharacterIndex != characterIndex)
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · другой владелец");
             ConsolePopup(player, "This box does not belong to you.");
             PlayDenySound(uid, component);
             return;
@@ -401,80 +496,132 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         // Serialize the contents
         if (!TryComp<StorageComponent>(boxEntity.Value, out var storageComp))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет хранилища");
             ConsolePopup(player, "Error: Box has no storage.");
             PlayDenySound(uid, component);
             return;
         }
 
-        DepositBoxAsync(uid, component, player, boxEntity.Value, boxComp, storageComp);
+        _ = DepositBoxAsync(uid, component, player, boxEntity.Value, boxComp.BoxId.Value, storageComp);
     }
 
-    private async void DepositBoxAsync(
+    internal async Task DepositBoxAsync(
         EntityUid consoleUid,
         SafetyDepositConsoleComponent component,
         EntityUid player,
         EntityUid boxEntity,
-        SafetyDepositBoxComponent boxComp,
+        Guid boxId,
         StorageComponent storageComp)
     {
-        if (!CanInsertContents(boxEntity, boxEntity))
+        if (!_pendingBoxes.Add(boxId))
         {
-            ConsolePopup(player, Loc.GetString("safety-deposit-invalid-contents"));
-            PlayDenySound(consoleUid, component);
+            _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · операция уже выполняется");
             return;
         }
-        var entityDataList = new List<string>();
 
-        Log.Info($"DepositBoxAsync: Box has {storageComp.Container.ContainedEntities.Count} items");
-
-        // Serialize each item in the box - store prototype + component data
-        foreach (var item in storageComp.Container.ContainedEntities)
+        int itemCount;
+        try
         {
+            if (!CanInsertContents(boxEntity, boxEntity) ||
+                !TrySerializeContents(boxId, storageComp, out var contents))
+            {
+                _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · недопустимое содержимое");
+                ConsolePopup(player, Loc.GetString("safety-deposit-invalid-contents"));
+                PlayDenySound(consoleUid, component);
+                return;
+            }
+
+            itemCount = contents.Count;
+            var round = _gameTicker.RoundId;
+            Dictionary<int, int> originals;
+            var nickname = CompOrNull<LabelComponent>(boxEntity)?.CurrentLabel;
+            var wasLocked = component.BoxSlot.Locked;
+            _itemSlots.SetLock(consoleUid, component.BoxSlot, true);
+            _savingBoxes.Add(boxEntity);
             try
             {
-                Log.Info($"Serializing item: {ToPrettyString(item)}");
-                using var writer = new StringWriter();
-                _loader.TrySaveEntity(item, writer);
-                entityDataList.Add(writer.ToString());
+                _uiSystem.CloseUi(boxEntity, StorageComponent.StorageUiKey.Key);
+                var keys = await _dbManager.DepositSafetyDepositBoxItems(boxId, contents, nickname: nickname);
+                if (keys == null)
+                {
+                    ConsolePopup(player, Loc.GetString("safety-deposit-device-full"));
+                    PlayDenySound(consoleUid, component);
+                    return;
+                }
+                originals = keys;
             }
-            catch (Exception ex)
+            finally
             {
-                Log.Error($"Failed to serialize item {ToPrettyString(item)} in safety deposit box: {ex}");
+                _savingBoxes.Remove(boxEntity);
+                if (Exists(consoleUid))
+                    _itemSlots.SetLock(consoleUid, component.BoxSlot, wasLocked);
             }
+
+            if (_trace.Enabled && round == _gameTicker.RoundId)
+            {
+                var link = _trace.NewLink();
+                _storedBoxes[boxId] = (boxEntity, link, originals);
+                _trace.Record(TraceKind.Store, player, boxEntity, consoleUid, detail: "Банковская ячейка", count: itemCount, link: link);
+                TraceContents(boxEntity, player, consoleUid, link, TraceKind.Store);
+            }
+            Del(boxEntity);
         }
-
-        Log.Info($"Saving {entityDataList.Count} items to database for box {boxComp.BoxId}");
-
-        // Get nickname from label if it exists
-        string? nickname = null;
-        if (TryComp<LabelComponent>(boxEntity, out var boxLabel) && !string.IsNullOrEmpty(boxLabel.CurrentLabel))
+        catch (Exception ex)
         {
-            nickname = boxLabel.CurrentLabel;
-            Log.Info($"Saving box nickname: {nickname}");
+            Log.Error($"Failed to deposit safety deposit box {boxId}: {ex}");
+            ShowOperationFailure(consoleUid, component, player);
+            return;
         }
-
-        // Save to database
-        await _dbManager.DepositSafetyDepositBoxItems(boxComp.BoxId!.Value, entityDataList);
-
-        // Update nickname if one was set
-        if (nickname != null)
+        finally
         {
-            await _dbManager.UpdateSafetyDepositBoxNickname(boxComp.BoxId!.Value, nickname);
+            _pendingBoxes.Remove(boxId);
         }
-
-        // Remove from slot before deleting to properly update UI
-        _itemSlots.TryEject(consoleUid, component.BoxSlot, null, out _);
-
-        // Delete the physical box
-        QueueDel(boxEntity);
 
         ConsolePopup(player, "Safety deposit box contents saved. The box has been stored.");
         PlayConfirmSound(consoleUid, component);
-
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
-            $"{ToPrettyString(player):actor} deposited safety deposit box {boxComp.BoxId} with {storageComp.Container.ContainedEntities.Count} items");
-
+            $"{ToPrettyString(player):actor} deposited safety deposit box {boxId} with {itemCount} items");
         UpdateUI(consoleUid, component, player);
+    }
+
+    private bool TrySerializeContents(Guid boxId, StorageComponent storageComp,
+        out List<(int Token, WayfarerSafetyDepositBoxItem Row)> contents)
+    {
+        contents = new(storageComp.Container.ContainedEntities.Count);
+        foreach (var item in storageComp.Container.ContainedEntities)
+        {
+            string? snapshot;
+            var stored = new WayfarerSafetyDepositBoxItem();
+            var marked = new List<EntityUid>();
+            try
+            {
+                if (!_devices.SnapshotDeposit(item, stored.Parts, marked))
+                    return false;
+                using var writer = new StringWriter();
+                snapshot = _loader.TrySaveEntity(item, writer) ? writer.ToString() : null;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Failed to serialize item {ToPrettyString(item)} in safety deposit box {boxId}: {ex}");
+                return false;
+            }
+            finally
+            {
+                foreach (var device in marked)
+                    RemComp<DepositDeviceComponent>(device);
+            }
+
+            if (string.IsNullOrWhiteSpace(snapshot))
+            {
+                Log.Warning($"Cannot serialize item {ToPrettyString(item)} in safety deposit box {boxId}");
+                return false;
+            }
+
+            stored.EntityData = snapshot;
+            contents.Add(((int)item, stored));
+        }
+
+        return true;
     }
 
     private void OnWithdraw(EntityUid uid, SafetyDepositConsoleComponent component, SafetyDepositWithdrawMessage args)
@@ -487,11 +634,14 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         var userId = actor.PlayerSession.UserId;
         if (!_bankSystem.TryGetCharacter(actor.PlayerSession, out _, out _, out var characterIndex))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет данных персонажа");
             return;
+        }
 
 
 
-        WithdrawBoxAsync(uid, component, player, userId.UserId, characterIndex, args.BoxId);
+        _ = WithdrawBoxAsync(uid, component, player, userId.UserId, characterIndex, args.BoxId);
     }
 
     private void OnReclaim(EntityUid uid, SafetyDepositConsoleComponent component, SafetyDepositReclaimMessage args)
@@ -504,7 +654,10 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         var userId = actor.PlayerSession.UserId;
         if (!_bankSystem.TryGetCharacter(actor.PlayerSession, out _, out _, out var characterIndex))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банковская ячейка · нет данных персонажа");
             return;
+        }
 
 
 
@@ -524,6 +677,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         if (box == null)
         {
+            _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · не найдена");
             ConsolePopup(player, "Box not found.");
             PlayDenySound(consoleUid, component);
             return;
@@ -532,6 +686,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         // Verify ownership
         if (box.OwnerUserId != userId || box.CharacterIndex != characterIndex)
         {
+            _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · другой владелец");
             ConsolePopup(player, "This box does not belong to you.");
             PlayDenySound(consoleUid, component);
             return;
@@ -545,6 +700,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
 
         if (!isLost)
         {
+            _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · уже существует");
             ConsolePopup(player, "This box is not lost and cannot be reclaimed.");
             PlayDenySound(consoleUid, component);
             return;
@@ -587,6 +743,8 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
             _transform.SetLocalRotation(boxEntity, Angle.Zero);
         }
 
+        _storedBoxes.Remove(boxId);
+        _trace.Record(TraceKind.Dispense, player, boxEntity, consoleUid, detail: "Выдана замена утерянной банковской ячейки");
         ConsolePopup(player, "Lost box reclaimed! A new empty box has been issued.");
         PlayConfirmSound(consoleUid, component);
 
@@ -596,7 +754,7 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         UpdateUI(consoleUid, component, player);
     }
 
-    private async void WithdrawBoxAsync(
+    internal async Task WithdrawBoxAsync(
         EntityUid consoleUid,
         SafetyDepositConsoleComponent component,
         EntityUid player,
@@ -604,107 +762,232 @@ public sealed partial class SafetyDepositBoxSystem : EntitySystem
         int characterIndex,
         Guid boxId)
     {
-        // Get box from database
         if (!_pendingBoxes.Add(boxId))
-            return; // already being processed
+        {
+            _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · операция уже выполняется");
+            return;
+        }
+
+        EntityUid? stagedBox = null;
         try
         {
             var box = await _dbManager.GetSafetyDepositBox(boxId);
-
             if (box == null)
             {
+                _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · не найдена");
                 ConsolePopup(player, "Box not found.");
                 PlayDenySound(consoleUid, component);
                 return;
             }
 
-            if (box.LastWithdrawn != null) // Check to make sure it isn't already deposited.
+            if (box.LastWithdrawn != null)
             {
+                _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · уже выдана");
                 ConsolePopup(player, "Box already withdrawn in world.");
                 PlayDenySound(consoleUid, component);
                 return;
             }
 
-            Log.Info($"WithdrawBoxAsync: Retrieved box {boxId} with {box.Items.Count} items from database");
-
-            // Verify ownership
             if (box.OwnerUserId != userId || box.CharacterIndex != characterIndex)
             {
+                _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · другой владелец");
                 ConsolePopup(player, "This box does not belong to you.");
                 PlayDenySound(consoleUid, component);
                 return;
             }
 
-            // Spawn the physical box (use stored box size to determine prototype);
+            if (!TryComp<TransformComponent>(player, out var playerTransform) || playerTransform.MapID == MapId.Nullspace)
+            {
+                _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · получатель недоступен");
+                return;
+            }
 
-            var boxEntity = Spawn(box.ProtoId, Transform(player).Coordinates);
+            var fallback = _transform.GetMapCoordinates(player, playerTransform);
+            // Stage the box outside the world until the database records the withdrawal.
+            var boxEntity = Spawn(box.ProtoId, MapCoordinates.Nullspace);
+            stagedBox = boxEntity;
             var boxComp = EnsureComp<SafetyDepositBoxComponent>(boxEntity);
             boxComp.BoxId = box.BoxId;
             boxComp.OwnerId = userId;
             boxComp.CharacterIndex = characterIndex;
-            // Use current character name instead of stored name in case they changed it
             boxComp.OwnerName = MetaData(player).EntityName;
             Dirty(boxEntity, boxComp);
 
-            // Restore nickname if one was saved
             if (!string.IsNullOrEmpty(box.Nickname))
-            {
                 _label.Label(boxEntity, box.Nickname);
-                Log.Info($"Restored box nickname: {box.Nickname}");
+
+            if (!TryComp<StorageComponent>(boxEntity, out var storageComp))
+            {
+                Log.Error($"Safety deposit box {boxId} has no storage component");
+                ShowOperationFailure(consoleUid, component, player);
+                return;
             }
 
-            // Deserialize and spawn items into the box
-            if (TryComp<StorageComponent>(boxEntity, out var storageComp))
+            var restored = _trace.Enabled && _storedBoxes.ContainsKey(boxId) ? new List<RestoredItem>() : null;
+            foreach (var item in box.Items)
             {
-                foreach (var itemData in box.Items)
+                if (string.IsNullOrWhiteSpace(item.EntityData))
                 {
-                    try
+                    Log.Warning($"Skipping empty legacy item {item.Id} in safety deposit box {boxId}");
+                    continue;
+                }
+
+                if (!await TryRestoreItemAsync(boxId, (boxEntity, storageComp), item, restored))
+                {
+                    ShowOperationFailure(consoleUid, component, player, "safety-deposit-restore-failed");
+                    return;
+                }
+            }
+
+            if (TerminatingOrDeleted(boxEntity) ||
+                !await _dbManager.ClearSafetyDepositBoxItems(boxId, _gameTicker.RoundId))
+            {
+                ShowOperationFailure(consoleUid, component, player);
+                return;
+            }
+
+            stagedBox = null;
+            var position = TryComp<TransformComponent>(player, out var currentTransform) && currentTransform.MapID != MapId.Nullspace
+                ? currentTransform.Coordinates
+                : _transform.ToCoordinates(fallback);
+            _transform.SetCoordinates(boxEntity, position);
+            var known = _storedBoxes.Remove(boxId, out var saved);
+            if (_trace.Enabled)
+            {
+                var link = known ? saved.Link : _trace.NewLink();
+                _trace.Observe(boxEntity);
+                if (known)
+                    _trace.Record(TraceKind.Alias, player, boxEntity, saved.Entity, consoleUid, "Банковская ячейка", link: link);
+                _trace.Record(TraceKind.Restore, player, boxEntity, consoleUid, detail: "Банковская ячейка",
+                    count: storageComp.Container.ContainedEntities.Count, link: link);
+                TraceContents(boxEntity, player, consoleUid, link, TraceKind.Restore);
+                if (known && restored != null)
+                {
+                    foreach (var (rowId, current, merged) in restored)
                     {
-                        using var reader = new StringReader(itemData.EntityData);
-                        if (!_loader.TryLoadEntity(reader, "safety deposit box", out var entity))
-                            return;
-
-                        var itemEntity = entity.Value.Owner;
-                        // Mark item as having been stored in a deposit box
-                        EnsureComp<SafetyDepositStoredComponent>(itemEntity);
-
-                        // Insert into storage
-                        if (!_storage.Insert(boxEntity, itemEntity, out _, storageComp: storageComp, playSound: false))
-                            QueueDel(itemEntity);
-
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error($"Failed to deserialize item from safety deposit box {boxId}: {ex}");
+                        if (!saved.Originals.TryGetValue(rowId, out var previous) ||
+                            !storageComp.Container.Contains(current))
+                            continue;
+                        if (merged > 0)
+                            _trace.Record(TraceKind.Merge, player, current, boxEntity, new EntityUid(previous),
+                                "Содержимое банковской ячейки", count: merged, link: link);
+                        else
+                            _trace.Record(TraceKind.Alias, player, current, new EntityUid(previous), consoleUid,
+                                "Содержимое банковской ячейки", link: link);
                     }
                 }
             }
-            else
-            {
-                Log.Error($"Box entity {boxEntity} has no StorageComponent!");
-            }
-
-            // Clear items from database
-            await _dbManager.ClearSafetyDepositBoxItems(boxId, _gameTicker.RoundId);
-
-            // Try to put it in player's hands or place it near them
-            if (!_hands.TryPickupAnyHand(player, boxEntity))
-            {
-                _transform.SetLocalRotation(boxEntity, Angle.Zero);
-            }
+            if (Exists(player))
+                _hands.TryPickupAnyHand(player, boxEntity);
 
             ConsolePopup(player, "Safety deposit box retrieved.");
             PlayConfirmSound(consoleUid, component);
-
             _adminLogger.Add(LogType.Action, LogImpact.Medium,
-                $"{ToPrettyString(player):actor} withdrew safety deposit box {boxId} with {box.Items.Count} items");
-
+                $"{ToPrettyString(player):actor} withdrew safety deposit box {boxId} with {storageComp.Container.ContainedEntities.Count} items");
             UpdateUI(consoleUid, component, player);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to withdraw safety deposit box {boxId}: {ex}");
+            ShowOperationFailure(consoleUid, component, player);
         }
         finally
         {
-            _pendingBoxes.Remove(boxId); // Cleanup processing box
+            _pendingBoxes.Remove(boxId);
+            if (stagedBox is { } unissuedBox && !TerminatingOrDeleted(unissuedBox))
+                Del(unissuedBox);
         }
+    }
+
+    private async Task<bool> TryRestoreItemAsync(Guid boxId, Entity<StorageComponent> box, WayfarerSafetyDepositBoxItem item,
+        List<RestoredItem>? restored)
+    {
+        using var reader = new StringReader(item.EntityData);
+        if (!_loader.TryLoadEntity(reader, $"safety deposit box {boxId}, item {item.Id}", out var loaded))
+            return false;
+
+        var entity = loaded.Value.Owner;
+        var inserted = false;
+        try
+        {
+            if (_devices.HasDepositData(entity))
+            {
+                await _mediaReads.WaitAsync();
+                try
+                {
+                    var parts = await _dbManager.GetSafetyDepositParts(item.Id);
+                    if (TerminatingOrDeleted(entity) || TerminatingOrDeleted(box.Owner) ||
+                        !_devices.RestoreDeposit(entity, parts))
+                    {
+                        Log.Warning($"Cannot restore device contents for deposit box {boxId}, item {item.Id}");
+                        return false;
+                    }
+                }
+                finally
+                {
+                    _mediaReads.Release();
+                }
+            }
+
+            EnsureComp<SafetyDepositStoredComponent>(entity);
+            // Insert may distribute a stack across several earlier rows, leaving a separate
+            // remainder or consuming the staged entity entirely. Preserve the gameplay behaviour.
+            List<(EntityUid Id, StackComponent Stack, int Before)>? stacks = null;
+            if (restored != null && HasComp<StackComponent>(entity))
+            {
+                foreach (var other in box.Comp.Container.ContainedEntities)
+                    if (TryComp<StackComponent>(other, out var stack))
+                        (stacks ??= new()).Add((other, stack, stack.Count));
+            }
+            inserted = _storage.Insert(box.Owner, entity, out _, storageComp: box.Comp, playSound: false);
+            if (!inserted)
+                Log.Warning($"Cannot restore item {item.Id} to safety deposit box {boxId}");
+            else if (restored != null)
+            {
+                if (box.Comp.Container.Contains(entity))
+                    restored.Add(new(item.Id, entity));
+                if (stacks != null)
+                {
+                    foreach (var (id, stack, before) in stacks)
+                        if (stack.Count > before)
+                            restored.Add(new(item.Id, id, stack.Count - before));
+                }
+            }
+            return inserted;
+        }
+        finally
+        {
+            if (!inserted && !TerminatingOrDeleted(entity))
+                Del(entity);
+        }
+    }
+
+    private void TraceContents(EntityUid parent, EntityUid player, EntityUid consoleUid, long link, TraceKind kind)
+    {
+        if (!TryComp<TransformComponent>(parent, out var transform))
+            return;
+
+        var children = transform.ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (HasComp<ItemComponent>(child))
+            {
+                if (kind == TraceKind.Restore)
+                    _trace.Observe(child);
+                _trace.Record(kind, player, child, parent, consoleUid, "Содержимое банковской ячейки", link: link);
+            }
+            TraceContents(child, player, consoleUid, link, kind);
+        }
+    }
+
+    private void ShowOperationFailure(EntityUid consoleUid, SafetyDepositConsoleComponent component, EntityUid player,
+        string message = "safety-deposit-operation-failed")
+    {
+        _trace.Record(TraceKind.Refusal, player, consoleUid, detail: "Банковская ячейка · ошибка сохранения или загрузки");
+        if (Exists(player))
+            ConsolePopup(player, Loc.GetString(message));
+        if (Exists(consoleUid))
+            PlayDenySound(consoleUid, component);
     }
 
     private void OnSlotChanged(EntityUid uid, SafetyDepositConsoleComponent component, ContainerModifiedMessage args)

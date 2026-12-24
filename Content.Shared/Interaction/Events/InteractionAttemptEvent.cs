@@ -7,6 +7,7 @@
     public struct InteractionAttemptEvent(EntityUid uid, EntityUid? target)
     {
         public bool Cancelled;
+        internal bool IsTableClimb;
         public readonly EntityUid Uid = uid;
         public readonly EntityUid? Target = target;
     }

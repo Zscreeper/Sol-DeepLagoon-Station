@@ -60,9 +60,11 @@ public sealed class NativeTattooEditor : BoxContainer
         var actions = NativeInterfacePanel.Row(); _editor.AddChild(actions);
         foreach (var (action, label) in new[] { ("tattoo-mirror", "Отразить"), ("tattoo-remove", "Удалить"), ("tattoo-export", "Экспорт PNG"), ("tattoo-import", "Импорт PNG") })
             NativeInterfacePanel.Button(actions, label, () => Send(action, new TguiData().String("id", _id)), !blocked);
-        var color = NativeInterfacePanel.Field(_editor, "Цвет #RRGGBBAA", "#182030FF");
+        var color = NativeInterfacePanel.Field(_editor, "Цвет #RRGGBBAA", _state.Bool("washable") ? _state.String("inkColor", "#333333FF") : "#182030FF");
+        color.Editable = !_state.Bool("washable");
         var width = NativeInterfacePanel.Field(_editor, "Ширина кисти 0.002–0.2", "0.025");
         var glow = new CheckBox { Text = "Светящиеся чернила" }; var erase = new CheckBox { Text = "Ластик" };
+        glow.Disabled = _state.Bool("washable");
         _editor.AddChild(glow); _editor.AddChild(erase);
         var canvas = new NativePaintCanvas(); _canvas = canvas;
         canvas.Ink = () => Robust.Shared.Maths.Color.TryFromHex(color.Text, out var ink) ? ink : Robust.Shared.Maths.Color.Black;

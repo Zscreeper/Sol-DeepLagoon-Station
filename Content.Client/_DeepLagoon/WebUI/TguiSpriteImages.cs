@@ -51,6 +51,14 @@ public sealed partial class TguiSpriteImages
         catch (Exception) { return _tileFrames[(path, variant)] = ""; }
     }
 
+    private int _failedReads;
+
+    private string MissingFrame()
+    {
+        _failedReads++;
+        return "";
+    }
+
     public string Frame(SpriteSpecifier spec)
     {
         if (_frames.TryGetValue(spec, out var cached)) return cached;
@@ -65,11 +73,11 @@ public sealed partial class TguiSpriteImages
         {
             if (!resources.TryContentFileRead(path, out var stream))
             {
-                if (spec is not SpriteSpecifier.Rsi packedRsi) return _frames[spec] = "";
+                if (spec is not SpriteSpecifier.Rsi packedRsi) return MissingFrame();
                 var sheet = Sheet(resources, new ResPath("/Textures") / packedRsi.RsiPath);
                 return _frames[spec] = PackedFrame(sheet.Image, sheet.Rsi, packedRsi.RsiState, sheet.Left, sheet.Top);
             }
-            if (stream == null) return _frames[spec] = "";
+            if (stream == null) return MissingFrame();
             using var input = stream;
             using var image = Image.Load<Rgba32>(stream);
             using var output = new MemoryStream();
@@ -82,7 +90,7 @@ public sealed partial class TguiSpriteImages
             else image.SaveAsPng(output);
             return _frames[spec] = "data:image/png;base64," + Convert.ToBase64String(output.ToArray());
         }
-        catch (Exception) { return _frames[spec] = ""; }
+        catch (Exception) { return MissingFrame(); }
     }
 
     private PackedSheet Sheet(IResourceCache resources, ResPath path)
@@ -181,6 +189,7 @@ public sealed partial class TguiSpriteImages
     public IEnumerable<TguiData> Item(string id)
     {
         if (_items.TryGetValue(id, out var cached)) return cached;
+        var failures = _failedReads;
         var result = new List<TguiData>();
         var prototypes = IoCManager.Resolve<IPrototypeManager>();
         if (prototypes.Index<EntityPrototype>(id).TryGetComponent<IconComponent>(out var icon))
@@ -190,8 +199,13 @@ public sealed partial class TguiSpriteImages
             // Prototypes already deserialize sprite layers. Starting arbitrary
             // catalogue entities also starts their gameplay systems and can fail.
             result.AddRange(ItemSpriteImages(prototypes.Index<EntityPrototype>(id), sprite));
+            // A prototype with no currently visible layers can still have an explicit item icon.
+            if (result.Count == 0 && sprite.BaseRSI is { } rsi && rsi.TryGetState("icon", out _))
+                result.Add(new TguiData().String("url", Frame(new SpriteSpecifier.Rsi(rsi.Path, "icon")))
+                    .String("color", sprite.Color.ToHexNoAlpha()));
         }
-        _items[id] = result;
+        // A temporary resource miss must not poison subsequent catalogue snapshots or icon retries.
+        if (result.Count > 0 && failures == _failedReads) _items[id] = result;
         return result;
     }
 }

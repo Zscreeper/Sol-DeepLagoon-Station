@@ -203,7 +203,8 @@ namespace Content.Shared.Damage
             Barotrauma,
             BodyInsurance,
             Chemical,
-            BloodFeeding
+            BloodFeeding,
+            SurgicalTissueRepair
         }
 
         /// <summary>
@@ -262,7 +263,7 @@ namespace Content.Shared.Damage
                 ? new Dictionary<EntityUid, DamageSpecifier>() : null;
             var partDamage = new TryChangePartDamageEvent(damage, origin, targetPart, ignoreResistances, canSever ?? true, canEvade ?? false, partMultiplier ?? 1.00f, OriginFlag: originFlag,
                 Tool: tool, ArmorPenetration: armorPenetration, AffectedParts: affectedParts, TreatmentPart: treatmentPart);
-            if (originFlag != DamageOriginFlag.BloodFeeding)
+            if (originFlag is not (DamageOriginFlag.BloodFeeding or DamageOriginFlag.SurgicalTissueRepair))
                 RaiseLocalEvent(uid.Value, ref partDamage);
 
             if (partDamage.Evaded || partDamage.Cancelled)
@@ -330,7 +331,8 @@ namespace Content.Shared.Damage
                     tool: tool,
                     ignoreResistances: ignoreResistances);
             }
-            else if (_timing.IsFirstTimePredicted && !_timing.ApplyingState
+            else if (originFlag != DamageOriginFlag.SurgicalTissueRepair
+                && _timing.IsFirstTimePredicted && !_timing.ApplyingState
                 && TryComp<WoundableComponent>(uid.Value, out var woundable)
                 && woundable.AllowWounds && woundable.Wounds is { Count: > 0 }
                 && damage.DamageDict.Values.Any(value => value < 0))

@@ -36,7 +36,7 @@ public sealed partial class ClothingBodyFitSystem
     private void ApplyHair(EntityUid uid, SpriteComponent sprite, ClothingComponent clothing,
         HashSet<string> keys, HumanoidAppearanceComponent humanoid)
     {
-        if (!clothing.HairOcclusion || humanoid.HiddenLayers.ContainsKey(HumanoidVisualLayers.Hair) ||
+        if (!clothing.AdaptationEnabled || !clothing.HairOcclusion || humanoid.HiddenLayers.ContainsKey(HumanoidVisualLayers.Hair) ||
             humanoid.PermanentlyHidden.Contains(HumanoidVisualLayers.Hair)) return;
 
         var hats = new List<SpriteComponent.Layer>();

@@ -3,6 +3,7 @@ using Content.Shared.Shuttles.BUIStates;
 using System.Numerics;
 using Content.Client._DeepLagoon.Shuttles;
 using Content.Client._DeepLagoon.WebUI;
+using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Timing;
@@ -25,6 +26,7 @@ public sealed partial class ShuttleConsoleWindow
     private Control[] _views = Array.Empty<Control>();
     private Vector4 _viewport;
     private float _publishTimer;
+    private Color? _propertyAccent;
     private Content.Shared.Exodus.ShipShields.ShipShieldState? _shieldState;
     private readonly List<(Control View, Control Parent, int Index, Thickness Margin, Vector2 Min, Vector2 Size, Thickness LayoutMargins, Thickness Anchors, bool Fit)> _nativeViews = new();
     private bool _nativeConsole;
@@ -62,6 +64,9 @@ public sealed partial class ShuttleConsoleWindow
             .Bool("recharging", state.Recharging).Number("health", state.HealthFraction)
             .Number("overload", Math.Max(0f, state.OverloadAccumulator))
             .Number("draw", state.BaseDraw + state.Draw).Number("maxDraw", state.BaseDraw + state.MaxDraw)
+            // DeepLagoon start
+            .Number("gridBonus", state.GridPowerBonus).Number("gridSurplus", state.GridSurplus)
+            // DeepLagoon end
         : new TguiData().Bool("present", false);
 
     private void InitializeTgui()
@@ -249,6 +254,7 @@ public sealed partial class ShuttleConsoleWindow
         NavContainer.RefreshTelemetry();
         Tgui.SetIncrementalState("ShuttleConsole", new TguiData()
             .Number("mode", _statusMode ? 3 : (int)_mode)
+            .String("propertyAccent", _propertyAccent?.ToHexNoAlpha() ?? "")
             .Object("hull", _hullState.Number("snapshotReadyAt", _repairSnapshot?.ReadyAt ?? 0)
                 .Bool("snapshotBusy", _repairSnapshot?.Busy ?? false).String("snapshotMessage", _repairSnapshot?.Message ?? ""))
             .Object("shield", ShieldTguiState())
@@ -256,5 +262,18 @@ public sealed partial class ShuttleConsoleWindow
             .Object("weapons", CombatPanel.TguiState())
             .Object("map", MapContainer.TguiState())
             .Object("dock", DockContainer.TguiState()), Title ?? "Shuttle console");
+    }
+
+    internal void SetPropertyAccent(Color? accent)
+    {
+        if (_propertyAccent == accent) return;
+        _propertyAccent = accent;
+        PropertyFrame.PanelOverride = new StyleBoxFlat
+        {
+            BorderThickness = new Thickness(7),
+            BorderColor = accent ?? Color.FromHex("#252525"),
+            BackgroundColor = Color.FromHex("#3d474d"),
+        };
+        _publishTimer = 0;
     }
 }

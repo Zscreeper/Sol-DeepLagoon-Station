@@ -6,6 +6,7 @@ namespace Content.Shared._DeepLagoon.Tattoos;
 [RegisterComponent]
 public sealed partial class TattooMachineComponent : Component
 {
+    [DataField] public bool Washable;
     public EntityUid? Target;
     public EntityUid? Artist;
 }
@@ -20,6 +21,8 @@ public sealed class TattooMachineState(NetEntity target, List<Tattoo> tattoos, s
     public List<Tattoo> Tattoos = tattoos;
     public string Status = status;
     public int Revision;
+    public bool Washable;
+    public string InkColor = "#333333";
 }
 
 [Serializable, NetSerializable]

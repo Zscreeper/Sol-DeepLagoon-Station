@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors. Converted to RSI, adapted leg shapes and dye layers. https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear.dmi (polythin_thigh); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear_digi.dmi (polythin_thigh); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/mob/clothing/underwear.dmi (socks_latex); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/mob/clothing/underwear.dmi (stockings_latex); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_sand/icons/mob/clothing/underwear_digi.dmi (stockings_latex)",
+  "states": [
+    {
+      "name": "equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "equipped-SOCKS-reptilian",
+      "directions": 4
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "foot-equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "foot-equipped-SOCKS-reptilian",
+      "directions": 4
+    }
+  ]
+}

@@ -181,6 +181,23 @@ public sealed partial class AccountServiceTests
         Assert.That(owned.State.Furniture, Does.Contain("Lamp"));
     }
     [Test]
+    public async Task OpeningInvitationMenuUsesOnePersistentCodePerAccount()
+    {
+        var now = DateTime.UtcNow;
+        var first = await Economy(_user, at: now);
+        var reopened = await Economy(_user, at: now.AddMinutes(1));
+        var friend = await Economy(_other, at: now.AddMinutes(2));
+        Assert.That(first.State.ReferralCode, Does.Match("^[0-9A-F]{20}$"));
+        Assert.That(reopened.State.ReferralCode, Is.EqualTo(first.State.ReferralCode));
+        Assert.That(reopened.Balance, Is.EqualTo(first.Balance));
+        Assert.That(friend.State.ReferralCode, Is.Not.EqualTo(first.State.ReferralCode));
+        await using (var db = _settings.OpenDatabase())
+            await AccountEconomyOperations.BindReferral(db, _other, reopened.State.ReferralCode, now.AddMinutes(3));
+        Assert.That((await Economy(_other, at: now.AddMinutes(4))).State.Referrer, Is.EqualTo(_user));
+        Assert.That((await Economy(_user, at: now.AddMinutes(5))).State.ReferralCode, Is.EqualTo(first.State.ReferralCode));
+    }
+
+    [Test]
     public async Task ReferralPaysEachMilestoneOnceAcrossCalendarMonths()
     {
         var now = DateTime.UtcNow.Date.AddHours(12);

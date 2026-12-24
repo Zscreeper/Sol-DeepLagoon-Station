@@ -19,31 +19,74 @@ public sealed class VendingMachineTguiData(IEntityManager entities)
 
     public void Reset() => _images.Reset();
 
-    public string BuildStatic(IEnumerable<VendingMachineInventoryEntry> inventory, float modifier, bool requiresCash)
+    private int _lastPresentation;
+    private int _lastSequence = -1;
+
+    public bool AcceptPurchase(TguiActionData data, int presentation, VendingMachineInventoryEntry entry, bool requiresCash)
+    {
+        if (!data.TryInt("presentation", out var shown) || shown != presentation ||
+            !data.TryInt("_sequence", out var sequence) || sequence < 0 ||
+            (shown == _lastPresentation && sequence <= _lastSequence))
+            return false;
+
+        _lastPresentation = shown;
+        _lastSequence = sequence;
+        // An estimated price may be shown before replication, but it cannot authorize a paid purchase.
+        var price = requiresCash || entry.Currency == "LC" ? entry.Price : 0;
+        return entry.Amount > 0 && data.String("id") == entry.ID &&
+               data.TryInt("type", out var type) && type == (int) entry.Type &&
+               data.TryInt("price", out var quoted) && quoted == price && data.String("currency") == entry.Currency;
+    }
+
+    public string BuildStatic(IEnumerable<VendingMachineInventoryEntry> inventory, float modifier, bool requiresCash,
+        VendingMachineInventoryPrototype? pack = null)
     {
         var items = new List<TguiData>();
-        foreach (var entry in inventory)
+        var entries = inventory.Select(entry => (Entry: entry, Category: pack?.CategoryIndex(entry) ?? int.MaxValue));
+        var categorized = pack?.Categories.Count > 0;
+        if (categorized)
+            entries = entries.OrderBy(item => item.Category);
+
+        var visibleCategories = new HashSet<int>();
+        foreach (var (entry, category) in entries)
         {
             if (!_prototypes.TryIndex<EntityPrototype>(entry.ID, out var prototype))
                 continue;
 
-            var price = requiresCash || entry.Currency == "LC"
+            var needsQuote = requiresCash || entry.Currency == "LC";
+            var price = needsQuote
                 ? entry.Price ?? VendingMachinePricing.GetPrice(prototype, modifier, _prototypes, entities) : 0;
             var priceText = entry.Currency == "LC" ? $"{price} LC"
                 : price == 0 ? Loc.GetString("dl-vending-free") : BankSystemExtensions.ToSpesoString(price);
-            items.Add(new TguiData().String("key", Key(entry)).String("id", entry.ID).Number("type", (int) entry.Type)
+            var item = new TguiData().String("key", Key(entry)).String("id", entry.ID).Number("type", (int) entry.Type)
                 .String("name", ItemName(prototype)).String("description", prototype.Description)
                 .Number("price", price).String("priceText", priceText).String("currency", entry.Currency)
-                .String("code", SlotCode(items.Count)));
+                .String("code", SlotCode(items.Count));
+            if (categorized)
+            {
+                item.Number("category", category);
+                visibleCategories.Add(category);
+            }
+            if (needsQuote && entry.Price == null)
+                item.Bool("pricePending", true);
+            // Switching tabs or searching can immediately expose any shelf. Keep those
+            // previews in the static snapshot, independent of lazy icon request delivery.
+            if (categorized || items.Count < 9)
+                item.Array("layers", _images.Item(entry.ID));
+            items.Add(item);
         }
 
         var labels = new TguiData();
-        foreach (var key in new[] { "subtitle", "catalogue", "preview", "balance", "no-account", "cash", "free", "buy",
+        foreach (var key in new[] { "subtitle", "catalogue", "categories", "preview", "balance", "no-account", "cash", "free", "buy",
                      "unavailable", "remaining", "unlimited", "empty", "no-results", "select", "chute", "off", "broken",
                      "busy", "denied", "no-image", "payment", "payment-lc", "search" })
             labels.String(key, Loc.GetString("dl-vending-" + key));
 
-        return new TguiData().Array("items", items).Object("labels", labels).ToString();
+        var data = new TguiData().Array("items", items).Object("labels", labels);
+        if (categorized)
+            data.Array("categories", VendingMachineCategoryTabs.GetVisible(pack, visibleCategories).Select(category =>
+                new TguiData().Number("id", category.Id).String("name", category.Name)));
+        return data.ToString();
     }
 
     private static string ItemName(EntityPrototype prototype)

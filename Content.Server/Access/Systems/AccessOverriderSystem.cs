@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.Popups;
 using Content.Shared.Access;
@@ -21,6 +22,7 @@ namespace Content.Server.Access.Systems;
 [UsedImplicitly]
 public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private UserInterfaceSystem _userInterface = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
@@ -192,13 +194,20 @@ public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
         AccessOverriderComponent? component = null)
     {
         if (!Resolve(uid, ref component) || component.TargetAccessReaderId is not { Valid: true })
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Программатор доступа · цель не выбрана");
             return;
+        }
 
         if (!PrivilegedIdIsAuthorized(uid, component))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Программатор доступа · карта не авторизована");
             return;
+        }
 
         if (!_interactionSystem.InRangeUnobstructed(uid, component.TargetAccessReaderId))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, component.TargetAccessReaderId, detail: "Программатор доступа · вне радиуса действия");
             _popupSystem.PopupEntity(Loc.GetString("access-overrider-out-of-range"), player, player);
 
             return;
@@ -206,12 +215,16 @@ public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
 
         if (newAccessList.Count > 0 && !newAccessList.TrueForAll(x => component.AccessLevels.Contains(x)))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, component.TargetAccessReaderId, detail: "Программатор доступа · неизвестный доступ");
             _sawmill.Warning($"User {ToPrettyString(uid)} tried to write unknown access tag.");
             return;
         }
 
         if (!_accessReader.GetMainAccessReader(component.TargetAccessReaderId, out var accessReaderEnt))
+        {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Программатор доступа · считыватель недоступен");
             return;
+        }
 
         var oldTags = ConvertAccessHashSetsToList(accessReaderEnt.Value.Comp.AccessLists);
         var privilegedId = component.PrivilegedIdSlot.Item;
@@ -224,6 +237,7 @@ public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
 
         if (!difference.IsSubsetOf(privilegedPerms))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, component.TargetAccessReaderId, detail: "Программатор доступа · невозможно изменить эти права");
             _sawmill.Warning($"User {ToPrettyString(uid)} tried to modify permissions they could not give/take!");
 
             return;
@@ -231,6 +245,7 @@ public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
 
         if (!oldTags.ToHashSet().IsSubsetOf(privilegedPerms))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, component.TargetAccessReaderId, detail: "Программатор доступа · недостаточно прав");
             _sawmill.Warning($"User {ToPrettyString(uid)} tried to modify permissions when they do not have sufficient access!");
             _popupSystem.PopupEntity(Loc.GetString("access-overrider-cannot-modify-access"), player, player);
             _audioSystem.PlayPvs(component.DenialSound, uid);
@@ -245,6 +260,9 @@ public sealed partial class AccessOverriderSystem : SharedAccessOverriderSystem
             $"{ToPrettyString(player):player} has modified {ToPrettyString(accessReaderEnt.Value):entity} with the following allowed access level holders: [{string.Join(", ", addedTags.Union(removedTags))}] [{string.Join(", ", newAccessList)}]");
 
         accessReaderEnt.Value.Comp.AccessLists = ConvertAccessListToHashSet(newAccessList);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, player, accessReaderEnt.Value.Owner, privilegedId, uid,
+                $"Доступы считывателя · {string.Join(", ", addedTags.Concat(removedTags))}");
 
         var ev = new OnAccessOverriderAccessUpdatedEvent(player);
         RaiseLocalEvent(component.TargetAccessReaderId, ref ev);

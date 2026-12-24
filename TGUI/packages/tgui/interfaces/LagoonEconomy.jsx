@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBackend } from '../backend';
+import { currentQuote, LagoonSubscriptionShowcase } from './LagoonSubscriptionShowcase';
 import { StoreHeader, StoreTabs, StoreDialog, formatCoins, storeOrderId } from './LagoonStore';
 
 const palette = ['#7ABFA5', '#83C7ED', '#A9A0EF', '#E6A0C4', '#EEAD82', '#E6CE83', '#CFDCE3', '#83D9CB'];
@@ -13,7 +14,10 @@ const permittedColor = color => {
 export const LagoonEconomy = () => {
   const { data, act } = useBackend();
   const main = useRef(null);
-  const [tab, setTab] = useState('store');
+  const [tab, setTab] = useState(data.invitationVisit ? 'referrals' : 'store');
+  useEffect(() => {
+    if (data.invitationVisit) setTab('referrals');
+  }, [data.invitationVisit]);
   useEffect(() => { if (main.current) main.current.scrollTop = 0; }, [tab, data]);
   const [pending, setPending] = useState(false), [confirm, setConfirm] = useState(null);
   const [color, setColor] = useState(data.color || '#7ABFA5'), [hex, setHex] = useState(data.color || '#7ABFA5');
@@ -24,8 +28,7 @@ export const LagoonEconomy = () => {
   useEffect(() => { setColor(data.color || '#7ABFA5'); setHex(data.color || '#7ABFA5'); }, [data.color]);
   const chooseColor = value => { setColor(value); setHex(value); };
   const submit = (action, product) => { setPending(true); act(action, { product: String(product), order: storeOrderId() }); };
-  const price = tier => data.passTier > 0 && data.passTier < tier.id
-    ? Math.ceil(((tier.price - (data.subscriptions || []).find(t => t.id === data.passTier).price) * data.passDays) / 30) : tier.price;
+  const price = tier => tier.bundle ? tier.price : currentQuote(tier, data);
   const rgb = rgbOf(color);
   const dirty = color.toUpperCase() !== (data.color || '#7ABFA5').toUpperCase();
   const colorAllowed = permittedColor(hex);
@@ -33,22 +36,15 @@ export const LagoonEconomy = () => {
   return <div className="LagoonStore LagoonEconomy">
     <StoreHeader title="Lagoon Coin и подписки" balance={data.balance ?? -1} />
     {data.loading || data.error ? <main aria-busy={!!data.loading}><p className="LagoonStore__notice" role={data.error ? 'alert' : 'status'}>{data.loading ? 'Загрузка Lagoon Coin…' : data.error}</p>{data.error && <button onClick={() => act('retry')}>Повторить загрузку</button>}</main> : <>
-      <StoreTabs tabs={[["store", 'Подписки'], ["settings", 'Настройки пользователя'], ["referrals", 'Приглашение друзей']]} selected={tab} onChange={setTab} />
+      <StoreTabs tabs={[["store", 'Подписки'], ["settings", 'Настройки пользователя'], ["referrals", 'Приглашение друзей'], ["collection", 'Коллекция'], ["terms", 'Подарки и сроки']]} selected={tab} onChange={setTab} />
       <main ref={main} inert={confirm ? true : undefined}>
         {data.message && <p className="LagoonStore__notice" role="status">{data.message}</p>}
         {tab === 'store' && <>
-          <div className="LagoonStore__intro"><h2>Больше возможностей с Lagoon</h2><p className="muted">Доступ на 30 дней за LC. Выберите уровень и посмотрите стоимость перед покупкой.</p>
-            {data.passTier > 0 && <p className="LagoonStore__notice">Ваш LC-доступ: <strong>{data.subscriptions?.find(t => t.id === data.passTier)?.name}</strong> · осталось {Number(data.passDays).toFixed(1)} дн.{data.paused ? ' · время приостановлено на период равной или старшей платной подписки' : ''}</p>}
-          </div>
-          <div className="LagoonStore__grid">{(data.subscriptions || []).map(t => <article className={`LagoonStore__card ${data.passTier === t.id ? 'selected' : ''}`} key={t.id}>
-            <div className="LagoonStore__cardTop"><span className="badge">{data.passTier > 0 && data.passTier < t.id ? 'До конца LC-периода' : '30 дней доступа'}</span>{data.passTier === t.id && <span className="badge active">Ваш уровень</span>}</div>
-            <h3>{t.name}</h3><div className="price">{formatCoins(price(t))} <span>LC{data.passTier > 0 && data.passTier < t.id ? ' · доплата' : ''}</span></div>
-            <p><strong>{t.rate} LC</strong> <span className="muted">за час активной игры</span></p><p className="muted">Свой цвет никнейма OOC</p>
-            <div className="LagoonStore__cardActions"><button className="primary" disabled={pending || data.passTier > t.id || data.balance < price(t)} onClick={() => setConfirm(t)}>{data.passTier > t.id ? 'Доступен старший уровень' : data.passTier === t.id ? 'Продлить на 30 дней' : data.passTier > 0 && data.passTier < t.id ? 'Повысить уровень' : 'Купить доступ'}</button></div>
-            {data.passTier <= t.id && data.balance < price(t) && <small>Не хватает {formatCoins(price(t) - data.balance)} LC</small>}
-          </article>)}</div>
-          <div className="LagoonStore__intro" style={{ marginTop: 20 }}><small>Покупка открывает игровые бонусы. Подарки LC за рублёвую оплату и закрытые публикации Boosty в неё не входят.</small><details><summary>Как получать Lagoon Coin</summary><p>2 LC за час активной игры без подписки. 5 LC за старт по Ready после 20 минут участия. Ещё 3 LC за 30 минут активности в день.</p></details></div>
+          <LagoonSubscriptionShowcase data={data} pending={pending} onConfirm={setConfirm} onBoosty={() => act('boosty')} />
+          <details><summary>Как получать Lagoon Coin</summary><p>2 LC за час активной игры без подписки. 5 LC за старт по Ready после 20 минут участия. Ещё 3 LC за 30 минут активности в день.</p></details>
         </>}
+        {tab === 'collection' && <Membership data={data} />}
+        {tab === 'terms' && <PassBundles data={data} pending={pending} onConfirm={setConfirm} focus={() => act('focus')} />}
         {tab === 'settings' && <div className="LagoonStore__settings">
           <div className="LagoonStore__intro"><h2>Цвет никнейма OOC</h2><p className="muted">Выберите оттенок из палитры или настройте его через RGB и HEX.</p></div>
           {!data.tier && <p className="LagoonStore__notice">Изменение цвета доступно с подпиской «Искра».</p>}
@@ -77,10 +73,78 @@ export const LagoonEconomy = () => {
         </div>}
       </main>
       {confirm && <StoreDialog title="Подтверждение покупки" busy={pending} onCancel={() => setConfirm(null)}>
-        <p>{data.passTier > 0 && data.passTier < confirm.id ? `Повысить уровень до «${confirm.name}» до конца текущего LC-периода?` : `Купить 30 дней «${confirm.name}»?`}</p>
+        <p>{confirm.bundle ? confirm.summary : data.passTier > 0 && data.passTier < confirm.id ? `Повысить уровень до «${confirm.name}» до конца текущего LC-периода?` : `Купить 30 дней «${confirm.name}»?`}</p>
         <div className="price">{formatCoins(price(confirm))} <span>LC</span></div><p className="muted">После покупки останется {formatCoins(data.balance - price(confirm))} LC.</p>
-        <div className="LagoonStore__dialogActions"><button className="primary" disabled={pending} onClick={() => submit('pass', confirm.id)}>{pending ? 'Обработка…' : 'Подтвердить покупку'}</button><button disabled={pending} onClick={() => setConfirm(null)}>Отмена</button></div>
+        <div className="LagoonStore__dialogActions"><button className="primary" disabled={pending} onClick={() => confirm.bundle ? submit('bundle', confirm.bundle) : submit('pass', confirm.id)}>{pending ? 'Обработка…' : 'Подтвердить покупку'}</button><button disabled={pending} onClick={() => setConfirm(null)}>Отмена</button></div>
       </StoreDialog>}
     </>}
   </div>;
 };
+
+function Membership({ data }) {
+  const b = data.benefits;
+  if (!b) return <p>Сведения о коллекции пока недоступны.</p>;
+  const plans = ['Для всех', ...data.subscriptions.map(t => t.name)];
+  const items = ['Обои рабочего стола', 'Тема окон', 'Корпус камеры', 'Крышка ноутбука', 'Стиль интерьера'];
+  return <div className="LagoonStore__settings">
+    <article className="LagoonStore__card">
+      <small>Коллекция месяца</small><h2>{b.season}</h2>
+      {items.map((item, i) => <p key={item} className={i <= data.tier ? 'badge active' : 'muted'}>{i <= data.tier ? '✓ ' : ''}{item} · {plans[i]}</p>)}
+      <p>Заберите комплект в Lagoon OS → Мастерская → Коллекции. Полученные предметы останутся у вас.</p>
+    </article>
+    <article className="LagoonStore__card">
+      <h3>Стаж поддержки · {b.days} дн.</h3>
+      <p>Boosty подряд · {b.streak ?? 0} мес. · сейчас +{b.currentBonus ?? 0}% · при продлении +{b.nextBonus ?? 0}%</p>
+      <progress aria-label="Стаж поддержки" max={Math.max(1, b.days + b.remaining)} value={b.days} />
+      <p>{b.remaining ? 'До награды «' + b.nextReward + '» · ' + b.remaining + ' дн.' : 'Все награды за стаж доступны.'}</p>
+      {b.milestones.map(m => <p key={m.month}>{m.month * 30 <= b.days ? '✓ ' : ''}{m.month} мес. · {m.item}</p>)}
+    </article>
+    <article className="LagoonStore__card">
+      <h3>За последние 30 дней</h3>
+      <p>За активную игру получено {formatCoins(b.earned)} LC. Бонус по ставке подписки ≈ {formatCoins(b.bonus)} LC.</p>
+      <p>На декоре сэкономлено {formatCoins(b.saved)} LC.</p>
+      <p className="muted">Данные собираются с обновления магазина. Месяц стажа равен 30 дням.</p>
+    </article>
+  </div>;
+}
+
+function PassBundles({ data, onConfirm, pending, focus }) {
+  const [tier, choose] = useState(data.passTier || 1);
+  const [gift, setGift] = useState(false);
+  const [code, setCode] = useState('');
+  const chosen = data.subscriptions?.find(s => s.id === tier);
+  if (!data.benefits || !chosen) return <p>Предложения пока недоступны.</p>;
+  const address = gift ? code.trim().toUpperCase() : 'self';
+  const valid = !gift || (/^[A-F0-9]{20}$/.test(address) && address !== data.referralCode);
+  const incompatible = !gift && data.passTier && data.passTier !== tier;
+  return <div className="LagoonSubscription">
+    <section className="LagoonSubscription__section">
+      <h2>Доступ за LC</h2>
+      <div className="LagoonSubscription__choices">
+        <button aria-pressed={!gift} onClick={() => setGift(false)}>Себе</button>
+        <button aria-pressed={gift} onClick={() => setGift(true)}>Подарить другу</button>
+      </div>
+      {gift && <><p>Попросите у друга код из «Приглашения друзей». Привязка приглашения не изменится.</p>
+        <input aria-label="Код получателя" placeholder="Код друга" maxLength={20} value={code}
+          spellCheck={false} onFocus={focus} onChange={e => setCode(e.target.value.toUpperCase())} /></>}
+      <div className="LagoonSubscription__choices">
+        {data.subscriptions.map(t => <button key={t.id} aria-pressed={t.id === tier} onClick={() => choose(t.id)}>{t.name}</button>)}
+      </div>
+      {!valid && <p>Введите код друга. Свой код использовать нельзя.</p>}
+      {incompatible ? <p>Выберите текущий LC-уровень или сначала повысьте его на вкладке «Подписки».</p> :
+        <div className="LagoonSubscription__cards">{data.benefits.terms.filter(x => x.tier === tier && (gift || x.months > 1)).map(x => {
+          const saved = chosen.price * x.months - x.price;
+          const summary = (gift ? 'Подарить другу ' : 'Купить ') + '«' + chosen.name + '» на ' + x.months * 30 + ' дней?' +
+            (gift ? ' Код получателя · ' + address : '');
+          return <article className="LagoonStore__card" key={x.months}>
+            <h3>{x.months * 30} дней</h3><p>{formatCoins(x.price)} LC</p>
+            {saved > 0 && <p>Экономия {formatCoins(saved)} LC</p>}
+            <button disabled={pending || !valid || x.price > data.balance} onClick={() => onConfirm({
+              summary, price: x.price, bundle: [tier, x.months, x.price, address].join(':'),
+            })}>{gift ? 'Подарить' : 'Выбрать срок'}</button>
+          </article>;
+        })}</div>}
+      <p>Продлить можно только действующий LC-уровень. Подарки Boosty за LC не начисляются.</p>
+    </section>
+  </div>;
+}

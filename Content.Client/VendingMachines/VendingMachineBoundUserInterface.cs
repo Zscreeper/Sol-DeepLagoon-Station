@@ -10,18 +10,21 @@ using Robust.Client.GameObjects;
 using Content.Shared._NF.Bank.Components; // Frontier
 using Content.Shared._Mono.Traits.Physical;
 using Robust.Client.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client.VendingMachines
 {
     public sealed partial class VendingMachineBoundUserInterface : BoundUserInterface
     {
         [Dependency] private CreditReceiverSystem _credit = default!; // Mono
+        [Dependency] private IPrototypeManager _prototypes = default!;
 
         [ViewVariables]
         private VendingMachineMenu? _menu;
 
         [ViewVariables]
         private List<VendingMachineInventoryEntry> _cachedInventory = new();
+        private VendingMachineInventoryPrototype? _inventoryPack;
 
         [ViewVariables]
         private float _mod = 1f;
@@ -42,10 +45,7 @@ namespace Content.Client.VendingMachines
             base.Open();
 
             if (OpenTgui())
-            {
-                Update();
                 return;
-            }
 
             // The engine registers one native control per BUI until the BUI closes.
             // Switching presentation must reuse it, including its event subscriptions.
@@ -74,14 +74,20 @@ namespace Content.Client.VendingMachines
 
         public override void Update()
         {
-            var system = EntMan.System<VendingMachineSystem>();
-            _cachedInventory = system.GetAllInventory(Owner);
+            RefreshInventory();
 
             RefreshPaymentState();
             PushTguiState();
 
             if (_tguiWindow == null)
-                _menu?.Populate(_cachedInventory, _mod, _balance, _cashSlotBalance, _requiresCash);
+                _menu?.Populate(_cachedInventory, _mod, _balance, _cashSlotBalance, _requiresCash, _inventoryPack);
+        }
+
+        private void RefreshInventory()
+        {
+            _cachedInventory = EntMan.System<VendingMachineSystem>().GetAllInventory(Owner);
+            _inventoryPack = EntMan.TryGetComponent<VendingMachineComponent>(Owner, out var machine) &&
+                             _prototypes.TryIndex(machine.PackPrototypeId, out var pack) ? pack : null;
         }
 
         private void RefreshPaymentState()
@@ -128,13 +134,16 @@ namespace Content.Client.VendingMachines
             if (selectedItem == null)
                 return;
 
-            SendMessage(new VendingMachineEjectMessage(selectedItem.Type, selectedItem.ID));
+            ConfigureOrVend(selectedItem);
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
+                _studioPicker?.Close();
                 CloseTguiWindow();
+            }
 
             base.Dispose(disposing);
             if (!disposing)

@@ -263,7 +263,16 @@ namespace Content.Client.HealthAnalyzer.UI
             GroupsContainer.DisposeAllChildren();
             if (_diagnosticTab == 3)
             {
-                DrawDiagnosticGroups(damageSortedGroups, damagePerType);
+                if (damageSortedGroups.Values.Any(amount => amount > 0))
+                {
+                    DrawDiagnosticGroups(damageSortedGroups, damagePerType);
+                }
+                else
+                {
+                    GroupsContainer.AddChild(
+                        CreateDiagnosticItemLabel(
+                            Loc.GetString("dl-analyzer-no-general-damage")));
+                }
             }
             else if (msg.ScanMode != true)
             {

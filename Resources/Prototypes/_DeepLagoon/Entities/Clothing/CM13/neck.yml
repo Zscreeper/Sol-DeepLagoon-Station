@@ -1,0 +1,18 @@
+# Sprite attribution/license: see each RSI meta.json.
+
+- type: entity
+  parent: ClothingNeckBase
+  id: DLClothingNeckCm13Cloak
+  name: "cloak"
+  description: "A long cloak that keeps out wind and rain."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Neck/cm13_cloak.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Neck/cm13_cloak.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right

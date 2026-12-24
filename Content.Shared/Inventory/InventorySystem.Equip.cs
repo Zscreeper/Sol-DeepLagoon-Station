@@ -1,6 +1,8 @@
 using Robust.Shared.Prototypes;
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Armor;
+using Content.Shared._DeepLagoon.Reconstruction;
+using Content.Shared._DeepLagoon.LustWish;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Clothing.Components;
@@ -26,6 +28,7 @@ namespace Content.Shared.Inventory;
 
 public abstract partial class InventorySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private MovementSpeedModifierSystem _movementSpeed = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -41,6 +44,31 @@ public abstract partial class InventorySystem
     [Dependency] private SharedBodySystem _body = default!; // Mono
 
     private static readonly ProtoId<ItemSizePrototype> PocketableItemSize = "Small";
+
+    // Container callbacks only carry the item and its owner. Keep the initiator available
+    // during the synchronous operation, including nested equipment changes.
+    private (EntityUid Actor, EntityUid Target, EntityUid Item, bool Query)? _slotOperation;
+
+    public EntityUid? GetSlotActor(EntityUid target, EntityUid item, out bool query)
+    {
+        query = _slotOperation?.Query ?? false;
+        return _slotOperation is { } op && op.Target == target && op.Item == item ? op.Actor : null;
+    }
+
+    private readonly struct SlotOperation : IDisposable
+    {
+        private readonly InventorySystem _system;
+        private readonly (EntityUid, EntityUid, EntityUid, bool)? _previous;
+
+        public SlotOperation(InventorySystem system, EntityUid actor, EntityUid target, EntityUid item, bool query = false)
+        {
+            _system = system;
+            _previous = system._slotOperation;
+            system._slotOperation = (actor, target, item, query);
+        }
+
+        public void Dispose() => _system._slotOperation = _previous;
+    }
 
     private void InitializeEquip()
     {
@@ -158,6 +186,9 @@ public abstract partial class InventorySystem
             return false;
         }
 
+        if ((!force || checkDoafter) && TryStartLustWishChange(actor, target, itemUid, slot, equip: true))
+            return false;
+
         if (checkDoafter &&
             clothing != null &&
             clothing.EquipDelay > TimeSpan.Zero &&
@@ -181,6 +212,7 @@ public abstract partial class InventorySystem
             return false;
         }
 
+        using var operation = new SlotOperation(this, actor, target, itemUid);
         if (!_containerSystem.Insert(itemUid, slotContainer))
         {
             if(!silent)
@@ -188,6 +220,7 @@ public abstract partial class InventorySystem
             return false;
         }
 
+        _trace.Record(TraceKind.Transfer, actor, itemUid, target, detail: slot);
         if (!silent && clothing != null)
         {
             _audio.PlayPredicted(clothing.EquipSound, target, actor);
@@ -197,6 +230,21 @@ public abstract partial class InventorySystem
 
         _movementSpeed.RefreshMovementSpeedModifiers(target, alsoFriction: true); // Mono
 
+        return true;
+    }
+
+    // Only actual changes start a timer. CanEquip / CanUnequip are also used by UI queries.
+    internal bool TryStartLustWishChange(EntityUid actor, EntityUid target, EntityUid item, string slot, bool equip)
+    {
+        if (equip)
+        {
+            if (slot != "outerClothing" || !TryComp<LustWishStudioComponent>(item, out var studio) ||
+                studio.Kind != StudioKind.LatexJacket || studio.CompletingEquip) return false;
+        }
+        else if (!TryComp<LustWishAccessoryComponent>(item, out var gear) ||
+                 Array.IndexOf(gear.InventorySlots, slot) < 0) return false;
+
+        RaiseLocalEvent(item, new LustWishChangeEvent(actor, target, equip));
         return true;
     }
 
@@ -447,6 +495,7 @@ public abstract partial class InventorySystem
         if (!removedItem.HasValue || TerminatingOrDeleted(removedItem.Value))
             return false;
 
+        using var operation = new SlotOperation(this, actor, target, removedItem.Value);
         if (!force && !CanUnequip(actor, target, slot, out var reason, slotContainer, slotDefinition, inventory))
         {
             if(!silent)
@@ -456,6 +505,9 @@ public abstract partial class InventorySystem
 
         //we need to do this to make sure we are 100% removing this entity, since we are now dropping dependant slots
         if (!force && !_containerSystem.CanRemove(removedItem.Value, slotContainer))
+            return false;
+
+        if ((!force || checkDoafter) && TryStartLustWishChange(actor, target, removedItem.Value, slot, equip: false))
             return false;
 
         if (checkDoafter &&
@@ -483,6 +535,7 @@ public abstract partial class InventorySystem
         if (!_containerSystem.Remove(removedItem.Value, slotContainer, force: force, reparent: reparent))
             return false;
 
+        _trace.Record(TraceKind.Transfer, actor, removedItem.Value, source: target, detail: slot);
         // this is in order to keep track of whether this is the first instance of a recursion call
         var firstRun = itemsDropped == 0;
         ++itemsDropped;
@@ -541,6 +594,8 @@ public abstract partial class InventorySystem
         if (containerSlot.ContainedEntity is not { } itemUid)
             return false;
 
+        using var operation = new SlotOperation(this, actor, target, itemUid,
+            query: GetSlotActor(target, itemUid, out _) != actor);
         if (!_containerSystem.CanRemove(itemUid, containerSlot))
             return false;
 

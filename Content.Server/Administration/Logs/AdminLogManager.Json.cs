@@ -8,6 +8,12 @@ using Robust.Shared.Player;
 
 namespace Content.Server.Administration.Logs;
 
+/// <summary>Indexes a known account even when the owner has no attached entity or session.</summary>
+internal readonly record struct AdminLogAccount(Guid Player, string? Character = null)
+{
+    public override string ToString() => Character == null ? Player.ToString() : $"{Character} ({Player})";
+}
+
 public sealed partial class AdminLogManager
 {
     private static readonly JsonNamingPolicy NamingPolicy = JsonNamingPolicy.CamelCase;
@@ -51,6 +57,20 @@ public sealed partial class AdminLogManager
 
             var parsedKey = NamingPolicy.ConvertName(key);
             parsed.Add(parsedKey, value);
+
+            if (value is AdminLogAccount account && account.Player != Guid.Empty)
+            {
+                players.Add(account.Player);
+                continue;
+            }
+
+            // A mind transfer may have reassigned the entity since ToPrettyString captured it.
+            // Index the same session that the JSON converter and the displayed name use.
+            if (value is EntityStringRepresentation { Session: { } captured })
+            {
+                players.Add(captured.UserId.UserId);
+                continue;
+            }
 
             var entityId = properties[key] switch
             {

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server.Salvage.Expeditions;
 using Content.Server._DeepLagoon.SpaceEnvironment;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -9,6 +10,31 @@ namespace Content.Server.Shuttles.Systems;
 public sealed partial class ShuttleSystem
 {
     private static readonly float[] ExpeditionReturnSearchRadii = [75f, 150f, 300f, 600f, 1200f, 2000f];
+
+    /// <summary>
+    /// Disk-dispatched crews can leave early, but only return to their own departure point.
+    /// </summary>
+    public bool TryGetOutpostExpeditionReturn(EntityUid shuttle, out EntityCoordinates coordinates, out Angle rotation)
+    {
+        coordinates = EntityCoordinates.Invalid;
+        rotation = Angle.Zero;
+        if (!TryComp<SalvageExpeditionComponent>(Transform(shuttle).MapUid, out var expedition) ||
+            !expedition.DispatchedFromOutpost ||
+            !expedition.ReturnLocations.TryGetValue(shuttle, out var origin))
+            return false;
+
+        coordinates = origin.Coordinates;
+        rotation = origin.Rotation;
+        if (!TerminatingOrDeleted(coordinates.EntityId))
+            return true;
+
+        if (!_mapSystem.TryGetMap(_ticker.DefaultMap, out var fallback))
+            return false;
+
+        coordinates = new EntityCoordinates(fallback.Value, new Vector2(1500f, 0f));
+        rotation = Angle.Zero;
+        return true;
+    }
 
     private bool TryFindExpeditionReturn(
         EntityUid shuttle,

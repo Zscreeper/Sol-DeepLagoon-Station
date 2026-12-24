@@ -16,6 +16,7 @@ public sealed partial class NPCRetaliationSystem : EntitySystem
 {
     [Dependency] private NpcFactionSystem _npcFaction = default!;
     [Dependency] private IGameTiming _timing = default!;
+    private TimeSpan _nextPausedCleanup;
 
     /// <inheritdoc />
     public override void Initialize()
@@ -63,18 +64,37 @@ public sealed partial class NPCRetaliationSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<NPCRetaliationComponent, FactionExceptionComponent>();
-        while (query.MoveNext(out var uid, out var retaliationComponent, out var factionException))
-        {
-            // TODO: can probably reuse this allocation and clear it
-            foreach (var entity in new ValueList<EntityUid>(retaliationComponent.AttackMemories.Keys))
-            {
-                if (!TerminatingOrDeleted(entity) && _timing.CurTime < retaliationComponent.AttackMemories[entity])
-                    continue;
+        var query = EntityQueryEnumerator<NPCRetaliationComponent>();
+        while (query.MoveNext(out var uid, out var retaliationComponent))
+            CleanupExpiredMemories(uid, retaliationComponent);
 
-                _npcFaction.DeAggroEntity((uid, factionException), entity);
-                // TODO: should probably remove the AttackMemory, thats the whole point of the ValueList right??
-            }
+        // Paused surfaces do not run the regular NPC update, but their old attacker
+        // references must not prevent a closed planet snapshot. These deadlines already
+        // use global CurTime, so the same entries would expire on the first resumed tick.
+        if (_timing.RealTime < _nextPausedCleanup)
+            return;
+        _nextPausedCleanup = _timing.RealTime + TimeSpan.FromSeconds(1);
+        var paused = AllEntityQuery<NPCRetaliationComponent, MetaDataComponent>();
+        while (paused.MoveNext(out var uid, out var retaliationComponent, out var metadata))
+        {
+            if (metadata.EntityPaused && metadata.EntityLifeStage < EntityLifeStage.Terminating)
+                CleanupExpiredMemories(uid, retaliationComponent);
         }
+    }
+
+    private void CleanupExpiredMemories(EntityUid uid, NPCRetaliationComponent component)
+    {
+        var changed = false;
+        foreach (var entity in new ValueList<EntityUid>(component.AttackMemories.Keys))
+        {
+            if (!TerminatingOrDeleted(entity) && _timing.CurTime < component.AttackMemories[entity])
+                continue;
+
+            _npcFaction.DeAggroEntity(uid, entity);
+            component.AttackMemories.Remove(entity);
+            changed = true;
+        }
+        // Snapshot validation observes metadata ticks, including changes to server-only components.
+        if (changed) EntityManager.DirtyEntity(uid);
     }
 }

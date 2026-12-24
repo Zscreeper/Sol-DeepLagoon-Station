@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. relay: ParadiseSS13/Paradise contributors, https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/icons/obj/machines/telecomms.dmi (state \u0027relay\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | relay_off: ParadiseSS13/Paradise contributors, https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/icons/obj/machines/telecomms.dmi (state \u0027relay_off\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "relay",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "relay_off"
+    }
+  ],
+  "provenance": [
+    {
+      "name": "relay",
+      "ss13": "ParadiseSS13/Paradise",
+      "commit": "1c531a5842b5a9dedfa2cf863311e66a006678e7",
+      "path": "icons/obj/machines/telecomms.dmi",
+      "state": "relay",
+      "author": "ParadiseSS13/Paradise contributors",
+      "url": "https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/icons/obj/machines/telecomms.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/README.md",
+      "sha256": "785F81E0D26143662CBD22530D66D2BC2A5707A351C5EF6CF5C1308BE6296DBE",
+      "offset": 21,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    },
+    {
+      "name": "relay_off",
+      "ss13": "ParadiseSS13/Paradise",
+      "commit": "1c531a5842b5a9dedfa2cf863311e66a006678e7",
+      "path": "icons/obj/machines/telecomms.dmi",
+      "state": "relay_off",
+      "author": "ParadiseSS13/Paradise contributors",
+      "url": "https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/icons/obj/machines/telecomms.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/ParadiseSS13/Paradise/blob/1c531a5842b5a9dedfa2cf863311e66a006678e7/README.md",
+      "sha256": "785F81E0D26143662CBD22530D66D2BC2A5707A351C5EF6CF5C1308BE6296DBE",
+      "offset": 20,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    }
+  ]
+}

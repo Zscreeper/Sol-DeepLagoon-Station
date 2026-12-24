@@ -24,12 +24,10 @@ public static partial class AccountEconomyOperations
     // the short Discord observation, never an independently confirmed payment.
     private static async Task<LagoonExternalSupporter> WriteExternal(ServerDbContext db, Guid user,
         LagoonEconomyRecord? row, int discordTier, DateTime observedAt, DateTime discordExpiresAt,
-        DateTime now, CancellationToken cancel)
+        DateTime now, CancellationToken cancel, LagoonPayment[]? periods = null)
     {
         if (discordExpiresAt <= now) discordTier = 0;
-        var payments = await db.LagoonEconomyRecords.AsNoTracking()
-            .Where(p => p.UserId == user && p.Id.StartsWith("payment:")).ToListAsync(cancel);
-        var paid = payments.Select(Read<LagoonPayment>)
+        var paid = (periods ?? await PaidPeriods(db, user, cancel))
             .Where(p => !p.Historical && p.PaidAt <= now && p.ExpiresAt > now && p.Tier is >= 1 and <= 4)
             .OrderByDescending(p => p.Tier).ThenByDescending(p => p.ExpiresAt).FirstOrDefault();
         var tier = Math.Max(discordTier, paid?.Tier ?? 0);
@@ -46,7 +44,7 @@ public static partial class AccountEconomyOperations
         return lease;
     }
 
-    private static async Task ApplyPaidPeriod(ServerDbContext db, Guid user, DateTime now, CancellationToken cancel)
+    private static async Task ApplyPaidPeriod(ServerDbContext db, Guid user, DateTime now, CancellationToken cancel, LagoonPayment[] periods)
     {
         var row = await db.LagoonEconomyRecords.SingleOrDefaultAsync(p => p.Id == "external:" + user.ToString("N"), cancel);
         var prior = row == null ? null : Read<LagoonExternalSupporter>(row);
@@ -56,9 +54,10 @@ public static partial class AccountEconomyOperations
         var discordExpiry = prior?.DiscordExpiresAt ?? (prior == null ? now :
             prior.ExpiresAt < observedAt.AddMinutes(15) ? prior.ExpiresAt : observedAt.AddMinutes(15));
         var lease = await WriteExternal(db, user, row, prior?.DiscordTier ?? prior?.Tier ?? 0,
-            observedAt, discordExpiry, now, cancel);
+            observedAt, discordExpiry, now, cancel, periods);
         var (_, account, state) = await Load(db, user, now, cancel);
         AdvancePass(state, now, lease.Tier, lease.ExpiresAt);
+        state.BoostySeries = BoostySeries(periods);
         Save(account, state);
     }
 

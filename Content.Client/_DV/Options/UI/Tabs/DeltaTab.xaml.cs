@@ -31,6 +31,13 @@ public sealed partial class DeltaTab : Control
                 new(2, Loc.GetString("dl-ui-style-classic")),
             });
         interfaceStyle.ImmediateValueChanged += style => VanillaChat.Pressed = !WebUiCVars.UseTgui(style);
+        Control.AddOptionDropDown(WebUiCVars.CharacterEditorStyle, CharacterEditorStyle,
+            new OptionDropDownCVar<int>.ValueOption[]
+            {
+                new(0, Loc.GetString("dl-editor-style-ask")),
+                new(1, Loc.GetString("dl-editor-style-new")),
+                new(2, Loc.GetString("dl-editor-style-old")),
+            });
         Control.AddOptionCheckBox(WebUiCVars.VanillaChat, VanillaChat);
         Control.AddOptionCheckBox(CCVars.LobbyAnimatedBackground, LobbyAnimatedBackgroundCheckBox);
         Control.AddOptionCheckBox(TattooCVars.Enabled, TattoosEnabled);
@@ -40,7 +47,7 @@ public sealed partial class DeltaTab : Control
         Control.AddOption(new PredictionOption(this, _cfg));
         Control.AddOptionSlider(CVars.NetPredictTickBias, PredictionTicksSlider, 0, 8);
         AddMillisecondsSlider(CVars.NetPredictLagBias, PredictionLagSlider, 100);
-        AddMillisecondsSlider(CVars.NetInterpCorrectionHalfLife, PredictionSmoothingSlider, 300);
+        Control.AddOptionCheckBox(CVars.NetInterp, InterpolateStatesCheckBox);
 
         Control.AddOptionCheckBox(CCVars.LightBloomEnabled, LightBloomCheckBox);
         Control.AddOptionSlider(CCVars.LightBloomIntensity, LightBloomIntensitySlider,
@@ -97,6 +104,5 @@ public sealed partial class DeltaTab : Control
     {
         PredictionTicksSlider.Slider.Disabled = !enabled;
         PredictionLagSlider.Slider.Disabled = !enabled;
-        PredictionSmoothingSlider.Slider.Disabled = !enabled;
     }
 }

@@ -1,0 +1,2 @@
+{"name":"lagoon-html","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test"},"dependencies":{"@jitl/quickjs-wasmfile-release-sync":"0.32.0","parse5":"8.1.1","quickjs-emscripten-core":"0.32.0"},"devDependencies":{"esbuild":"0.28.2","playwright-core":"1.59.1"}}
+

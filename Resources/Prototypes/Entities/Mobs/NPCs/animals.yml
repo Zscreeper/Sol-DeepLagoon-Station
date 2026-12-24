@@ -2330,6 +2330,7 @@
   categories: [ HideSpawnMenu ] # Frontier
   description: Infiltrates your domain, spies on you, and somehow still a cool pet.
   components:
+  - type: AdminCleanupPet
   - type: MovementSpeedModifier
     baseWalkSpeed : 2.5
     baseSprintSpeed : 6
@@ -3053,6 +3054,7 @@
   id: MobCorgi
   description: Finally, a space corgi!
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/corgi.rsi
@@ -3206,6 +3208,7 @@
   id: MobCat
   description: Feline pet, very funny.
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/cat.rsi
@@ -3514,6 +3517,7 @@
   id: MobFerret
   description: Just a silly little guy!
   components:
+  - type: AdminCleanupPet
   - type: Sprite
     drawdepth: Mobs
     sprite: Mobs/Pets/ferret.rsi
@@ -3574,6 +3578,7 @@
   id: MobHamster
   description: A cute, fluffy, robust hamster.
   components:
+  - type: AdminCleanupPet
   - type: GhostRole
     makeSentient: true
     allowSpeech: true

@@ -1,0 +1,4 @@
+- files: ["whip.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "MOLOT-BlueMoon-Station and upstream SS13 contributors. Converted sound/weapons/whip.ogg to mono for positional playback."
+  source: "https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/sound/weapons/whip.ogg"

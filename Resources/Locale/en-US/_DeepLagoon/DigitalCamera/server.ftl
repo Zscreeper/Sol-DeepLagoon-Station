@@ -1,0 +1,12 @@
+dl-camera-no-power = The camera needs a charged battery.
+dl-camera-pair-unavailable = Hold a charged camera in your active hand and approach a powered computer.
+dl-camera-transport-offline = The media connection is unavailable.
+dl-camera-transfer-failed = The media transfer failed.
+dl-camera-memory-full = There is no space for this file.
+dl-camera-art-unavailable = Take the canvas in your active hand and use it on a powered computer or open laptop.
+dl-camera-art-empty = Save a drawing on the canvas before scanning it.
+dl-camera-art-busy = The scanner is busy. Try again shortly.
+dl-camera-art-scanning = Scanning the canvas…
+dl-camera-art-failed = Could not scan the saved painting.
+dl-camera-art-edit-too-large = The edit has too many source files or artwork credits.
+dl-camera-record-unsupported = This camera only takes photos.

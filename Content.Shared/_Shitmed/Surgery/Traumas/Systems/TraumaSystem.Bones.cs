@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Shared._Shitmed.DoAfter;
+using Content.Shared._DeepLagoon.Medical;
 using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -315,6 +316,8 @@ public partial class TraumaSystem
             if (bodyPartComp.PartType is BodyPartType.Leg or BodyPartType.Foot)
                 ProcessLegsState(body, boneComp.BoneWoundable); // Arcane-Edit
             UpdateBodyBoneAlert(body);
+            if (_net.IsServer)
+                _dlNerveEffects.TrackPart(boneComp.BoneWoundable.Value);
         }
     }
 
@@ -325,6 +328,9 @@ public partial class TraumaSystem
         if (body.Comp.RequiredLegs <= 0)
             return (1f, 1f, 1f, 0f, 0f, 0);
 
+        // DeepLagoon already applies its capped, analgesia-aware fracture penalty.
+        // Keep the original missing-limb penalties and non-DeepLagoon anatomy behavior.
+        var useDeepLagoonFractures = HasComp<DeepLagoonOrganicPhysiologyComponent>(body);
         var penalty = 0f;
         var missingFeet = 0;
         var presentLegs = 0;
@@ -337,7 +343,8 @@ public partial class TraumaSystem
             presentLegs++;
             var legPenalty = 0f;
 
-            if (TryComp<WoundableComponent>(legEntity, out var legWoundable)
+            if (!useDeepLagoonFractures
+                && TryComp<WoundableComponent>(legEntity, out var legWoundable)
                 && TryComp<BoneComponent>(legWoundable.Bone.ContainedEntities.FirstOrNull(), out var legBone))
             {
                 legPenalty += legBone.BoneSeverity switch
@@ -364,7 +371,8 @@ public partial class TraumaSystem
 
             var footPenalty = 0f;
 
-            if (TryComp<WoundableComponent>(footEnt.Value.Id, out var footWoundable)
+            if (!useDeepLagoonFractures
+                && TryComp<WoundableComponent>(footEnt.Value.Id, out var footWoundable)
                 && TryComp<BoneComponent>(
                     footWoundable.Bone.ContainedEntities.FirstOrNull(),
                     out var footBone))

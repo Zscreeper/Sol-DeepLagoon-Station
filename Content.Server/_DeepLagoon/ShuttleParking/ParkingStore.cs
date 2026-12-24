@@ -14,9 +14,12 @@ namespace Content.Server._DeepLagoon.ShuttleParking;
 public sealed record StoredShuttle(Guid Identity, string Name, string OwnerName, int Category, int OriginalPrice, string Grid, string Checksum,
     int Version = 1, Guid SavedShift = default, TimeSpan? FreeReturnAt = null,
     bool PurchasedWithVoucher = false, string? OriginFaction = null, int OwnerProfile = 0, string? Vessel = null,
-    bool UpgradesPreserved = false)
+    bool UpgradesPreserved = false, Guid? EquipmentSavedShift = null)
 {
     public TimeSpan? FreeReturnDeadline(Guid shift) => shift != Guid.Empty && SavedShift == shift ? FreeReturnAt : null;
+
+    internal bool IsEquipmentFrom(Guid shift) =>
+        shift != Guid.Empty && (EquipmentSavedShift ?? SavedShift) == shift;
 }
 public sealed record ParkingSlot(Guid Id, int Category, StoredShuttle? Ship, string Phase, Guid Redemption, int Character, bool Paid,
     bool PreserveUpgrades = false, long RedemptionPrice = 0);
@@ -66,6 +69,7 @@ public sealed partial class ParkingStore : IDisposable
             CREATE TABLE IF NOT EXISTS parking_payouts(
               id TEXT PRIMARY KEY, owner TEXT NOT NULL, character INTEGER NOT NULL, amount INTEGER NOT NULL);
             """);
+        InitializeAdminRestores();
         using (var columns = Command("PRAGMA table_info(parking_payouts)"))
         {
             using var reader = columns.ExecuteReader();
@@ -90,6 +94,7 @@ public sealed partial class ParkingStore : IDisposable
             Execute("""
                 UPDATE parking_slots SET redemption_price=(json_extract(ship,'$.OriginalPrice')*5+1)/2
                 WHERE phase='redeeming' AND redemption_price=0 AND ship IS NOT NULL
+                  AND NOT EXISTS(SELECT 1 FROM parking_admin_restores a WHERE a.slot=parking_slots.id AND a.temporary=1)
                 """);
         }
         // World entities from an interrupted process no longer exist. Finish committed saves.
@@ -150,7 +155,7 @@ public sealed partial class ParkingStore : IDisposable
         var result = new HashSet<Guid>();
         command.CommandText = """
             SELECT a.asset FROM free_parking_assets a JOIN free_parking p ON p.identity=a.identity AND p.revision=a.revision
-            WHERE p.phase IN ('stored','claiming','changing','pending_sale')
+            WHERE p.phase IN ('stored','claiming','changing','pending_sale','pending_settlement','pending_transfer')
             """;
         using (var reader = command.ExecuteReader())
             while (reader.Read()) result.Add(Guid.Parse(reader.GetString(0)));
@@ -362,7 +367,7 @@ public sealed partial class ParkingStore : IDisposable
             if (target.PreserveUpgrades != preserveUpgrades) throw new InvalidOperationException("Завершите выкуп с ранее выбранными условиями.");
             return target;
         }
-        if (target.Ship.FreeReturnDeadline(shift) is { } deadline)
+        if (!preserveUpgrades && target.Ship.FreeReturnDeadline(shift) is { } deadline)
         {
             if (now < deadline)
                 throw new InvalidOperationException($"Бесплатный возврат будет доступен через {Math.Ceiling((deadline - now).TotalSeconds):0} сек.");

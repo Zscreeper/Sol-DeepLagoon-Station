@@ -22,6 +22,8 @@ public sealed partial class MapMigrationSystem : EntitySystem
     [Dependency] private IResourceManager _resMan = default!;
 
     private static readonly string[] MigrationFiles = { "/migration.yml", "/nf_migration.yml", "/mono_migration.yml" }; // Monolith: custom migration file
+    private readonly Dictionary<string, (byte[] Bytes, MappingDataNode? Mapping)> _parsedFiles = new();
+    private readonly MemoryStream _fileBuffer = new();
 
     public override void Initialize()
     {
@@ -75,14 +77,27 @@ public sealed partial class MapMigrationSystem : EntitySystem
         if (!_resMan.TryContentFileRead(path, out var stream))
             return false;
 
-        using var reader = new StreamReader(stream, EncodingHelpers.UTF8);
-        var documents = DataNodeParser.ParseYamlStream(reader).FirstOrDefault();
+        using var resource = stream;
+        lock (_parsedFiles)
+        {
+            // Region loads use the same event as ordinary maps. Resource overlays can
+            // change between loads, even when the file name and length are identical.
+            _fileBuffer.SetLength(0);
+            resource.CopyTo(_fileBuffer);
+            var bytes = _fileBuffer.GetBuffer().AsSpan(0, (int) _fileBuffer.Length);
+            if (_parsedFiles.TryGetValue(migrationFile, out var cached) && bytes.SequenceEqual(cached.Bytes))
+            {
+                mappings = cached.Mapping;
+                return mappings != null;
+            }
 
-        if (documents == null)
-            return false;
-
-        mappings = (MappingDataNode) documents.Root;
-        return true;
+            _fileBuffer.Position = 0;
+            using var reader = new StreamReader(_fileBuffer, EncodingHelpers.UTF8, leaveOpen: true);
+            var document = DataNodeParser.ParseYamlStream(reader).FirstOrDefault();
+            mappings = document == null ? null : (MappingDataNode) document.Root;
+            _parsedFiles[migrationFile] = (bytes.ToArray(), mappings);
+            return mappings != null;
+        }
     }
 
     private void OnBeforeReadEvent(BeforeEntityReadEvent ev)

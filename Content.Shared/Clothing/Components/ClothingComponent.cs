@@ -20,6 +20,11 @@ public sealed partial class ClothingComponent : Component
     [DataField("clothingVisuals")]
     public Dictionary<string, List<PrototypeLayerData>> ClothingVisuals = new();
 
+    /// <summary>Per-item preference. Keep prototype fit rules intact when temporarily disabled.</summary>
+    [DataField]
+    [Access(typeof(ClothingSystem), Other = AccessPermissions.Read)]
+    public bool AdaptationEnabled = true;
+
     /// <summary>Visual cloth fitting to cosmetic anatomy. Auto excludes armor and pressure suits.</summary>
     [DataField]
     [Access(typeof(ClothingSystem), typeof(InventorySystem), Other = AccessPermissions.ReadExecute)]
@@ -145,8 +150,11 @@ public sealed class ClothingComponentState : ComponentState
 {
     public string? EquippedPrefix;
 
-    public ClothingComponentState(string? equippedPrefix)
+    public bool AdaptationEnabled;
+
+    public ClothingComponentState(string? equippedPrefix, bool adaptationEnabled)
     {
+        AdaptationEnabled = adaptationEnabled;
         EquippedPrefix = equippedPrefix;
     }
 }
@@ -163,6 +171,29 @@ public enum ClothingBodyFit : byte
     Auto,
     Soft,
     Rigid,
+    // Fit narrow strips of fabric to the standard, compressed uniform silhouette.
+    Partial,
+    // Occupies a slot without contributing any worn visuals or hiding the body.
+    Transparent,
+    // Partial garments with an authored cut that must survive fitting.
+    Loincloth,
+    HighCut,
+    Sleeveless,
+    OpenChest,
+    LegsOnly,
+    TwoPiece,
+    Performer,
+    // Sheer hosiery follows the hips without displacing the feet.
+    Stockings,
+    Tights,
+    Briefs,
+}
+
+public static class ClothingBodyFitExtensions
+{
+    public static bool IsPartial(this ClothingBodyFit fit) => fit is ClothingBodyFit.Partial
+        or ClothingBodyFit.Loincloth or ClothingBodyFit.HighCut or ClothingBodyFit.Sleeveless
+        or ClothingBodyFit.OpenChest or ClothingBodyFit.LegsOnly or ClothingBodyFit.TwoPiece or ClothingBodyFit.Performer;
 }
 
 [Serializable, NetSerializable]

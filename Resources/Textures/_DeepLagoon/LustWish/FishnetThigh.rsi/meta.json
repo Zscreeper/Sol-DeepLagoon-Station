@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from https://github.com/Bubberstation/Bubberstation. Neutral dye masks from _DeepLagoon/Clothing/Under/Socks/fishnetthigh.rsi.",
+  "states": [
+    {
+      "name": "equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "equipped-SOCKS-reptilian",
+      "directions": 4
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "foot-equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "foot-equipped-SOCKS-reptilian",
+      "directions": 4
+    }
+  ]
+}

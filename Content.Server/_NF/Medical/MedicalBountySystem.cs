@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 
 using System.Linq;
 using Content.Server._NF.Bank;
@@ -38,6 +39,7 @@ public sealed partial class MedicalBountySystem : EntitySystem
     // Frontier's medical staff belong to the Frontier department, not Medical.
     private static readonly ProtoId<JobPrototype>[] MedicalJobs = ["DirectorOfCare", "MdMedic"];
 
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] IRobustRandom _random = default!;
     [Dependency] IPrototypeManager _proto = default!;
     [Dependency] DamageableSystem _damageable = default!;
@@ -168,6 +170,7 @@ public sealed partial class MedicalBountySystem : EntitySystem
         if (!_container.TryGetContainer(uid, component.BodyContainer, out var container) ||
             container.ContainedEntities.Count <= 0)
         {
+            _trace.Record(TraceKind.Refusal, ev.Actor, uid, detail: "Медицинский контракт · нет пациента");
             _popup.PopupEntity(Loc.GetString("medical-bounty-redemption-fail-no-items"), uid);
             _audio.PlayPvs(component.DenySound, uid);
             return;
@@ -181,6 +184,7 @@ public sealed partial class MedicalBountySystem : EntitySystem
             !TryComp<DamageableComponent>(bountyUid, out var damageable) ||
             !TryComp<MobStateComponent>(bountyUid, out var mobState))
         {
+            _trace.Record(TraceKind.Refusal, ev.Actor, uid, bountyUid, detail: "Медицинский контракт · нет действующего контракта");
             _popup.PopupEntity(Loc.GetString("medical-bounty-redemption-fail-no-bounty"), uid);
             _audio.PlayPvs(component.DenySound, uid);
             return;
@@ -190,6 +194,7 @@ public sealed partial class MedicalBountySystem : EntitySystem
         var bounty = medicalBounty.Bounty;
         if (damageable.TotalDamage > bounty.MaximumDamageToRedeem)
         {
+            _trace.Record(TraceKind.Refusal, ev.Actor, uid, bountyUid, detail: "Медицинский контракт · слишком много повреждений");
             _popup.PopupEntity(Loc.GetString("medical-bounty-redemption-fail-too-much-damage"), uid);
             _audio.PlayPvs(component.DenySound, uid);
             return;
@@ -197,6 +202,7 @@ public sealed partial class MedicalBountySystem : EntitySystem
 
         if (mobState.CurrentState != MobState.Alive)
         {
+            _trace.Record(TraceKind.Refusal, ev.Actor, uid, bountyUid, detail: "Медицинский контракт · пациент не в сознании");
             _popup.PopupEntity(Loc.GetString("medical-bounty-redemption-fail-not-alive"), uid);
             _audio.PlayPvs(component.DenySound, uid);
             return;
@@ -206,15 +212,23 @@ public sealed partial class MedicalBountySystem : EntitySystem
 
         // Consume the body before dispensing cash so a second request cannot redeem it again.
         if (!_container.Remove(bountyUid, container))
+        {
+            _trace.Record(TraceKind.Refusal, ev.Actor, uid, bountyUid, detail: "Медицинский контракт · не удалось извлечь пациента");
             return;
+        }
 
+        var link = _trace.Enabled ? _trace.NewLink() : 0;
+        _trace.Record(TraceKind.Action, ev.Actor, uid, bountyUid, detail: "Медицинский контракт выполнен", count: bountyPayout, link: link);
         QueueDel(bountyUid);
 
         // Spawn cash on the machine
         if (bountyPayout > 0)
         {
             // Use SpawnMultiple in case spesos ever have a limit.
-            _stack.SpawnMultiple("SpaceCash", bountyPayout, Transform(uid).Coordinates);
+            var cash = _stack.SpawnMultiple("SpaceCash", bountyPayout, Transform(uid).Coordinates);
+            if (_trace.Enabled)
+                foreach (var stack in cash)
+                    _trace.Record(TraceKind.Dispense, ev.Actor, stack, source: uid, detail: "Награда за медицинский контракт", link: link);
 
             // Pay tax accounts
             foreach (var (account, taxCoeff) in component.TaxAccounts)

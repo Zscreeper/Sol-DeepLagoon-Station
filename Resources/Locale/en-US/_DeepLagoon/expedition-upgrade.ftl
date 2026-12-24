@@ -9,4 +9,3 @@ expedition-upgrade-no-shuttle = The console must be installed on a shuttle.
 expedition-upgrade-already = Expeditions are already enabled for this shuttle. The disk was kept.
 expedition-upgrade-busy = Finish the current expedition first. The disk was kept.
 expedition-upgrade-installed = Expedition authorization installed on the shuttle.
-expedition-upgrade-lc-insufficient = Not enough Lagoon Coin. The kit costs 30 LC.

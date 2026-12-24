@@ -1,4 +1,5 @@
 using Robust.Shared.Configuration;
+using Content.Shared.Database;
 using System.Linq;
 using System.Threading.Tasks;
 using Content.Server._DeepLagoon.CrashRecovery;
@@ -67,7 +68,7 @@ public sealed partial class VoyageSystem : EntitySystem
     private readonly Dictionary<Guid, TimeSpan> _requests = new();
     private bool _ready, _loading;
     private TimeSpan _next;
-    private sealed record Order(EntityUid Station, CargoBountyData Data, CargoBountyPrototype Prototype, VoyageOrderView View, SectorBankAccount Payer);
+    private sealed record Order(EntityUid Station, CargoBountyData Data, CargoBountyPrototype Prototype, VoyageOrderView View, SectorBankAccount Payer, double Expenses = 0);
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public override void Initialize() { SubscribeNetworkEvent<VoyageRequest>(OnRequest); InitializeWorld(); }
     public override void Update(float frameTime)
@@ -85,6 +86,8 @@ public sealed partial class VoyageSystem : EntitySystem
         if (!_ready) { if (!_loading && _timing.RealTime >= _next) { _next = _timing.RealTime + TimeSpan.FromSeconds(5); _ = Load(); } return; }
         if (_timing.RealTime < _next) return;
         _next = _timing.RealTime + TimeSpan.FromSeconds(2);
+        EnsureOrderReserve();
+        RetryUnusedFunding();
         if (_jobs.Count > 512)
             foreach (var old in _jobs.Values.Where(j => j.Paid).Take(_jobs.Count - 512).ToArray()) _jobs.Remove(old.Id);
         foreach (var expired in _purchaseQuotes.Where(q => q.Value.Until < _timing.RealTime).Select(q => q.Key).ToArray()) _purchaseQuotes.Remove(expired);
@@ -97,7 +100,15 @@ public sealed partial class VoyageSystem : EntitySystem
     private async Task Load()
     {
         _loading = true;
-        try { await RefreshWorld(); foreach (var job in await _db.ActiveVoyagesAsync()) _jobs[job.Id] = job; _ready = _allowWorld && !_world.Closed; }
+        var generation = _generation;
+        try
+        {
+            await RefreshWorld();
+            var jobs = await _db.ActiveVoyagesAsync();
+            if (generation != _generation) return;
+            foreach (var job in jobs) _jobs[job.Id] = job;
+            _ready = _allowWorld && !_world.Closed;
+        }
         catch (Exception e) { Log.Warning($"Voyage reload deferred: {e.Message}"); }
         finally { _loading = false; }
     }
@@ -113,10 +124,8 @@ public sealed partial class VoyageSystem : EntitySystem
                 payment = true;
             }
             var job = await _db.AdvanceVoyageAsync(previous.Id, Now); _jobs[job.Id] = job;
+            AwardCustomerReputation(job);
             await RetryWorld();
-            if (job.Paid && !job.Failed && job.Kind == 2 && !job.CargoIssued && _arrivalConsoles.TryGetValue(job.Id, out var receiving) && Exists(receiving))
-                try { await DeliverCargo(job, receiving); } catch (Exception e) { Log.Warning($"Voyage import awaits collection: {e.Message}"); }
-            if (job.Failed) _arrivalConsoles.Remove(job.Id);
             if (job.Paid)
             {
                 if (job.Failed && job.Reward > 0) { _refunds[job.Id] = job; await Refund(job); }
@@ -133,44 +142,72 @@ public sealed partial class VoyageSystem : EntitySystem
         _interaction.InRangeUnobstructed(actor, console) &&
         (HasComp<CargoBountyConsoleComponent>(console) && _ui.IsUiOpen(console, CargoConsoleUiKey.Bounty, actor) ||
          HasComp<CargoOrderConsoleComponent>(console) && _ui.IsUiOpen(console, CargoConsoleUiKey.Orders, actor));
-    public static string Destination(SectorBankAccount account) => account switch
-    { SectorBankAccount.Medical => "nereid", SectorBankAccount.Nfsd => "boreas", SectorBankAccount.Mieyo => "forge", SectorBankAccount.BlackMarket => "echo", _ => "helios" };
     private string Icon(CargoBountyPrototype prototype)
     {
         if (_icons.TryGetValue(prototype.ID, out var found)) return found;
-        var tags = prototype.Entries.FirstOrDefault().Whitelist?.Tags;
-        var entity = tags == null ? null : _prototypes.EnumeratePrototypes<EntityPrototype>().FirstOrDefault(p => !p.Abstract &&
-            p.TryGetComponent<TagComponent>(out var t) && tags.Any(tag => Enumerable.Contains(t.Tags, tag)));
+        var entry = prototype.Entries.FirstOrDefault();
+        if (entry.RequiredPrototype is { } required) return _icons[prototype.ID] = required.Id;
+        if (entry.MinimumResearchPoints > 0) return _icons[prototype.ID] = entry.MinimumResearchPoints >= 65000 ? "ResearchDisk65000" :
+            entry.MinimumResearchPoints >= 35000 ? "ResearchDisk35000" : "ResearchDisk";
+        var tags = entry.Whitelist?.Tags;
+        var components = entry.Whitelist?.Components;
+        var entity = _prototypes.EnumeratePrototypes<EntityPrototype>().FirstOrDefault(p => !p.Abstract &&
+            (entry.RequiredStack is { } stackType ? p.TryGetComponent<StackComponent>(out var stack) && stack.StackTypeId == stackType :
+             entry.RequiredGas == Content.Shared.Atmos.Gas.Oxygen ? p.ID == "OxygenTankFilled" :
+             tags != null ? p.TryGetComponent<TagComponent>(out var t) && tags.Any(tag => Enumerable.Contains(t.Tags, tag)) :
+             components != null && components.Any(c => p.Components.ContainsKey(c))));
         return _icons[prototype.ID] = entity?.ID ?? "CrateGenericSteel";
     }
     private List<Order> Orders()
     {
+        EnsureOrderReserve();
         var result = new List<Order>(); var query = EntityQueryEnumerator<StationCargoBountyDatabaseComponent>();
         while (query.MoveNext(out var station, out var database))
-            foreach (var data in database.Bounties.Take(32))
+            foreach (var data in database.Bounties)
             {
                 if (!_prototypes.TryIndex(data.Bounty, out var prototype) || data.FundedReward < 0 && prototype.RewardProto.Id != "SpaceCash") continue;
-                var reward = data.FundedReward >= 0 ? data.FundedReward : prototype.Reward;
+                var reward = VoyageOrderStories.Reward(data, prototype);
                 if (reward <= 0 || prototype.Entries.Count == 0) continue;
                 var payer = data.FundedReward >= 0 ? data.FoodAccount : prototype.VoyageAccount;
                 if (payer == SectorBankAccount.Invalid) continue;
                 var buyer = Loc.GetString("ledger-tab-" + payer);
-                var manifest = string.Join(", ", prototype.Entries.Select(e => Loc.GetString(e.Name) + " ×" + e.Amount));
+                var entries = VoyageOrderPolicy.Entries(prototype).ToArray();
+                var manifest = string.Join(", ", entries.Select(e => Loc.GetString(e.Name) + " ×" + e.Amount));
                 var key = GetNetEntity(station) + ":" + data.Instance.ToString("N");
                 if (_jobs.Values.Any(j => j.Order == key)) continue;
-                result.Add(new(station, data, prototype, new(key, Destination(payer), data.Id, Icon(prototype), prototype.Entries.Sum(e => e.Amount), reward, buyer, manifest), payer));
-                if (result.Count >= 256) return result;
+                var destination = data.VoyageDestination;
+                if (!_galaxy.Systems.Any(n => n.Id == destination && VoyageOrderPolicy.Accepts(n, prototype))) continue;
+                var text = OrderPresentation(prototype, payer, buyer, _galaxy.System(destination).Name, key, data.Instance);
+                result.Add(new(station, data, prototype, new(key, destination, data.Id, Icon(prototype), entries.Sum(e => e.Amount), reward, buyer, manifest,
+                    text.Description, text.Summary, text.Title, text.Category, OrderCustomer(key)), payer));
             }
-        return result;
+        return FinishOrders(result);
+    }
+
+    private List<Order> FinishOrders(List<Order> orders)
+    {
+        var active = orders.Select(order => order.View.Id).ToHashSet();
+        foreach (var expired in _orderCustomers.Keys.Where(key => !active.Contains(key)).ToArray()) _orderCustomers.Remove(expired);
+        foreach (var expired in _contactDeals.Keys.Where(key => !active.Contains(key.Order)).ToArray())
+            _contactDeals.Remove(expired);
+        return orders;
     }
     private async void OnRequest(VoyageRequest request, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
         if (!TryGetEntity(request.Console, out var net) || net is not { } console || !CanUse(session, console)) return;
-        if (!_economy.Enabled || !_ready || !_allowWorld) { SendStatus(session, request.Console, "Система рейсов ещё не готова"); return; }
+        if (!_economy.Enabled) { SendRequestStatus(session, request, "Система рейсов отключена настройками экономики"); return; }
+        if (!_allowWorld) { SendRequestStatus(session, request, "Рейсы недоступны между раундами"); return; }
+        if (!_ready)
+        {
+            if (!_loading) await Load();
+            if (!_ready) { SendRequestStatus(session, request, "Загрузка системы рейсов. Повторите запрос через несколько секунд"); return; }
+            if (!CanUse(session, console)) return;
+        }
         var user = session.UserId.UserId;
-        if (request.Action != VoyageAction.Refresh && _requests.TryGetValue(user, out var next) && _timing.RealTime < next || !_busy.Add(user)) return;
-        if (request.Action != VoyageAction.Refresh) _requests[user] = _timing.RealTime + TimeSpan.FromMilliseconds(250);
+        var throttled = request.Action is not (VoyageAction.Refresh or VoyageAction.OpenContact or VoyageAction.ReplyContact);
+        if (throttled && _requests.TryGetValue(user, out var next) && _timing.RealTime < next || !_busy.Add(user)) return;
+        if (throttled) _requests[user] = _timing.RealTime + TimeSpan.FromMilliseconds(250);
         var payment = false;
         try
         {
@@ -180,6 +217,11 @@ public sealed partial class VoyageSystem : EntitySystem
             var state = await _db.ReadVoyagesAsync(user, account.Profile);
             _known.UnionWith(state.Known);
             if (!CanUse(session, console) || !_bank.IsCharacter(session, slot)) return;
+            if (request.Action is VoyageAction.OpenContact or VoyageAction.ReplyContact)
+            {
+                await ContactRequest(request, session, console, account.Profile, slot);
+                return;
+            }
             var status = "";
             if (request.Action == VoyageAction.Hire)
             {
@@ -190,6 +232,20 @@ public sealed partial class VoyageSystem : EntitySystem
                 await RefreshWorld();
                 await _bank.PublishExchangeBalance(session.UserId, slot); status = "Экипаж нанят · списано " + hired.HirePrice + " спессо";
                 _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Cargo/ping.ogg"), console);
+            }
+            else if (request.Action == VoyageAction.DismissCrew)
+            {
+                var crew = request.Crew;
+                if (_launches.Values.Any(l => l.Job.Crew == crew) ||
+                    _basketLaunches.Values.Any(b => b.Works.Any(l => l.Job.Crew == crew)))
+                    throw new InvalidOperationException("Экипаж готовится к отправке");
+
+                await _db.DismissVoyageCrewAsync(user, account.Profile, slot, crew);
+                if (_purchaseQuotes.TryGetValue(user, out var purchase) && purchase.Job.Crew == crew)
+                    _purchaseQuotes.Remove(user);
+                if (_cartQuotes.TryGetValue(user, out var cart) && cart.Jobs.Any(j => j.Crew == crew))
+                    _cartQuotes.Remove(user);
+                status = "Экипаж уволен";
             }
             else if (request.Action is VoyageAction.QuoteImportCart or VoyageAction.QuoteDeliveryCart or VoyageAction.ConfirmCart)
             {
@@ -212,6 +268,7 @@ public sealed partial class VoyageSystem : EntitySystem
                 if (!patrol && offer.Id == "mercenary") throw new InvalidOperationException("Наёмники предназначены для подавления пиратов");
                 if (!request.Survey && !patrol) order = Orders().FirstOrDefault(o => o.View.Id == request.Order && o.View.Destination == request.Destination)
                     ?? throw new InvalidOperationException("Заказ уже недоступен");
+                if (order != null) order = PersonalOrder(order, user, account.Profile, requireAgreement: true);
                 var graph = new VoyageRouteModel(); graph.SetGalaxy(_world.Seed, _world.Cycle);
                 for (var i = 0; i < graph.Systems.Count; i++) if (_known.Contains(graph.Systems[i].Id)) graph.Systems[i] = graph.Systems[i] with { Known = true };
                 for (var i = 0; i < graph.Lanes.Count; i++) if (graph.System(graph.Lanes[i].From).Known && graph.System(graph.Lanes[i].To).Known) graph.Lanes[i] = graph.Lanes[i] with { Charted = true };
@@ -222,21 +279,29 @@ public sealed partial class VoyageSystem : EntitySystem
                     path = graph.SurveyPath(request.Destination);
                 }
                 if (path.Length < 2) throw new InvalidOperationException("Нет доступного маршрута");
+                if (order != null) order = PriceActualCargo(console, order, Math.Max(crew.HirePrice, offer.Cost));
                 var seconds = Math.Max(1000L, (long)Math.Ceiling(graph.Minutes(path) * 60000d * Math.Clamp(_config.GetCVar(VoyageCVars.TravelTimeScale), .001f, 10) / ((request.Survey ? offer.SurveySpeed : offer.Speed) * (1 + .04 * (crew.Level - 1)))));
                 var now = Now;
                 var origin = _stations.GetOwningStation(console) is { } source ? Name(source) : Name(console);
                 var job = new VoyageJob(request.Operation, user, account.Profile, slot, crew.Id, order?.View.Id ?? "", request.Destination, origin,
                     path, order?.View.Manifest ?? (patrol ? "Наёмнический рейс" : "Разведка"), order?.View.Reward ?? 0, (byte)(order?.Payer ?? SectorBankAccount.Invalid), now, now + seconds, now + seconds * 2, request.Survey, Cycle: _world.Cycle, Kind: patrol ? 3 : request.Survey ? 1 : 0, LegRisk: _world.Risk(path, now, crew.Level, patrol));
+                job = WithContact(job, order);
                 var accepted = await Launch(console, job, order);
                 status = !accepted ? "Груз зарезервирован. Ожидание подтверждения отправки" : "Груз принят. Награда — после доставки и возвращения: " + job.Reward + " спессо";
                 _audio.PlayPvs(new SoundPathSpecifier("/Audio/Effects/Cargo/ping.ogg"), console);
             }
             await Board(session, console, account.Profile, status, request.Destination, request.Search, request.Crew);
         }
-        catch (Exception e) { Log.Warning($"Voyage operation rejected/deferred: {e.Message}"); SendStatus(session, request.Console, e is InvalidOperationException ? e.Message : "Операция не завершена. Проверьте состояние рейса"); }
+        catch (Exception e) { Log.Warning($"Voyage operation rejected/deferred: {e.Message}"); SendRequestStatus(session, request, e is InvalidOperationException ? e.Message : "Операция не завершена. Проверьте состояние рейса"); }
         finally { if (payment) _bank.EndExchangePayment(session.UserId); _busy.Remove(user); }
     }
     private void SendStatus(ICommonSession session, NetEntity console, string status) => RaiseNetworkEvent(new VoyageSnapshot { Console = console, Status = status }, session);
+    private void SendRequestStatus(ICommonSession session, VoyageRequest request, string status)
+    {
+        if (request.Action is VoyageAction.OpenContact or VoyageAction.ReplyContact)
+            RaiseNetworkEvent(new VoyageContactResponse { Console = request.Console, Operation = request.Operation, Error = status }, session);
+        else SendStatus(session, request.Console, status);
+    }
     private async Task Board(ICommonSession session, EntityUid console, int profile, string status, string selected = "", string search = "", Guid preferredCrew = default)
     {
         var state = await _db.ReadVoyagesAsync(session.UserId.UserId, profile);
@@ -263,9 +328,10 @@ public sealed partial class VoyageSystem : EntitySystem
             CartQuote = _cartQuotes.TryGetValue(session.UserId.UserId, out var cart) && cart.Profile == profile && cart.Console == console && cart.Until > _timing.RealTime ? cart.View : null,
             CartCommitted = _lastCartCommitted.GetValueOrDefault((session.UserId.UserId, profile)),
             CartPending = _basketLaunches.Values.FirstOrDefault(b => b.Quote.User == session.UserId.UserId && b.Quote.Profile == profile)?.Quote.Id ?? Guid.Empty,
-            Bank = state.Bank, Clock = Now / 1000d, TimeScale = Math.Clamp(_config.GetCVar(VoyageCVars.TravelTimeScale), .001f, 10), Orders = orders.Select(o => o.View).ToArray(), Known = _known.ToArray(), Budgets = budgets,
+            Bank = state.Bank, Clock = Now / 1000d, TimeScale = Math.Clamp(_config.GetCVar(VoyageCVars.TravelTimeScale), .001f, 10), Orders = orders.Select(o => PersonalOrder(o, session.UserId.UserId, profile).View).ToArray(), Known = _known.ToArray(), Budgets = budgets,
             Crews = state.Crews.Select((c, i) => new VoyageCrewView(c.Id, c.Offer, i + 1, c.Level, c.Experience)).ToArray(),
-            Flights = PublicFlights(session.UserId.UserId, profile).Concat(state.Parcels.Select(j => FlightView(j, session.UserId.UserId, profile))).DistinctBy(f => f.Id).ToArray(),
+            Flights = PublicFlights(session.UserId.UserId, profile).Select(f => f.Kind == 4 && SectorTravelRules.Deep(f.Stops[^1])
+                ? f with { Stops = f.Stops[..^1] } : f).Concat(state.Parcels.Select(j => FlightView(j, session.UserId.UserId, profile))).DistinctBy(f => f.Id).ToArray(),
         }, session);
     }
     public VoyageOrderView[] SectorOrderViews() => Orders().Select(o => o.View).ToArray();

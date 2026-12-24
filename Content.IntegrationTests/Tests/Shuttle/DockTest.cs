@@ -82,6 +82,17 @@ public sealed class DockTest : ContentUnitTest
             var config = dockingSystem.GetDockingConfig(grid1Ent, grid2Ent);
 
             Assert.That(result, Is.EqualTo(config != null));
+            if (result)
+            {
+                mapSystem.SetTile(grid1Ent, grid1.Comp, new Vector2i(1, 0), new Tile(1));
+                mapSystem.SetTile(grid2Ent, grid2.Comp, new Vector2i(-1, 0), new Tile(1));
+                var secondShipPort = entManager.SpawnEntity("AirlockShuttle", new EntityCoordinates(grid1Ent, dock1Pos + Vector2.UnitX));
+                var secondStationPort = entManager.SpawnEntity("AirlockShuttle", new EntityCoordinates(grid2Ent, dock2Pos - Vector2.UnitX));
+                var paired = dockingSystem.GetDockingConfig(grid1Ent, grid2Ent);
+                Assert.That(paired, Is.Not.Null);
+                Assert.That(paired!.Docks.Select(d => (d.DockAUid, d.DockBUid)),
+                    Is.EquivalentTo(new[] { (dock1, dock2), (secondShipPort, secondStationPort) }));
+            }
         });
 
         await pair.CleanReturnAsync();

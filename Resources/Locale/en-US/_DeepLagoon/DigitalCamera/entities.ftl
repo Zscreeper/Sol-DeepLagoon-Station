@@ -1,0 +1,12 @@
+ent-DLPhotoCamera = photo camera
+    .desc = A battery-powered camera for taking pictures by hand or on a tripod.
+ent-DLVideoCamera = video camera
+    .desc = A battery-powered camera that takes photographs and records video.
+ent-DLDigitalCamera = studio camera
+    .desc = A battery-powered camera for photos, video, and live broadcasts from a tripod.
+ent-DLGalleryComputer = Lagoon OS computer
+    .desc = A desktop computer with local applications and 256 Qb of storage.
+ent-DLGalleryComputerFlatpack = Lagoon OS computer flatpack
+    .desc = Contains one Lagoon OS desktop computer with 256 Qb of storage. Unpack it with a multitool.
+ent-DLLagoonLaptop = Aurora laptop
+    .desc = A portable Lagoon OS computer with 128 Qb of storage. Close the lid to conserve power.

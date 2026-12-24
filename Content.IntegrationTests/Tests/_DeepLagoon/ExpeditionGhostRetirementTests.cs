@@ -25,7 +25,7 @@ public sealed class ExpeditionGhostRetirementTests
 {
     [TestCase(true)]
     [TestCase(false)]
-    public async Task RetiringExpeditionPreservesMindPaysOnceAndDrainsFollowingMaps(bool alreadyGhost)
+    public async Task RetiringExpeditionWaitsForCharacterDepartureThenPaysOnceAndDrainsFollowingMaps(bool alreadyGhost)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings
         {
@@ -64,7 +64,8 @@ public sealed class ExpeditionGhostRetirementTests
             mission.EndTime = server.ResolveDependency<IGameTiming>().CurTime + System.TimeSpan.FromMinutes(10);
 
             original = em.SpawnEntity(alreadyGhost ? "MobObserver" : "MobHuman",
-                new EntityCoordinates(expeditionMap, Vector2.Zero));
+                home.GridCoords);
+            em.System<SharedTransformSystem>().SetCoordinates(original, new EntityCoordinates(expeditionMap, Vector2.Zero));
             var minds = em.System<MindSystem>();
             mindId = minds.CreateMind(server.PlayerMan.Sessions.Single().UserId, "Retiring explorer");
             mind = em.GetComponent<MindComponent>(mindId);
@@ -80,22 +81,32 @@ public sealed class ExpeditionGhostRetirementTests
         await server.WaitAssertion(() =>
         {
             var deletion = em.System<StagedMapDeletionSystem>();
+            Assert.That(em.EntityExists(expeditionMap), Is.True, "Retirement must wait for the player, including observers.");
+            Assert.That(em.EntityExists(followingMap), Is.False, "A protected map must not block ordinary cleanup.");
+            Assert.That(deletion.PendingCount, Is.EqualTo(1));
+            Assert.That(deletion.DeferredCount, Is.EqualTo(1));
+            Assert.That(em.EntityExists(original), Is.True);
+            Assert.That(mind.OwnedEntity, Is.EqualTo(original));
+            Assert.That(RewardCount(), Is.Zero, "Deferral must not finish the expedition or issue its reward.");
+            em.System<SharedTransformSystem>().SetCoordinates(original, home.GridCoords);
+        });
+
+        await pair.RunTicksSync(100);
+        await server.WaitAssertion(() =>
+        {
+            var deletion = em.System<StagedMapDeletionSystem>();
             Assert.Multiple(() =>
             {
-                Assert.That(em.EntityExists(expeditionMap), Is.False, "A respawning observer must not pin the retiring map.");
-                Assert.That(em.EntityExists(followingMap), Is.False, "The next map must not starve behind the expedition.");
+                Assert.That(em.EntityExists(expeditionMap), Is.False);
                 Assert.That(deletion.PendingCount, Is.Zero);
                 Assert.That(data.ActiveMission, Is.Zero);
                 Assert.That(data.CanFinish, Is.False);
                 Assert.That(data.Cooldown, Is.True);
-                Assert.That(em.EntityExists(original), Is.False);
+                Assert.That(em.EntityExists(original), Is.True, "Departure preserves the original body and its inventory.");
                 Assert.That(em.EntityExists(mindId), Is.True);
-                Assert.That(mind.OwnedEntity, Is.Not.Null);
+                Assert.That(mind.OwnedEntity, Is.EqualTo(original));
             });
-            var observer = mind.OwnedEntity!.Value;
-            Assert.That(em.HasComponent<GhostComponent>(observer), Is.True);
-            Assert.That(em.GetComponent<TransformComponent>(observer).MapUid, Is.Not.EqualTo(expeditionMap));
-            Assert.That(server.PlayerMan.Sessions.Single().AttachedEntity, Is.EqualTo(observer));
+            Assert.That(server.PlayerMan.Sessions.Single().AttachedEntity, Is.EqualTo(original));
             Assert.That(RewardCount(), Is.EqualTo(1));
         });
 

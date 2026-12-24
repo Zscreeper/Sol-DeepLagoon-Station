@@ -6,6 +6,7 @@
   placement:
     mode: SnapgridCenter
   components:
+  - type: WashPenInkSink
   - type: Clickable
   - type: InteractionOutline
   - type: Sprite

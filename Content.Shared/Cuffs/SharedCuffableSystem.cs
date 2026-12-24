@@ -90,7 +90,7 @@ namespace Content.Shared.Cuffs
 
         private void CheckInteract(Entity<CuffableComponent> ent, ref InteractionAttemptEvent args)
         {
-            if (!ent.Comp.CanStillInteract)
+            if (!ent.Comp.CanStillInteract && !args.IsTableClimb)
                 args.Cancelled = true;
         }
 

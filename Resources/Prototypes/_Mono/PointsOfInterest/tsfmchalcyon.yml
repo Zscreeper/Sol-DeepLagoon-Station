@@ -43,6 +43,7 @@
     TSFMCHalcyon:
       stationProto: SecurityFrontierOutpost
       gridComponents:
+      - type: LagoonNetworkStation
       - type: VesselInfo
         description: "Законсервированный линкор, превращённый в передовую оперативную базу и центр операций TSFMC."
       - type: DeleteNearbyDrones
@@ -107,6 +108,7 @@
     TSFMCHalcyonHyperwar:
       stationProto: SecurityFrontierOutpost
       gridComponents:
+      - type: LagoonNetworkStation
       - type: VesselInfo
         description: "Законсервированный линкор, превращённый в передовую оперативную базу и центр операций TSFMC."
       - type: Tag

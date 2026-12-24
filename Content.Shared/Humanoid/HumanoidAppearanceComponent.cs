@@ -25,6 +25,10 @@ public sealed partial class HumanoidAppearanceComponent : Component
     [DataField, AutoNetworkedField]
     public List<Content.Shared._DeepLagoon.Tattoos.Tattoo> Tattoos = new();
 
+    // Runtime only: never serialize into a body/map or copy into a character profile.
+    [AutoNetworkedField]
+    public List<Content.Shared._DeepLagoon.Tattoos.Tattoo> PenDrawings = new();
+
     [DataField, AutoNetworkedField]
     public List<Content.Shared._DeepLagoon.BodyCustomization.BodyFeature> BodyFeatures = new();
 

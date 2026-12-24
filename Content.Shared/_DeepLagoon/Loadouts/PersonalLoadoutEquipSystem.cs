@@ -94,6 +94,11 @@ public sealed partial class PersonalLoadoutEquipSystem : EntitySystem
                     targetSlots.Any(slot => unequipped.Contains(slot.Name) && (clothing.Slots & slot.SlotFlags) != 0))
                     continue;
                 var item = Spawn(itemPrototype, Transform(character).Coordinates);
+                if (!preview && prototype.PersonalPrivate && session != null)
+                {
+                    var issued = new PrivateLoadoutIssuedEvent(character, session.UserId, prototype.ID);
+                    RaiseLocalEvent(item, ref issued);
+                }
                 Customize(item, data);
                 if (prototype.PersonalInhand && startingContainers != null && HasComp<StorageComponent>(item))
                 {
@@ -115,7 +120,8 @@ public sealed partial class PersonalLoadoutEquipSystem : EntitySystem
                         {
                             if (!prototype.PersonalExclusive && data?.Slot == null)
                                 continue;
-                            if (!_inventory.TryUnequip(character, slot.Name, silent: true, force: true))
+                            // Preview mannequins live in nullspace. Their replaced gear has no world grid to attach to.
+                            if (!_inventory.TryUnequip(character, slot.Name, silent: true, force: true, reparent: !preview))
                                 continue;
                         }
                         equipped = _inventory.TryEquip(character, item, slot.Name, silent: true, force: true);
@@ -163,7 +169,8 @@ public sealed partial class PersonalLoadoutEquipSystem : EntitySystem
     }
 
     public bool IsBackpackItem(LoadoutPrototype loadout, int index) =>
-        !loadout.PersonalInhand && !_prototypes.Index(loadout.PersonalItems[index]).TryGetComponent<ClothingComponent>(out _);
+        !loadout.PersonalInhand && _prototypes.TryIndex(loadout.PersonalItems[index], out var entity) &&
+        !entity.TryGetComponent<ClothingComponent>(out _);
 
     public static StartingGearStorageItem GetBackpackItem(LoadoutPrototype loadout, int index, PersonalLoadoutCustomization? customization = null) =>
         new("back", loadout.PersonalItems[index], customization, $"personal/{loadout.ID}/{index}/{loadout.PersonalItems[index].Id}");

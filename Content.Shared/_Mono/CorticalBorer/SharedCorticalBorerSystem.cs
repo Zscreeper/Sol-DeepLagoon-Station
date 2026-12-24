@@ -63,7 +63,7 @@ public abstract partial class SharedCorticalBorerSystem : EntitySystem
         }
     }
 
-    public void InfestTarget(Entity<CorticalBorerComponent> ent, EntityUid target)
+    public bool InfestTarget(Entity<CorticalBorerComponent> ent, EntityUid target)
     {
         var (uid, comp) = ent;
 
@@ -74,7 +74,7 @@ public abstract partial class SharedCorticalBorerSystem : EntitySystem
         if (!_container.Insert(uid, infestedComp.InfestationContainer))
         {
             RemCompDeferred<CorticalBorerInfestedComponent>(target); // oh no it didn't work somehow so remove the comp you just added...
-            return;
+            return false;
         }
 
         // Set up the Borer
@@ -102,9 +102,12 @@ public abstract partial class SharedCorticalBorerSystem : EntitySystem
 
         if (TryComp<DamageableComponent>(ent, out var damComp))
             _damage.SetAllDamage(ent, damComp, 0);
+
+        return true;
     }
 
-    public bool TryEjectBorer(Entity<CorticalBorerComponent> ent)
+    public virtual bool TryEjectBorer(Entity<CorticalBorerComponent> ent,
+        BorerExitReason reason = BorerExitReason.Voluntary, EntityUid? surgeon = null)
     {
         var (uid, comp) = ent;
 
@@ -147,17 +150,23 @@ public abstract partial class SharedCorticalBorerSystem : EntitySystem
         return true;
     }
 
-    public void LayEgg(Entity<CorticalBorerComponent> ent)
+    public EntityUid? LayEgg(Entity<CorticalBorerComponent> ent)
     {
-        if (ent.Comp.Host is not { } host)
-            return;
-
-        if (ent.Comp.EggProto is not {} egg)
-            return;
+        if (ent.Comp.Host is not { } host || ent.Comp.EggProto is not { } egg)
+            return null;
 
         var coordinates = _transform.ToMapCoordinates(host.ToCoordinates());
-        var spawnedEgg = Spawn(egg, coordinates);
+        return Spawn(egg, coordinates);
     }
+}
+
+public enum BorerExitReason
+{
+    Voluntary,
+    Surgery,
+    HeadRemoved,
+    MindRemoved,
+    Polymorph,
 }
 
 public sealed class InfestHostAttempt : CancellableEntityEventArgs

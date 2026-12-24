@@ -2,6 +2,7 @@
 // All rights reserved. Relicensed under AGPL with permission
 
 using Content.Server.Weapons.Ranged.Systems;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Shared._Mono.FireControl;
 using Content.Shared.Power;
 using Content.Shared.Weapons.Ranged.Components;
@@ -30,6 +31,7 @@ public sealed partial class FireControlSystem : EntitySystem
 
     [Dependency] private SharedTransformSystem _xform = default!;
     [Dependency] private GunSystem _gun = default!;
+    [Dependency] private CombatTraceSystem _combatTrace = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private PowerReceiverSystem _power = default!;
@@ -449,18 +451,33 @@ public sealed partial class FireControlSystem : EntitySystem
 
         var grid = component.ConnectedGrid;
         if (grid != null && !CanFireWeapons(grid.Value))
+        {
+            _combatTrace.Denied(firingConsole ?? server, user, GetCoordinates(coordinates),
+                HasComp<FTLComponent>(grid) ? "корабль в БСС" : "корабельная стрельба запрещена", firingConsole);
             return;
+        }
 
         var targetCoords = GetCoordinates(coordinates);
         var artilleryFired = false; // Track if any artillery weapons fired
+        long salvo = 0;
 
         foreach (var weapon in weapons)
         {
             var localWeapon = GetEntity(weapon);
             if (!Exists(localWeapon) || !component.Controlled.Contains(localWeapon))
+            {
+                _combatTrace.Denied(firingConsole ?? server, user, targetCoords, "орудие недоступно", firingConsole);
                 continue;
+            }
 
             var fired = AttemptFire(localWeapon, user, targetCoords, firingConsole: firingConsole);
+            if (fired && firingConsole is { } console && _combatTrace.Enabled &&
+                TryComp<FireControllableComponent>(localWeapon, out var control))
+            {
+                if (salvo == 0)
+                    salvo = _combatTrace.Salvo(user, console, grid, targetCoords, weapons.Count);
+                control.TraceSalvo = salvo;
+            }
 
             artilleryFired |= _artilleryQuery.HasComp(localWeapon) && fired;
         }
@@ -521,11 +538,22 @@ public sealed partial class FireControlSystem : EntitySystem
         EntityUid? firingConsole = null) // Exodus fire-control cursor optimization
     {
         if (!Resolve(weapon, ref comp))
-            return false;
+            return Blocked("орудие не управляется");
 
         // Check if the weapon is ready to fire
-        if (!CanFire(weapon, comp, noServer))
-            return false;
+        if (!_power.IsPowered(weapon))
+            return Blocked("нет питания");
+        if (comp.ControllingServer == null && !noServer)
+            return Blocked("нет связи с сервером управления огнём");
+        if (comp.NextFire > _timing.CurTime)
+            return Blocked("орудие перезаряжается");
+
+        // A new console request would replace ShootCoordinates while the gun is still
+        // emitting the previous operator's burst. Keep that burst on its original cursor.
+        if (firingConsole is { } requester && comp.GuidedBurst && comp.BurstFireSource is { } owner &&
+            owner != new ConsoleFireSource(requester, user) &&
+            _gunQuery.TryComp(weapon, out var firingGun) && firingGun.BurstActivated)
+            return Blocked("очередь другого оператора");
 
         // Get weapon and target positions
         var weaponXform = Transform(weapon);
@@ -538,16 +566,16 @@ public sealed partial class FireControlSystem : EntitySystem
         var direction = targetPos - weaponPos;
         var distance = direction.Length();
         if (distance <= float.Epsilon)
-            return false; // Can't fire at the same position
+            return Blocked("цель совпадает с орудием");
 
         direction = Vector2.Normalize(direction);
 
         if (!TryComp<FireControllableComponent>(weapon, out var fireControlComponent))
-            return false;
+            return Blocked("орудие не управляется");
 
         // Check for obstacles in the firing direction
         if (!CanFireInDirection(weapon, weaponPos, direction, targetPos, weaponXform.MapID) && !fireControlComponent.IgnoreLos)
-            return false;
+            return Blocked("направление огня заблокировано");
 
         // Set the cooldown for next firing
         comp.NextFire = _timing.CurTime + TimeSpan.FromSeconds(comp.FireCooldown);
@@ -562,23 +590,36 @@ public sealed partial class FireControlSystem : EntitySystem
         if (_gunQuery.TryComp(weapon, out var gun))
         {
             // Exodus-begin fire-control cursor optimization
+            var requestId = _gun.AttemptShots(user, weapon, gun, coords, ConsoleFireDuration);
             if (firingConsole is { } console)
             {
-                comp.ActiveFiringConsole = console;
-                comp.ActiveFiringUser = user;
+                var source = new ConsoleFireSource(console, user);
+                comp.ActiveFireSource = source;
+                comp.ConsoleRequestId = requestId;
+                comp.TraceSalvo = 0;
+                comp.TraceNpc = null;
+                comp.ConsoleFireCoordinates = coords;
                 _consoleFiringWeapons.Add(weapon);
+                // Aim messages can arrive before the first deferred AmmoShotEvent.
+                _consoleMousePositions[source] = coords;
             }
             else
             {
                 ClearConsoleFireSource(weapon, comp);
+                if (noServer && _combatTrace.Enabled)
+                    comp.TraceNpc = (user, requestId, coords);
             }
-
-            _gun.AttemptShots(user, weapon, gun, coords, ConsoleFireDuration);
             // Exodus-end
             return true;
         }
 
-        return false;
+        return Blocked("нет оружия");
+
+        bool Blocked(string reason)
+        {
+            _combatTrace.Denied(weapon, user, coords, reason, firingConsole);
+            return false;
+        }
     }
 
     // Exodus-begin fire-control cursor optimization
@@ -590,30 +631,15 @@ public sealed partial class FireControlSystem : EntitySystem
 
     private static void ResetConsoleFireSource(FireControllableComponent component)
     {
-        component.ActiveFiringConsole = null;
-        component.ActiveFiringUser = null;
+        component.ActiveFireSource = null;
+        component.ConsoleRequestId = 0;
+        component.TraceSalvo = 0;
+        component.TraceNpc = null;
+        component.ConsoleFireCoordinates = null;
+        component.BurstFireSource = null;
+        component.GuidedBurst = false;
     }
     // Exodus-end
-
-    /// <summary>
-    /// Checks if a weapon is ready to fire.
-    /// </summary>
-    private bool CanFire(EntityUid weapon, FireControllableComponent comp, bool noServer = false)
-    {
-        // Check if weapon is powered
-        if (!_power.IsPowered(weapon))
-            return false;
-
-        // Check if weapon is connected to a server
-        if (comp.ControllingServer == null && !noServer)
-            return false;
-
-        // Check for other conditions like cooldowns if needed
-        if (comp.NextFire > _timing.CurTime)
-            return false;
-
-        return true;
-    }
 
     /// <summary>
     /// Checks if a weapon has line of sight to a target position

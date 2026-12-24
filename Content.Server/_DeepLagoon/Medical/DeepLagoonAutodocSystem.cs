@@ -1,5 +1,8 @@
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using Content.Shared._DeepLagoon.Medical;
 using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Organ;
 using Content.Shared.Storage;
@@ -10,6 +13,8 @@ using System.Linq;
 using Content.Shared.Body.Systems;
 using Content.Shared.Buckle.Components;
 using Content.Shared.DoAfter;
+using Content.Shared.Examine;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Power;
@@ -22,6 +27,7 @@ namespace Content.Server._DeepLagoon.Medical;
 /// <summary>One bounded treatment cycle, driven by the existing do-after system.</summary>
 public sealed class DeepLagoonAutodocSystem : EntitySystem
 {
+    [Dependency] private ISharedAdminLogManager _adminLogs = default!;
     [Dependency] private SharedSurgerySystem _surgery = default!;
     [Dependency] private SharedBodySystem _body = default!;
     [Dependency] private DeepLagoonNerveEffectsSystem _anatomy = default!;
@@ -34,10 +40,11 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private ItemSlotsSystem _itemSlots = default!;
 
     private int _revision;
     private readonly Dictionary<EntityUid, Menu> _menus = new();
-    private sealed record Choice(EntityUid Part, EntProtoId Surgery, string Label, EntityUid? Donor = null);
+    private sealed record Choice(EntityUid Part, EntProtoId Surgery, string Label, EntityUid? Donor = null, bool Replan = false);
     private sealed record Menu(int Revision, EntityUid Patient, Choice[] Choices);
     private const int MaxChoices = 24;
 
@@ -48,19 +55,28 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
     private readonly Dictionary<EntityUid, Treatment> _active = new();
     private readonly HashSet<EntityUid> _patients = new();
 
-    private static readonly EntProtoId[] WholeBody =
-    [
-        "DLSurgeryExtractAllShrapnel", "DLSurgeryRestoreAllVessels",
-        "DLSurgeryCleanStomach", "DLSurgeryRestoreLiver",
-    ];
+    private sealed record Operation(EntProtoId Id, bool TorsoOnly = false,
+        ProtoId<TraumaTypePrototype>? MultiSite = null, bool UnblocksHealing = false);
 
-    private static readonly EntProtoId[] RepairPart =
+    private static readonly Operation[] TreatmentOrder =
     [
-        "DLSurgeryStopInternalBleeding", "DLSurgeryExtractForeignBody", "DLSurgeryMendBones",
-        "DLSurgeryHealOrgans", "DLSurgeryRepairCyberneticOrgans", "DLSurgeryRepairNerves", "DLSurgeryRepairJaw", "DLSurgeryRepairHearing",
-        "DeepLagoonSurgeryTendWoundsExperimental", "DeepLagoonSurgeryTendWoundsAdvanced",
-        "DeepLagoonSurgeryTendWounds", "DeepLagoonSurgeryTendWoundsBurn",
-        "SurgeryCloseIncision",
+        new("DLSurgeryRestoreAllVessels", TorsoOnly: true, MultiSite: new("VeinsDamage")),
+        new("DLSurgeryStopInternalBleeding", UnblocksHealing: true),
+        new("DLSurgeryExtractForeignBody", UnblocksHealing: true),
+        new("DLSurgeryHealAllOrgans", TorsoOnly: true, MultiSite: new("OrganDamage")),
+        new("DLSurgeryHealOrgans", UnblocksHealing: true),
+        new("DLSurgeryRepairCyberneticOrgans", UnblocksHealing: true),
+        new("DLSurgeryCleanStomach", TorsoOnly: true),
+        new("DLSurgeryRestoreLiver", TorsoOnly: true),
+        new("DLSurgeryMendAllBones", TorsoOnly: true, MultiSite: new("BoneDamage")),
+        new("DLSurgeryMendBones", UnblocksHealing: true),
+        new("DLSurgeryRepairJaw"),
+        new("DLSurgeryRepairHearing"),
+        new("DeepLagoonSurgeryTendWoundsExperimental", TorsoOnly: true),
+        new("DeepLagoonSurgeryTendWoundsAdvanced", TorsoOnly: true),
+        new("DeepLagoonSurgeryTendWoundsBurnAdvanced", TorsoOnly: true),
+        new("DeepLagoonSurgeryTendWounds"),
+        new("DeepLagoonSurgeryTendWoundsBurn"),
     ];
 
     private static readonly (EntProtoId Id, string Label)[] Enhancements =
@@ -69,16 +85,18 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
         ("DLSurgeryReinforceNerves", "dl-autodoc-reinforce-nerves"),
         ("DLSurgeryReinforceVessels", "dl-autodoc-reinforce-vessels"),
         ("DLSurgeryGroundNerves", "dl-autodoc-ground-nerves"),
+        ("DLSurgeryReducePainSensitivity", "dl-autodoc-reduce-pain"),
         ("DLSurgeryReinforceLigaments", "dl-autodoc-reinforce-ligaments"),
         ("DLSurgeryReinforceOrgans", "dl-autodoc-reinforce-organs"),
     ];
 
-    private sealed class Treatment(EntityUid patient, EntityUid table, EntityUid user)
+    private sealed class Treatment(EntityUid patient, EntityUid table, EntityUid user, bool automatic = false)
     {
         public readonly EntityUid Patient = patient;
         public readonly EntityUid Table = table;
         public readonly EntityUid User = user;
         public readonly Queue<Choice> Plan = new();
+        public readonly HashSet<Choice>? AttemptedReplanningOperations = automatic ? new() : null;
         public EntityUid? Donor;
         public EntityUid? Old;
         public bool Swapping;
@@ -105,6 +123,7 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
         SubscribeLocalEvent<DeepLagoonAutodocComponent, PowerChangedEvent>(OnPowerChanged);
         SubscribeLocalEvent<DeepLagoonAutodocComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<DeepLagoonAutodocComponent, BoundUIOpenedEvent>(OnUiOpened);
+        SubscribeLocalEvent<DeepLagoonAutodocComponent, ExaminedEvent>(OnExamined);
         Subs.BuiEvents<DeepLagoonAutodocComponent>(DeepLagoonAutodocUiKey.Key, subs =>
         {
             subs.Event<DeepLagoonAutodocRefreshMessage>(OnRefresh);
@@ -166,18 +185,12 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
             _popup.PopupEntity(Loc.GetString("dl-autodoc-no-patient"), machine, user);
             return;
         }
-        var session = new Treatment(patient, table, user);
+        var session = new Treatment(patient, table, user, automatic: selectedChoices == null);
         if (!Ready(machine, session))
         {
             _popup.PopupEntity(Loc.GetString("dl-autodoc-not-ready"), machine, user);
             return;
         }
-
-        // Plan only attached organic parts. Do not amputate or remove/transplant organs automatically.
-        var parts = new List<(EntityUid Id, BodyPartType Type)>();
-        foreach (var (id, part) in _body.GetBodyChildren(patient))
-            if (part.Body == patient && Available(id) && _anatomy.IsOrganicPart(id))
-                parts.Add((id, part.PartType));
 
         if (selectedChoices != null)
         {
@@ -189,25 +202,74 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
                     session.Plan.Enqueue(new Choice(choice.Part, "SurgeryCloseIncision", ""));
             }
         }
-        else
+        else if (!BuildAutomaticPlan(machine, session))
         {
-            foreach (var part in parts)
-                if (part.Type == BodyPartType.Torso)
-                    foreach (var operation in WholeBody)
-                        session.Plan.Enqueue(new Choice(part.Id, operation, ""));
-            foreach (var part in parts)
-                foreach (var operation in RepairPart)
-                    session.Plan.Enqueue(new Choice(part.Id, operation, ""));
+            _popup.PopupEntity(Loc.GetString("dl-autodoc-no-parts"), machine, user);
+            return;
         }
         if (session.Plan.Count == 0)
         {
-            _popup.PopupEntity(Loc.GetString("dl-autodoc-no-parts"), machine, user);
+            _popup.PopupEntity(Loc.GetString("dl-autodoc-no-treatment"), machine, user);
             return;
         }
         _active.Add(machine, session);
         _patients.Add(patient);
         _popup.PopupEntity(Loc.GetString("dl-autodoc-started"), machine, user);
         Advance(machine, session);
+    }
+
+    private bool BuildAutomaticPlan(EntityUid machine, Treatment session)
+    {
+        var patient = session.Patient;
+        var parts = _body.GetBodyChildren(patient)
+            .Where(part => part.Component.Body == patient && Available(part.Id) && _anatomy.IsOrganicPart(part.Id))
+            .ToArray();
+        session.Plan.Clear();
+        var sitesToClose = new HashSet<EntityUid>();
+        foreach (var operation in TreatmentOrder)
+        {
+            if (operation.MultiSite is { } trauma && _surgery.CountDlTraumaSites(patient, trauma) < 1)
+                continue;
+
+            foreach (var (part, comp) in parts)
+            {
+                if (operation.TorsoOnly && comp.PartType != BodyPartType.Torso)
+                    continue;
+
+                var choice = new Choice(part, operation.Id, "", Replan: operation.TorsoOnly || operation.UnblocksHealing);
+                if (session.AttemptedReplanningOperations?.Contains(choice) == true)
+                    continue;
+
+                var available = _surgery.TryGetAutodocStep(machine, patient, part, operation.Id,
+                    out _, out var nextStep, out _, out var blocked);
+                // Tissue repair may still offer its closing step after another operation left an incision.
+                // A newly planned treatment should use the regular incision closure in that case.
+                if (nextStep == "SurgeryStepSealTendWound")
+                    continue;
+
+                if (operation.MultiSite != null)
+                {
+                    // Validate the treatment tool before opening a torso incision for the mass procedure.
+                    if (!available || _surgery.GetSingleton(operation.Id) is not { } root
+                        || !TryComp<SurgeryComponent>(root, out var surgery)
+                        || surgery.Steps.Count != 1 || _surgery.GetSingleton(surgery.Steps[0]) is not { } treatmentStep
+                        || !_surgery.CanPerformStep(machine, patient, part, treatmentStep, false))
+                        continue;
+                }
+                else if (!available && !blocked)
+                    continue;
+
+                session.Plan.Enqueue(choice);
+                sitesToClose.Add(part);
+            }
+        }
+
+        foreach (var (part, _) in parts)
+            if (sitesToClose.Contains(part) || _surgery.TryGetAutodocStep(machine, patient, part,
+                    "SurgeryCloseIncision", out _, out _, out _, out var blocked) || blocked)
+                session.Plan.Enqueue(new Choice(part, "SurgeryCloseIncision", ""));
+
+        return parts.Length > 0;
     }
 
     private void Advance(EntityUid machine, Treatment session)
@@ -244,7 +306,7 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
                 if (session.OpenedForSwap)
                 {
                     session.Swapping = true;
-                    if (!BeginWait(machine, session, 12f, item.Label))
+                    if (!BeginWait(machine, session, 7.5f, item.Label))
                         Stop(machine, "dl-autodoc-interrupted");
                     return;
                 }
@@ -281,6 +343,8 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
 
     private bool BeginWait(EntityUid machine, Treatment session, float duration, string label)
     {
+        duration *= 0.55f;
+
         var stepEvent = new DeepLagoonAutodocStepEvent();
         var args = new DoAfterArgs(EntityManager, machine, TimeSpan.FromSeconds(duration),
                 stepEvent, machine, session.Patient, showTo: session.User)
@@ -312,7 +376,9 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
 
     private static void Next(Treatment session)
     {
-        session.Plan.Dequeue();
+        var choice = session.Plan.Dequeue();
+        if (choice.Replan)
+            session.AttemptedReplanningOperations?.Add(choice);
         session.ProcedureSteps = 0;
         session.Donor = null;
         session.Old = null;
@@ -346,6 +412,8 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
                 Stop(machine, "dl-autodoc-interrupted");
                 return;
             }
+            _adminLogs.Add(LogType.Surgery, LogImpact.High,
+                $"Оператор {ToPrettyString(session.User):operator} через автодок {ToPrettyString(machine):machine} пересадил {ToPrettyString(donor):donor} пациенту {ToPrettyString(session.Patient):patient}, участок {ToPrettyString(session.SwapPart):part}.");
             // Close the prepared site before the next queued job.
             var site = session.SwapPart;
             Next(session);
@@ -359,7 +427,7 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
         else if (!_surgery.CompleteAutodocStep(machine, session.Patient,
                 item.Donor == null ? item.Part : session.SwapPart,
                 item.Donor == null ? item.Surgery : session.Preparation,
-                session.ActualSurgery, session.ActualStep, out var complete))
+                session.ActualSurgery, session.ActualStep, out var complete, session.User))
         {
             if (item.Donor != null)
             {
@@ -375,7 +443,11 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
             if (complete && item.Donor != null)
                 session.OpenedForSwap = true;
             else if (complete)
+            {
                 Next(session);
+                if (item.Replan)
+                    BuildAutomaticPlan(machine, session);
+            }
         }
         // The current do-after is still being processed. Start the next one on a later tick.
         // This one-shot callback exists only for active treatment; the identity check prevents stale callbacks.
@@ -413,6 +485,13 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
     {
         if (args.UiKey is DeepLagoonAutodocUiKey.Key)
             Refresh(ent.Owner);
+    }
+
+    private void OnExamined(Entity<DeepLagoonAutodocComponent> ent, ref ExaminedEvent args)
+    {
+        if (_itemSlots.TryGetSlot(ent.Owner, DeepLagoonAutodocComponent.SurgicalAccessSlot, out var slot)
+            && slot.HasItem)
+            args.PushMarkup(Loc.GetString("dl-autodoc-surgical-access-installed"));
     }
 
     private void OnRefresh(Entity<DeepLagoonAutodocComponent> ent, ref DeepLagoonAutodocRefreshMessage args)
@@ -488,9 +567,10 @@ public sealed class DeepLagoonAutodocSystem : EntitySystem
                 {
                     if (comp.Body != patient || !_anatomy.IsOrganicPart(part))
                         continue;
-                    var operations = comp.PartType == BodyPartType.Torso
-                        ? WholeBody.Concat(RepairPart).Concat(Enhancements.Select(e => e.Id))
-                        : RepairPart.AsEnumerable();
+                    var operations = TreatmentOrder.Where(op => !op.TorsoOnly || comp.PartType == BodyPartType.Torso)
+                        .Select(op => op.Id).Append("SurgeryCloseIncision");
+                    if (comp.PartType == BodyPartType.Torso)
+                        operations = operations.Concat(Enhancements.Select(e => e.Id));
                     foreach (var surgery in operations)
                     {
                         if (_surgery.TryGetAutodocStep(machine, patient, part, surgery,

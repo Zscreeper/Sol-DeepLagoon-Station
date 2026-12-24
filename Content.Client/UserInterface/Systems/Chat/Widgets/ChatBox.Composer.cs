@@ -6,6 +6,7 @@ using Content.Shared.Chat;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.Input;
+using Robust.Client.UserInterface;
 using Robust.Shared.Input;
 
 namespace Content.Client.UserInterface.Systems.Chat.Widgets;
@@ -18,31 +19,100 @@ public partial class ChatBox
     private int _composerRevision;
     private IInputManager? _composerInput;
     private bool _composerComposing;
+    private bool _nativeInputFocused;
+
+    internal Control? ComposerControl => _composer is { IsOpen: true } ? _composer : null;
+    internal bool HasPriorityComposition => ComposerControl != null || _nativeInputFocused;
+
+    internal void FocusPriorityComposition()
+    {
+        if (_composer?.Panel.Web is { HasInputFocus: false } web)
+            web.FocusTextInput();
+    }
+
+    internal bool ClosePriorityComposition()
+    {
+        if (_composer != null)
+        {
+            CloseComposer();
+            return true;
+        }
+
+        if (!_nativeInputFocused)
+            return false;
+
+        CancelNativeInput();
+        return true;
+    }
 
     private sealed class ComposerWindow : BaseWindow
     {
-        public readonly TguiPanel Panel = new() { WindowControlsInset = new(20, 20) };
-        private bool? _emote;
-        public ComposerWindow()
+        public readonly TguiPanel Panel = new() { WindowControlsInset = new(20, 20), ResizeGripSize = 20 };
+        private readonly ChatBox _chat;
+        private readonly TguiWindowControls _controls;
+        private bool _emote;
+
+        public ComposerWindow(ChatBox chat)
         {
-            Resizable = false;
-            // Keep layout and browser startup active, but hide the blank bootstrap frame.
-            Modulate = Color.Transparent;
-            SetSize = new Vector2(440, 190);
+            _chat = chat;
             AddChild(Panel);
+            _controls = TguiWindowControls.Attach(this, Panel.WindowControlsInset);
+            _controls.SizeRestored += Fit;
+            Panel.WindowDragFinished += SaveBounds;
+        }
+
+        protected override void EnteredTree()
+        {
+            base.EnteredTree();
+            UserInterfaceManager.WindowRoot.OnResized += Fit;
+        }
+
+        protected override void ExitedTree()
+        {
+            UserInterfaceManager.WindowRoot.OnResized -= Fit;
+            base.ExitedTree();
         }
 
         public void SetEmoteMode(bool emote)
         {
-            if (_emote == emote || TguiWindowControls.IsMaximized(this)) return;
+            if (_emote == emote) return;
             _emote = emote;
-            var size = emote ? new Vector2(840, 460) : new Vector2(440, 190);
-            if (Parent is not { } root) { SetSize = size; return; }
-            size = Vector2.Min(size, root.Size);
-            var position = Position + (Size - size) / 2;
-            SetSize = size;
-            LayoutContainer.SetPosition(this, Vector2.Clamp(position, Vector2.Zero, Vector2.Max(Vector2.Zero, root.Size - size)));
+            if (_chat.CurrentWebSettings().Composer == null)
+                Fit();
         }
+
+        public void Fit()
+        {
+            if (Parent is not { } root || root.Width <= 0 || root.Height <= 0 ||
+                TguiWindowControls.IsMaximized(this)) return;
+            var (position, size) = ChatComposerLayout.Fit(_chat.CurrentWebSettings().Composer,
+                root.Size, _chat.GlobalPosition, _emote);
+            MinSize = Vector2.Min(root.Size, ChatComposerLayout.Minimum);
+            SetSize = size;
+            LayoutContainer.SetPosition(this, position);
+        }
+
+        private void SaveBounds()
+        {
+            if (Parent is not { } root || !VisibleInTree || TguiWindowControls.IsMaximized(this)) return;
+            _chat.SaveComposerLayout(ChatComposerLayout.Capture(Position, SetSize, root.Size));
+        }
+
+        public void ResetLayout()
+        {
+            _chat.SaveComposerLayout(null);
+            _controls.RestoreSize();
+            Fit();
+        }
+    }
+
+    private void SaveComposerLayout(ChatComposerLayout? layout)
+    {
+        var settings = CurrentWebSettings();
+        if (settings.Composer == layout) return;
+        settings.Composer = layout;
+        if (_webPreferences?.ServerDataLoaded == true)
+            _webPreferences.UpdateChatPanelSettings(settings.Serialize());
     }
 
     private void OpenComposer()
@@ -50,11 +120,9 @@ public partial class ChatBox
         if (_composer == null)
         {
             _composerSession++;
-            var window = _composerWindow ??= new ComposerWindow();
+            var window = _composerWindow ??= new ComposerWindow(this);
+            // Keep the blank bootstrap frame hidden until the page is presented.
             window.Modulate = Color.Transparent;
-            var available = UserInterfaceManager.WindowRoot.Size;
-            if (available.X > 0 && available.Y > 0)
-                window.SetSize = Vector2.Min(window.SetSize, available);
             _composer = window;
             _composerInput = IoCManager.Resolve<IInputManager>();
             _composerInput.FirstChanceOnKeyEvent += OnComposerKey;
@@ -65,7 +133,9 @@ public partial class ChatBox
             window.Panel.Web.Ready += window.Panel.Web.FocusTextInput;
             window.Panel.Web.Failed += OnComposerFailed;
             window.Panel.SetNativeFallback(OnComposerFailed);
-            window.OpenCentered();
+            window.Open();
+            window.Fit();
+            _controller.UpdateCompositionPriority(this);
         }
         _composerRevision++;
         PublishComposer();
@@ -105,6 +175,11 @@ public partial class ChatBox
     {
         if (_composer == null || !TguiActionData.TryParse(payload, out var envelope) ||
             !envelope!.TryInt("session", out var session) || session != _composerSession) return;
+        if (action == "resetLayout")
+        {
+            _composer.ResetLayout();
+            return;
+        }
         if (action == "presented")
         {
             if (_composer != null) _composer.Modulate = Color.White;
@@ -166,6 +241,16 @@ public partial class ChatBox
 
     private void OnComposerKey(KeyEventArgs args, KeyEventType type)
     {
+        // The browser handles Escape with the current draft once its text input is ready.
+        if (args.Key == Keyboard.Key.Escape && !args.Handled && type != KeyEventType.Up &&
+            _composer?.Panel.Web is not { IsReady: true, HasInputFocus: true })
+        {
+            args.Handle();
+            if (type == KeyEventType.Down)
+                CloseComposer();
+            return;
+        }
+
         if (Content.Client._DeepLagoon.WebUI.WebViewCapabilities.NativeLifecycle)
             return;
         var tab = args.Key == Keyboard.Key.Tab && !args.Shift && !args.Control && !args.Alt;
@@ -192,6 +277,7 @@ public partial class ChatBox
         window.Panel.Web.Failed -= OnComposerFailed;
         window.Panel.Web.ReleaseTextInput();
         window.Close();
+        _controller.UpdateCompositionPriority(this);
         _controller.NotifyChatFocus(this, false);
     }
 

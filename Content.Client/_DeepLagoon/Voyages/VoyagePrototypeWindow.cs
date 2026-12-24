@@ -16,12 +16,10 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
 {
     public VoyagePrototype Model { get; } = new();
     public VoyageMapControl Map { get; }
-    private readonly Label _summary, _systemName, _systemRole, _selection, _result;
+    private readonly Label _summary, _systemName, _systemRole, _result;
     private readonly BoxContainer _orders, _flights, _crews;
-    private readonly OptionButton _crewPicker;
     private int? _crewId;
     private readonly TabContainer _details;
-    private readonly Button _dispatch;
     private readonly Dictionary<string, Label> _budgetLabels = new();
     private readonly Dictionary<VoyageFlight, Label> _flightValues = new();
     private string _selected = VoyagePrototype.Home;
@@ -33,17 +31,27 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
     public NetEntity? Console { get; }
     public event Action<VoyageRequest>? Request;
     private Guid? _selectedCrew;
+    private DefaultWindow? _crewDismissal;
     public void Apply(VoyageSnapshot snapshot)
     {
-        if (snapshot.Origin.Length == 0) { _result.Text = snapshot.Status; ApplyBaskets(snapshot); RenderOrders(); RenderAdventure(); return; }
+        RefreshContactAvailability(snapshot);
+        if (snapshot.Origin.Length == 0) { SetResult(snapshot.Status); ApplyBaskets(snapshot); RenderOrders(); RenderAdventure(); ApplyFlightSetup(snapshot); return; }
         var previousRevision = Model.Revision;
+        var selectedWasInRoster = _selectedCrew is { } previous && Model.CrewIdentifiers.ContainsValue(previous);
         Model.Apply(snapshot);
         ApplyBaskets(snapshot);
-        if (_selectedCrew is { } selected) _crewId = Model.CrewIdentifiers.Where(c => c.Value == selected).Select(c => (int?)c.Key).FirstOrDefault();
+        if (_selectedCrew is { } selected)
+        {
+            _crewId = Model.CrewIdentifiers.Where(c => c.Value == selected).Select(c => (int?)c.Key).FirstOrDefault();
+            if (_crewId == null && selectedWasInRoster) _selectedCrew = null;
+        }
         if (previousRevision != Model.Revision) { RenderCrews(); RenderOrders(); RenderAdventure(); }
         foreach (var budget in Model.Budgets)
             if (_budgetLabels.TryGetValue(budget.Key, out var value)) value.Text = budget.Key + ": " + Money(budget.Value);
-        if (snapshot.Status.Length > 0) _result.Text = snapshot.Status;
+        if (snapshot.Status.Length > 0) SetResult(snapshot.Status);
+        else if (_result.Text is "Система рейсов ещё не готова" or "Система рейсов отключена настройками экономики" or
+            "Рейсы недоступны между раундами" or "Загрузка системы рейсов. Повторите запрос через несколько секунд") SetResult("");
+        ApplyFlightSetup(snapshot);
     }
     private void Send(VoyageAction action, string offer = "")
     {
@@ -67,6 +75,8 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
         var toolbar = Row();
         var demand = new CheckBox { Text = "Товары", Pressed = true };
         var unknown = new CheckBox { Text = "Неизученное", Pressed = true };
+        demand.AddStyleClass(ContainerButton.StyleClassButton);
+        unknown.AddStyleClass(ContainerButton.StyleClassButton);
         toolbar.AddChild(demand); toolbar.AddChild(unknown);
         var center = new Button { Text = "Центр" }; var zoomIn = new Button { Text = "+" }; var zoomOut = new Button { Text = "−" };
         toolbar.AddChild(center); toolbar.AddChild(zoomIn); toolbar.AddChild(zoomOut);
@@ -76,7 +86,7 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
         speed.OnItemSelected += e => { speed.SelectId(e.Id); Model.Speed = new[] { 1, 8, 32 }[e.Id]; }; toolbar.AddChild(speed);
         pause.Visible = speed.Visible = console == null;
         root.AddChild(toolbar);
-        var body = Row(); body.VerticalExpand = true; root.AddChild(body);
+        var body = Row(); body.SeparationOverride = 0; body.VerticalExpand = true; root.AddChild(body);
         Map = new VoyageMapControl(Model); body.AddChild(Map);
         overview.OnPressed += _ => { Map.Offset = Map.TargetOffset = Vector2.Zero; Map.ShowSector(); };
         Map.SelectedSystem += SelectSystem;
@@ -84,42 +94,44 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
         center.OnPressed += _ => Map.CenterOnPlayer();
         zoomIn.OnPressed += _ => Map.AddRadarRange(-45); zoomOut.OnPressed += _ => Map.AddRadarRange(45);
         pause.OnPressed += _ => Model.Paused = pause.Pressed;
-        var sidebar = Column(8); sidebar.Name = "VoyageSidebar"; sidebar.HorizontalExpand = false;
-        sidebar.SetWidth = 360; sidebar.MinWidth = 360; sidebar.MaxWidth = 360; sidebar.VerticalExpand = true;
-        body.AddChild(sidebar);
-        _systemName = Text("", true); sidebar.AddChild(_systemName);
-        _systemRole = Text(""); _systemRole.FontColorOverride = Color.FromHex("#9BB0BE"); sidebar.AddChild(_systemRole);
-        _details = new TabContainer { HorizontalExpand = true, VerticalExpand = true }; sidebar.AddChild(_details);
-        var orderScroll = new ScrollContainer { HorizontalExpand = true, VerticalExpand = true, HScrollEnabled = false };
+        var sidebar = Column(8); sidebar.Name = "VoyageSidebar"; sidebar.VerticalExpand = true;
+        _sidebarPanel = new PanelContainer
+        {
+            Name = "VoyageSidebarPanel", SetWidth = 360, MinWidth = 360, MaxWidth = 360,
+            VerticalExpand = true, PanelOverride = new StyleBoxFlat(Color.FromHex("#0B1118")),
+            Children = { sidebar }
+        };
+        sidebar.Margin = new Thickness(10);
+        _sidebarToggle = new Button { Name = "VoyageSidebarToggle", Text = "›", ToolTip = "Скрыть панель заказов", SetWidth = 26, VerticalExpand = true };
+        _sidebarToggle.RemoveStyleClass(ContainerButton.StyleClassButton);
+        _sidebarToggle.StyleBoxOverride = new StyleBoxFlat(Color.FromHex("#25282C"));
+        _sidebarToggle.OnPressed += _ => SetSidebarVisible(!_sidebarPanel.Visible);
+        body.AddChild(_sidebarToggle); body.AddChild(_sidebarPanel);
+        var systemHeader = Row();
+        var systemLabels = Column(2);
+        _systemName = Text("", true); _systemName.Align = Label.AlignMode.Center; systemLabels.AddChild(_systemName);
+        _systemRole = Text(""); _systemRole.Align = Label.AlignMode.Center; _systemRole.FontColorOverride = Color.FromHex("#9BB0BE"); systemLabels.AddChild(_systemRole);
+        systemHeader.AddChild(systemLabels);
+        _systemPreview = new VoyageSystemPreview(Map) { SetSize = new Vector2(44), VerticalAlignment = VAlignment.Center };
+        systemHeader.AddChild(_systemPreview); sidebar.AddChild(systemHeader);
+        _sectionTabs = Row(); _sectionTabs.SeparationOverride = 1; sidebar.AddChild(_sectionTabs);
+        _details = new TabContainer { HorizontalExpand = true, VerticalExpand = true, TabsVisible = false,
+            PanelStyleBoxOverride = new StyleBoxFlat(Color.FromHex("#0B1118")) }; sidebar.AddChild(_details);
+        _details.OnTabChanged += _ => RefreshSectionTabs();
+        var orderScroll = new ScrollContainer { Name = "VoyageOrdersScroll", HorizontalExpand = true, VerticalExpand = true, HScrollEnabled = false };
         _orders = Column(8); orderScroll.AddChild(_orders); _details.AddChild(orderScroll); _details.SetTabTitle(0, "Заказы");
         var flightScroll = new ScrollContainer { HorizontalExpand = true, VerticalExpand = true, HScrollEnabled = false };
         _flights = Column(8); flightScroll.AddChild(_flights); _details.AddChild(flightScroll); _details.SetTabTitle(1, "Рейсы");
         var crewScroll = new ScrollContainer { HorizontalExpand = true, VerticalExpand = true, HScrollEnabled = false };
         _crews = Column(8); crewScroll.AddChild(_crews); _details.AddChild(crewScroll); _details.SetTabTitle(2, "Экипажи");
-        sidebar.AddChild(Text("Экипаж рейса"));
-        _crewPicker = new OptionButton { HorizontalExpand = true }; sidebar.AddChild(_crewPicker);
-        _crewPicker.OnItemSelected += e => { _crewId = e.Id; if (Model.Live) _selectedCrew = Model.CrewIdentifiers.GetValueOrDefault(e.Id); _crewPicker.SelectId(e.Id); RenderOrders(); RenderAdventure(); };
-        var hireCrew = new Button { Text = "Нанять экипаж", HorizontalExpand = true };
-        hireCrew.OnPressed += _ => _details.CurrentTab = 2; sidebar.AddChild(hireCrew);
-        _selection = Text(""); sidebar.AddChild(Card(_selection, "#14343C"));
-        _result = Text(""); _result.FontColorOverride = Color.FromHex("#86D9B5");
-        _dispatch = new Button { Text = "Показать рейс", HorizontalExpand = true, Disabled = true }; sidebar.AddChild(_dispatch);
-        _dispatch.OnPressed += _ =>
-        {
-            if (Model.Live)
-            {
-                var mercenary = _crewId is { } id && Model.Crews.Any(c => c.Id == id && c.Offer.Id == "mercenary");
-                if (!mercenary && _order != null && Model.System(_selected).Known) { AddDelivery(_order); _details.CurrentTab = 4; return; }
-                Send(mercenary ? VoyageAction.Patrol : VoyageAction.Dispatch); return;
-            }
-            var survey = !Model.System(_selected).Known;
-            if (_crewId == null || !Model.Dispatch(_selected, survey, _crewId.Value)) { _result.Text = "Рейс недоступен"; return; }
-            _result.Text = survey ? "Разведывательный рейс отправлен" : "Демонстрационный рейс отправлен";
-            _details.CurrentTab = 1; _revision = -1;
-        };
+        _result = Text(""); _result.Visible = false; _result.FontColorOverride = Color.FromHex("#86D9B5");
         sidebar.AddChild(_result);
-        InitializeAdventure(sidebar);
+        InitializeAdventure();
         InitializeBaskets();
+        InitializeSectionTabs();
+        OnClose += CloseFlightSetup;
+        OnClose += CloseContact;
+        OnClose += CloseCrewDismissal;
         var legend = Row();
         foreach (var (name, hex) in new[] { ("Маршрут", "#34636F"), ("Неизучено", "#75899D"),
                      ("Опасный участок", "#D18B61"), ("Мой рейс", "#63DED6"), ("Разведка", "#BCACFF"), ("Чужой рейс", "#9AA5AE") })
@@ -140,14 +152,21 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
     private static PanelContainer Card(Control contents, string background = "#1B2C38")
     {
         contents.Margin = new Thickness(10);
-        return new PanelContainer { HorizontalExpand = true, PanelOverride = new StyleBoxFlat { BackgroundColor = Color.FromHex(background) }, Children = { contents } };
+        return new PanelContainer { HorizontalExpand = true, PanelOverride = RoundedPanel(background), Children = { contents } };
     }
     private static string Money(long value) => value.ToString("N0", CultureInfo.GetCultureInfo("ru-RU")) + " спессо";
+
+    private void SetResult(string text)
+    {
+        _result.Text = text;
+        _result.Visible = text.Length > 0;
+    }
 
     public void SelectSystem(string id)
     {
         if (_selected != id) _order = null;
         _selected = Map.Selected = id;
+        SetSidebarVisible(true);
         _details.CurrentTab = 0; RenderOrders(); RenderAdventure();
     }
     private void RenderOrders()
@@ -155,53 +174,24 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
         var system = Model.System(_selected);
         _systemName.Text = system.Known ? system.Name : "Неисследованная система";
         _systemRole.Text = system.Known ? system.Role + " · " + system.Orders.Length + " заказа" : system.Name + " · маршрут не изучен";
+        _systemPreview.SystemId = _selected;
         _orders.DisposeAllChildren();
         if (!system.Known)
         {
             _orders.AddChild(Card(Text("Данные о спросе отсутствуют")));
             Map.Planned = Model.SurveyPath(_selected);
-            _selection.Text = Map.Planned.Length < 2 ? "Нет доступного маршрута" : "Разведка · " + system.Name;
-            _selection.ToolTip = _selection.Text;
-            _dispatch.Text = "Отправить разведку"; _dispatch.Disabled = Map.Planned.Length < 2 || _crewId == null || Model.Crews.Any(c => c.Id == _crewId && c.Offer.Id == "mercenary"); return;
+            var survey = new Button { Text = "Подготовить разведку", HorizontalExpand = true, Disabled = Map.Planned.Length < 2 };
+            survey.OnPressed += _ => OpenFlightSetup();
+            _orders.AddChild(survey);
+            return;
         }
-        foreach (var order in system.Orders)
-        {
-            var card = Column(7);
-            var row = Row();
-            var icon = new TradeItemPreview { SetSize = new Vector2(42) }; icon.SetPrototype(order.Prototype); row.AddChild(icon);
-            var name = Text(order.Name, true); name.ToolTip = order.Name; row.AddChild(name); card.AddChild(row);
-            if (Model.Live)
-            {
-                var manifest = new RichTextLabel { HorizontalExpand = true, MaxWidth = 330 }; manifest.SetMessage(order.Name); card.AddChild(manifest);
-            }
-            else card.AddChild(Text("Нужно: " + order.Quantity));
-            var reward = Text(Money(order.Reward), true); reward.FontColorOverride = Color.FromHex("#8EE4C0"); card.AddChild(reward);
-            var buyer = Text(order.Buyer); buyer.ToolTip = order.Buyer; card.AddChild(buyer);
-            var select = new Button { Text = Model.Live ? _deliveryCart.ContainsKey(order.Id) ? "В корзине" : "В корзину доставки" : _order?.Id == order.Id ? "В маршруте" : "Выбрать заказ", HorizontalExpand = true,
-                Disabled = Model.Live && (_cartPending || _deliveryCart.ContainsKey(order.Id)) };
-            select.OnPressed += _ => { _order = order; if (Model.Live) AddDelivery(order); else RenderOrders(); };
-            card.AddChild(select); _orders.AddChild(Card(card, _order?.Id == order.Id ? "#20464B" : "#1B2C38"));
-        }
+        RenderOrderCards(system);
         Map.Planned = Model.Path(VoyagePrototype.Home, _selected);
-        var names = string.Join(" → ", Map.Planned.Select(id => Model.System(id).Name));
-        var assigned = Model.Crews.FirstOrDefault(c => c.Id == _crewId);
-        var minutes = assigned == null ? Model.Minutes(Map.Planned) * (Model.Live ? 2 * Model.TimeScale : 1) : (int)Math.Ceiling(Model.TravelSeconds(Map.Planned, assigned, false) * (Model.Live ? 2 * Model.TimeScale : 1) / 60d);
-        _selection.Text = _selected == VoyagePrototype.Home ? "Текущая система" :
-            minutes + " мин · " + (_order == null ? system.Orders.Length + " заказа" : Money(_order.Reward));
-        _selection.ToolTip = names;
-        var mercenary = Model.Crews.Any(c => c.Id == _crewId && c.Offer.Id == "mercenary");
-        _dispatch.Text = mercenary ? "Отправить наёмников" : "Отправить рейс";
-        _dispatch.Disabled = Map.Planned.Length < 2 || !mercenary && _order == null || _crewId == null;
     }
     private void RenderCrews()
     {
-        _crewPicker.Clear();
         var available = Model.Crews.Where(c => !Model.IsBusy(c)).ToArray();
         if (!available.Any(c => c.Id == _crewId)) _crewId = available.FirstOrDefault()?.Id;
-        if (available.Length == 0) { _crewPicker.AddItem("Нет свободного экипажа", -1); _crewPicker.SelectId(-1); }
-        foreach (var crew in available) _crewPicker.AddItem("№" + crew.Id + " · " + crew.Offer.Name + " · ур. " + crew.Level, crew.Id);
-        if (_crewId is { } selected) _crewPicker.SelectId(selected);
-        _crewPicker.Disabled = available.Length == 0;
         _crews.DisposeAllChildren();
         _crews.AddChild(Text((Model.Live ? "Банковский счёт: " : "Демо-бюджет: ") + Money(Model.Live ? Model.BankBalance : Model.HiringBudget), true));
         var offers = Model.Live ? Model.HireOffers : VoyagePrototype.CrewOffers.Select(o => new VoyageHireView(o.Id, o.Id, 1, o.Cost)).ToArray();
@@ -215,7 +205,7 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
             {
                 if (Model.Live) { Send(VoyageAction.Hire, listing.Id); return; }
                 var recruited = Model.Hire(offer.Id); if (recruited == null) return;
-                _crewId = recruited.Id; RenderCrews(); RenderOrders(); _result.Text = "Нанят экипаж №" + recruited.Id;
+                _crewId = recruited.Id; RenderCrews(); RenderOrders(); SetResult("Нанят экипаж №" + recruited.Id);
             };
             body.AddChild(hire); _crews.AddChild(Card(body));
         }
@@ -225,20 +215,72 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
             var value = Text(budget.Key + ": " + Money(budget.Value)); _crews.AddChild(value); _budgetLabels[budget.Key] = value;
         }
         foreach (var crew in Model.Crews)
-            _crews.AddChild(Card(Text("№" + crew.Id + " · " + crew.Offer.Name + " · ур. " + crew.Level + " · опыт " + crew.Experience + "/" + (crew.Level * (crew.Level + 1) * 30) + " · " + (Model.IsBusy(crew) ? "В рейсе" : "Свободен"))));
+        {
+            var busy = Model.IsBusy(crew);
+            var name = "№" + crew.Id + " · " + crew.Offer.Name;
+            var body = Column(5);
+            body.AddChild(Text(name));
+            body.AddChild(Text("Ур. " + crew.Level + " · опыт " + crew.Experience + "/" +
+                (crew.Level * (crew.Level + 1) * 30) + " · " + (busy ? "В рейсе" : "Свободен")));
+            if (Console != null && !busy && Model.CrewIdentifiers.TryGetValue(crew.Id, out var crewId))
+            {
+                var dismiss = new Button { Text = "Уволить экипаж", HorizontalExpand = true };
+                dismiss.OnPressed += _ => ConfirmCrewDismissal(crewId, name);
+                body.AddChild(dismiss);
+            }
+            _crews.AddChild(Card(body));
+        }
+        var patrol = new Button { Text = "Подготовить патруль", HorizontalExpand = true };
+        patrol.OnPressed += _ => OpenFlightSetup(patrol: true);
+        _crews.AddChild(patrol);
+        RefreshFlightSetup();
     }
+
+    private void ConfirmCrewDismissal(Guid crew, string name)
+    {
+        CloseCrewDismissal();
+        var dialog = _crewDismissal = new DefaultWindow { Title = "Уволить экипаж", MinSize = new Vector2(400, 140) };
+        var content = Column(10);
+        content.AddChild(Text(name));
+        content.AddChild(Text("Оплата найма не возвращается."));
+        var buttons = Row();
+        var confirm = new Button { Text = "Уволить", HorizontalExpand = true };
+        var cancel = new Button { Text = "Отмена", HorizontalExpand = true };
+        buttons.AddChild(confirm);
+        buttons.AddChild(cancel);
+        content.AddChild(buttons);
+        dialog.Contents.AddChild(content);
+        confirm.OnPressed += _ =>
+        {
+            var request = RefreshRequest();
+            request.Action = VoyageAction.DismissCrew;
+            request.Crew = crew;
+            dialog.Close();
+            Request?.Invoke(request);
+        };
+        cancel.OnPressed += _ => dialog.Close();
+        dialog.OnClose += () =>
+        {
+            _crewDismissal = null;
+            dialog.Dispose();
+        };
+        dialog.OpenCentered();
+    }
+
+    private void CloseCrewDismissal() => _crewDismissal?.Close();
+
     private string CrewState() => string.Join(",", Model.Crews.Select(c => c.Id + ":" + Model.IsBusy(c)));
     private string _crewState = "";
     protected override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
         var now = _clock.RealTime;
+        UpdateContactRequest(now);
         if (_lastFrame != TimeSpan.Zero && VisibleInTree) Model.Advance((now - _lastFrame).TotalSeconds);
         _lastFrame = now;
-        if (_riskStatus != null) _riskStatus.Text = "Оценка риска: " + (Model.SelectedRisk * 100).ToString("0.0", CultureInfo.InvariantCulture) + "% · цена " + (VoyageGalaxy.PriceFactor(Model.System(_selected).Position) * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
         if (now < _nextText) return;
         _nextText = now + TimeSpan.FromSeconds(.25);
-        _summary.Text = (Model.Live ? Model.Origin + " · Счёт " + Money(Model.BankBalance) + " · " : "") + "Системы " + Model.Systems.Count(s => s.Known) + "/" + Model.Systems.Count + " · Заказы " +
+        _summary.Text = (Model.Live ? "Счёт " + Money(Model.BankBalance) + " · " : "") + "Системы " + Model.Systems.Count(s => s.Known) + "/" + Model.Systems.Count + " · Заказы " +
             Model.Systems.Where(s => s.Known).Sum(s => s.Orders.Length) + " · В пути " + Model.Flights.Count(f => f.Progress(Model.Clock) < 1);
         var crewState = CrewState();
         if (_crewState != crewState) { _crewState = crewState; RenderCrews(); RenderOrders(); }
@@ -250,10 +292,13 @@ public sealed partial class VoyagePrototypeWindow : DefaultWindow
             {
                 var body = Column(6); body.AddChild(Text(flight.Name, true));
                 var route = Text(Model.System(flight.Stops[0]).Name + " → " + Model.System(flight.Stops[^1]).Name); route.ToolTip = route.Text; body.AddChild(route);
-                if (Model.Live && Model.ServerFlights[Model.Flights.IndexOf(flight)].Kind == 2 && Model.ServerFlights[Model.Flights.IndexOf(flight)] is { Paid: true, Failed: false, CargoIssued: false } parcel)
+                var live = Model.Live ? Model.ServerFlights[Model.Flights.IndexOf(flight)] : null;
+                if (live is { Kind: 2, Paid: true, Failed: false, CargoIssued: false } parcel)
                 { var claim = new Button { Text = "Получить груз", HorizontalExpand = true }; claim.OnPressed += _ => SendAdventure(VoyageAction.ClaimCargo, operation: parcel.Id); body.AddChild(claim); }
                 if (flight.CrewId is { } crewId) body.AddChild(Text("Мой рейс · экипаж №" + crewId));
-                else body.AddChild(Text(Model.Live && Model.ServerFlights[Model.Flights.IndexOf(flight)].Kind == 4 ? (flight.IsLocal ? "Моя экспедиционная команда" : "Команда другого игрока") : flight.IsLocal ? "Мой рейс · экипаж потерян" : "Другой перевозчик"));
+                else if (live?.Kind == 4) body.AddChild(Text(flight.IsLocal ? "Моя экспедиционная команда" : "Команда другого игрока"));
+                else if (flight.IsLocal) body.AddChild(Text(live?.Failed == true ? "Мой рейс · экипаж потерян" : "Мой рейс"));
+                else body.AddChild(Text("Другой перевозчик"));
                 var value = Text(""); _flightValues[flight] = value; body.AddChild(value); _flights.AddChild(Card(body));
             }
         }

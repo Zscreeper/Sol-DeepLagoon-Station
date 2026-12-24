@@ -340,8 +340,9 @@ public sealed partial class AdminMapUploadSystem : EntitySystem
 
     private void Place(EntityUid stage, Box2 bounds, EntityUid destination, Vector2 position, Angle rotation)
     {
-        // MapInit (random spawners, devices, etc.) is deliberately delayed until confirmation.
-        _maps.InitializeMap(stage, unpause: false);
+        // Keep mapping uploads pre-MapInit; live maps initialize the preview before placement.
+        if (_maps.IsInitialized(destination))
+            _maps.InitializeMap(stage, unpause: false);
         var roots = new List<EntityUid>();
         var children = Transform(stage).ChildEnumerator;
         while (children.MoveNext(out var child))

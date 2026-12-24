@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'clamps'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | small: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'clamps_pair_0'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | medium: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'clamps_pair_5'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | large: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'clamps_pair_10'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "small",
+      "directions": 4
+    },
+    {
+      "name": "medium",
+      "directions": 4
+    },
+    {
+      "name": "large",
+      "directions": 4
+    }
+  ]
+}

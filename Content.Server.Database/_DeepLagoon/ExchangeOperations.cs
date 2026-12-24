@@ -121,8 +121,11 @@ public static partial class ExchangeOperations
         {
             if (JsonSerializer.Deserialize<Receipt>(previous.Data)!.Fingerprint != fingerprint)
                 throw new InvalidOperationException("operation_mismatch");
-            var currentWallet = profile == null ? new Dictionary<string, long>() : (await Wallet(db, user, profile.Id, cancel)).Value;
-            return new(profile?.BankBalance ?? 0, profile?.Id ?? identity, slot, market, currentWallet);
+            if (profile != null && profile.Id == identity)
+                return await Result(db, user, profile, market, false, walletAddress, cancel);
+            // The deposit already committed. Preserve the current bank snapshot
+            // without attaching the previous character's wallet to a reused slot.
+            return new(profile?.BankBalance ?? 0, profile?.Id ?? identity, slot, market, new());
         }
         if (profile == null || expectedProfileId != 0 && profile.Id != expectedProfileId)
             throw new InvalidOperationException("character_changed");
@@ -135,7 +138,8 @@ public static partial class ExchangeOperations
         row.Data = JsonSerializer.Serialize(market);
         db.LagoonEconomyRecords.Add(new() { Id = key, UserId = user, Data = JsonSerializer.Serialize(new Receipt(fingerprint)) });
         if (recovery != null) await CrashRecoveryOperations.RemoveInTransaction(db, recovery, cancel);
-        Audit(db, user, profile, "crypto_deposit", 0, new(operation, asset, units, address, before, wallet[asset]));
+        Audit(db, user, profile, "crypto_deposit", 0, new(operation, asset, units, address, before, wallet[asset],
+            WalletCharacter: (await Recipient(db, address, cancel)).Profile.CharacterName));
         var result = await Result(db, user, profile, market, true, address, cancel);
         await db.SaveChangesAsync(cancel);
         await tx.CommitAsync(cancel);

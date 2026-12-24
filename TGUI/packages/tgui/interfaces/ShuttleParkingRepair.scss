@@ -1,26 +1,29 @@
 .ParkingRepair {
   &__layout { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(180px, 250px); gap: 12px; }
+  &__parking { text-align: center; margin-bottom: 16px; p { margin: 0 0 10px; } }
+  &__map { min-width: 0; }
+  &__legend { margin-top: 8px; font-size: 11px; }
+  &__selection { max-height: 260px; overflow-y: auto; overflow-x: hidden; }
   &__viewport { height: 380px; overflow: hidden; background: #10171b; border: 1px solid #516b7c;
     svg { width: 100%; height: 100%; touch-action: none; cursor: grab; }
     svg:active { cursor: grabbing; }
   }
   &__part { pointer-events: none;
-    image { image-rendering: pixelated; }
+    &.equipment rect { fill: #869395; stroke: none; }
     rect, path { vector-effect: non-scaling-stroke; }
     &.floor rect { fill: #435257; stroke: none; }
-    &.wall rect, &.door rect, &.door path { fill: none; stroke: #869395; stroke-width: 1.5px; }
+    &.wall rect, &.wall path, &.door rect, &.door path { fill: none; stroke: #869395; stroke-width: 1px; }
     &.ghost { cursor: pointer; pointer-events: all;
-      image { opacity: .45; filter: sepia(1) saturate(3); }
-      rect, path { stroke: #ff992b; }
-      &.floor rect { fill: #ff992b33; }
+      rect, path { stroke: #cc4442; }
+      &.floor rect, &.equipment rect { fill: #cc444233; }
     }
-    &.selected { image { opacity: .8; } rect, path { stroke: #65e5a0; } &.floor rect { fill: #65e5a044; } }
-    .ParkingRepair__ghostOutline { fill: #ff992b11; stroke: #ff992b; stroke-width: 1px; }
+    &.selected { rect, path { stroke: #65e5a0; } &.floor rect, &.equipment rect { fill: #65e5a044; } }
+    .ParkingRepair__ghostOutline { fill: #cc444211; stroke: #cc4442; stroke-width: 1px; }
     &.selected .ParkingRepair__ghostOutline { fill: #65e5a022; stroke: #65e5a0; stroke-width: 2px; }
   }
-  aside { max-height: 430px; overflow-y: auto; overflow-x: hidden; label { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; } }
+  aside { min-width: 0; .ShuttleParking__actions { flex-direction: column; } label { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; } }
   details { margin-bottom: 8px; }
-  @media (max-width: 580px) { &__layout { grid-template-columns: 1fr; } &__viewport { height: 280px; } aside { max-height: 240px; } }
+  @media (max-width: 580px) { &__layout { grid-template-columns: 1fr; } &__viewport { height: 280px; } &__selection { max-height: 240px; } }
 }
 .ParkingRepair__modalBackdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: #000a; }
 .ParkingRepair__modal { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; background: #1b2c36; border: 1px solid #6f899a; border-radius: 7px; padding: 18px; color: #d9e7ee; box-shadow: 0 18px 60px #0009;

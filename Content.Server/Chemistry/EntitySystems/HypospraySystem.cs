@@ -19,6 +19,10 @@ using Content.Shared.DoAfter; // Frontier
 
 namespace Content.Server.Chemistry.EntitySystems;
 
+/// <summary>Raised on the hypospray once its contents have been transferred to the final target.</summary>
+[ByRefEvent]
+public readonly record struct HyposprayInjectedEvent(EntityUid Target, Entity<SolutionComponent> Source);
+
 public sealed partial class HypospraySystem : SharedHypospraySystem
 {
     [Dependency] private AudioSystem _audio = default!;
@@ -47,7 +51,7 @@ public sealed partial class HypospraySystem : SharedHypospraySystem
     private bool TryUseHypospray(Entity<HyposprayComponent> entity, EntityUid target, EntityUid user)
     {
         // if target is ineligible but is a container, try to draw from the container
-        if (!EligibleEntity(target, EntityManager, entity)
+        if (!entity.Comp.InjectOnly && !EligibleEntity(target, EntityManager, entity)
             && _solutionContainers.TryGetDrawableSolution(target, out var drawableSolution, out _))
         {
             return TryDraw(entity, target, drawableSolution.Value, user);
@@ -211,7 +215,11 @@ public sealed partial class HypospraySystem : SharedHypospraySystem
         if (!targetSolution.CanAddSolution(removedSolution))
             return true;
         _reactiveSystem.DoEntityReaction(target, removedSolution, ReactionMethod.Injection);
-        _solutionContainers.TryAddSolution(targetSoln.Value, removedSolution);
+        if (_solutionContainers.TryAddSolution(targetSoln.Value, removedSolution))
+        {
+            var injected = new HyposprayInjectedEvent(target, hypoSpraySoln.Value);
+            RaiseLocalEvent(uid, ref injected);
+        }
 
         var ev = new TransferDnaEvent { Donor = target, Recipient = uid };
         RaiseLocalEvent(target, ref ev);

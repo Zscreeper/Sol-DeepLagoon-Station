@@ -2,6 +2,7 @@ using Content.Shared.SubFloor;
 using System.Linq;
 using System.Numerics;
 using Content.Server._ES.TileFires;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Server.Administration.Logs;
 using Content.Server.Atmos.Components;
 using Content.Server.Chat.Managers;
@@ -53,6 +54,7 @@ namespace Content.Server.Explosion.EntitySystems;
 
 public sealed partial class ExplosionSystem : SharedExplosionSystem
 {
+    [Dependency] private CombatTraceSystem _combatTrace = default!;
     // ES START
     [Dependency] private ESTileFireSystem _tileFire = default!;
     // ES END
@@ -333,8 +335,8 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
             return;
 
         // Mono - MapCoordinates -> EntityCoordinates
-        if (!TryQueueMicroExplosion(gridPos!.Value, typeId, totalIntensity, slope, maxTileIntensity, tileBreakScale, maxTileBreak, canCreateVacuum, uid, damageMultiplier))
-            QueueExplosion(gridPos!.Value, typeId, totalIntensity, slope, maxTileIntensity, uid, tileBreakScale, maxTileBreak, canCreateVacuum, addLog: false, damageMultiplier: damageMultiplier);
+        if (!TryQueueMicroExplosion(gridPos!.Value, typeId, totalIntensity, slope, maxTileIntensity, tileBreakScale, maxTileBreak, canCreateVacuum, uid, damageMultiplier, user))
+            QueueExplosion(gridPos!.Value, typeId, totalIntensity, slope, maxTileIntensity, uid, tileBreakScale, maxTileBreak, canCreateVacuum, addLog: false, damageMultiplier: damageMultiplier, user: user);
 
         if (!addLog)
             return;
@@ -390,7 +392,8 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         int maxTileBreak = int.MaxValue,
         bool canCreateVacuum = true,
         bool addLog = true,
-        float damageMultiplier = 1f)
+        float damageMultiplier = 1f,
+        EntityUid? user = null)
     {
         if (totalIntensity <= 0 || slope <= 0)
             return;
@@ -416,6 +419,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
                 continue;
 
             // they are close enough to combine so just add total intensity and prevent queuing another one
+            _combatTrace.MergeBlast(queued.Trace, cause, user, epicenter, totalIntensity);
             queued.TotalIntensity += totalIntensity;
             if (MicroMergeEnabled)
                 queued.MaxTileIntensity = MathF.Max(queued.MaxTileIntensity, maxTileIntensity);
@@ -424,6 +428,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
         var boom = new QueuedExplosion()
         {
+            Trace = _combatTrace.QueueBlast(cause, user),
             Epicenter = epicenter,
             Proto = type,
             TotalIntensity = totalIntensity,
@@ -476,6 +481,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
                 gridData.Remove(grid);
 
         var visualEnt = CreateExplosionVisualEntity(pos, queued.Proto.ID, spaceMatrix, spaceData, gridData.Values, iterationIntensity);
+        _combatTrace.Detonated(queued.Trace, queued.Cause, pos, queued.Proto.ID, queued.TotalIntensity);
 
         // camera shake
         CameraShake(iterationIntensity.Count * 4f, pos, queued.TotalIntensity);
@@ -525,7 +531,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
             visualEnt,
             queued.Cause,
             _map,
-            _damageableSystem);
+            _damageableSystem) { Trace = queued.Trace };
     }
 
     private void CameraShake(float range, MapCoordinates epicenter, float totalIntensity)

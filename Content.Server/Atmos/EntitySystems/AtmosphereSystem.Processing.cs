@@ -497,13 +497,7 @@ namespace Content.Server.Atmos.EntitySystems
                 var remaining = count - atmosphere.DeltaPressureCursor;
                 var toProcess = Math.Min(batchSize, remaining);
 
-                var job = new DeltaPressureParallelJob(
-                    this,
-                    atmosphere,
-                    atmosphere.DeltaPressureCursor,
-                    DeltaPressureParallelBatchSize);
-
-                _parallel.ProcessNow(job, toProcess);
+                ProcessDeltaPressureBatch(atmosphere, atmosphere.DeltaPressureCursor, toProcess);
 
                 atmosphere.DeltaPressureCursor += toProcess;
 
@@ -517,9 +511,9 @@ namespace Content.Server.Atmos.EntitySystems
             var timeCheck2 = 0;
             while (atmosphere.DeltaPressureDamageResults.TryDequeue(out var result))
             {
-                PerformDamage(result.Ent,
-                    result.Pressure,
-                    result.DeltaPressure);
+                // A pause or an earlier damage event can remove a later entity from this grid.
+                if (!result.Ent.Comp.Deleted && result.Ent.Comp.GridUid == ent.Owner && !TerminatingOrDeleted(result.Ent))
+                    PerformDamage(result.Ent, result.Pressure, result.DeltaPressure);
 
                 if (timeCheck2++ < LagCheckIterations)
                     continue;
@@ -605,6 +599,9 @@ namespace Content.Server.Atmos.EntitySystems
             var ev = new AtmosDeviceUpdateEvent(RealAtmosTime(), (ent, ent.Comp1, ent.Comp2), map);
             while (atmosphere.CurrentRunAtmosDevices.TryDequeue(out var device))
             {
+                if (EntityManager.IsPaused(device.Owner))
+                    continue;
+
                 RaiseLocalEvent(device, ref ev);
                 device.Comp.LastProcess = time;
 
@@ -656,7 +653,8 @@ namespace Content.Server.Atmos.EntitySystems
                     continue;
                 }
 
-                if (atmosphere.LifeStage >= ComponentLifeStage.Stopping || Paused(owner) || !atmosphere.Simulated)
+                if (atmosphere.LifeStage >= ComponentLifeStage.Stopping || Paused(owner) || !atmosphere.Simulated ||
+                    _map.IsPaused(xform.MapUid.Value))
                     continue;
 
                 // Retain every mixture and processing cursor. Frozen time is never replayed as a giant dt.

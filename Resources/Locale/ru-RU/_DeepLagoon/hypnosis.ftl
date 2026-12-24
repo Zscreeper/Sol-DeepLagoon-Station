@@ -1,0 +1,13 @@
+dl-hypno-settings = Настроить гипно-очки
+dl-hypno-hue = Цвет экранного эффекта
+dl-hypno-violet = Фиолетовый
+dl-hypno-pink = Розовый
+dl-hypno-navy = Тёмно-синий
+dl-hypno-turquoise = Бирюзовый
+dl-hypno-phrase = Внушение (до { $max } символов)
+dl-hypno-empty = Оставьте пустым, чтобы отключить внушение
+dl-hypno-save = Сохранить
+dl-hypno-alert = Гипноз
+dl-hypno-ooc-escape = OOC-побег
+dl-hypno-refusal = По какой-то причине вы не хотите снимать эти очки
+dl-hypno-alert-description = Ваш персонаж обязан следовать этому внушению, пока очки включены.

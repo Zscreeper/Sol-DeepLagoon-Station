@@ -100,6 +100,8 @@ public sealed partial class NavMapSystem : SharedNavMapSystem
         {
             chunk = new(origin);
             component.Chunks[origin] = chunk;
+            if (_chunkIndices.TryGetValue(component, out var index))
+                index.Add(chunk);
         }
 
         return chunk;
@@ -144,7 +146,7 @@ public sealed partial class NavMapSystem : SharedNavMapSystem
         if (chunk.LastUpdate == _gameTiming.CurTick)
             return;
 
-        chunk.LastUpdate = _gameTiming.CurTick;
+        MarkUpdated(entity.Comp, chunk);
         Dirty(entity);
     }
 
@@ -248,6 +250,7 @@ public sealed partial class NavMapSystem : SharedNavMapSystem
     {
         // Clear stale data
         component.Chunks.Clear();
+        _chunkIndices.Remove(component);
         component.Beacons.Clear();
 
         // Refresh beacons
@@ -269,7 +272,8 @@ public sealed partial class NavMapSystem : SharedNavMapSystem
             var chunkOrigin = SharedMapSystem.GetChunkIndices(tile, ChunkSize);
 
             var chunk = EnsureChunk(component, chunkOrigin);
-            chunk.LastUpdate = _gameTiming.CurTick;
+            if (chunk.LastUpdate != _gameTiming.CurTick)
+                MarkUpdated(component, chunk);
             RefreshTileEntityContents(uid, component, mapGrid, chunkOrigin, tile, setFloor: true);
         }
 
@@ -330,6 +334,8 @@ public sealed partial class NavMapSystem : SharedNavMapSystem
         }
 
         entity.Comp.Chunks.Remove(chunk.Origin);
+        if (_chunkIndices.TryGetValue(entity.Comp, out var index))
+            index.Remove(chunk);
         Dirty(entity);
         return true;
     }

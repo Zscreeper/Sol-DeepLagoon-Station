@@ -15,14 +15,18 @@ public sealed class UnpolymorphCommand : ToolshedCommand
     private PolymorphSystem? _system;
 
     [CommandImplementation]
-    public EntityUid? Unpolymorph([PipedArgument] EntityUid input)
+    public EntityUid? Unpolymorph(
+        [CommandInvocationContext] IInvocationContext ctx,
+        [PipedArgument] EntityUid input)
     {
         _system ??= GetSys<PolymorphSystem>();
 
-        return _system.Revert(input);
+        return _system.Revert(input, "команда unpolymorph", ctx.Session?.AttachedEntity);
     }
 
     [CommandImplementation]
-    public IEnumerable<EntityUid> Unpolymorph([PipedArgument] IEnumerable<EntityUid> input)
-        => input.Select(Unpolymorph).Where(x => x is not null).Select(x => (EntityUid)x!);
+    public IEnumerable<EntityUid> Unpolymorph(
+        [CommandInvocationContext] IInvocationContext ctx,
+        [PipedArgument] IEnumerable<EntityUid> input)
+        => input.Select(x => Unpolymorph(ctx, x)).Where(x => x is not null).Select(x => (EntityUid)x!);
 }

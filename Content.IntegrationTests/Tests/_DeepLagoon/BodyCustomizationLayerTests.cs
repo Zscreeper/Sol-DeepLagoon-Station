@@ -115,6 +115,11 @@ public sealed class BodyCustomizationLayerTests
                         foreach (var rsi in prototype.Sprites.OfType<SpriteSpecifier.Rsi>())
                             keys.Add($"{prototype.ID}-{rsi.RsiState}");
                     }
+                    var bust = sprite.LayerMapGet("dl-body/breasts/FRONT");
+                    foreach (var key in keys)
+                        if (sprite.LayerMapTryGet(key, out var arm))
+                            Assert.That(bust, Is.GreaterThan(arm), $"{species}/{visibility}/breasts/{key}");
+
                     var previous = -1;
                     foreach (var part in new[] { "vagina", "anus", "testicles", "penis" })
                     {

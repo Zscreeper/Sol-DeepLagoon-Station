@@ -22,7 +22,7 @@
         type: PersonalStorageTerminalBoundUserInterface
   - type: InteractionOutline
   - type: StaticPrice
-    price: 100000
+    price: 0
   - type: Damageable
     damageContainer: StructuralInorganic
     damageModifierSet: Wood
@@ -85,12 +85,38 @@
 - type: cargoProduct
   id: CargoPersonalStorageKit
   icon:
-    sprite: /Textures/_NF/Structures/Storage/magnetbox.rsi
-    state: constructionbox
-  product: DLPersonalStoragePurchaseBundle
-  cost: 100000
+    sprite: _DV/Objects/Tools/lathe_upgrade_kit.rsi
+    state: icon
+  product: DLPersonalStorageUpgradeBundle
+  cost: 10000
   category: cargoproduct-category-name-materials
   group: market
+
+- type: entity
+  id: DLPersonalStorageUpgrade
+  parent: BaseItem
+  name: bluespace storage upgrade
+  components:
+  - type: Sprite
+    sprite: _DV/Objects/Tools/lathe_upgrade_kit.rsi
+    state: icon
+  - type: PersonalStorageUpgrade
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  id: DLPersonalStorageUpgradeBundle
+  parent: CrateGenericSteel
+  name: bluespace storage upgrade kit
+  components:
+  - type: PersonalStoragePurchaseBundle
+  - type: PersonalStorageUpgradeBundle
+  - type: StaticPrice
+    price: 0
+  - type: StorageFill
+    contents:
+    - id: DLPersonalStorageUpgrade
+    - id: DLPersonalStorageTransporter
 
 - type: entity
   parent: BaseItem

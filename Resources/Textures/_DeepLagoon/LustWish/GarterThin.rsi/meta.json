@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors. Converted to RSI, adapted leg shapes and dye layers. https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear.dmi (polythin_garter); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear_digi.dmi (polythin_garter)",
+  "states": [
+    {
+      "name": "equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "trim-equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "equipped-SOCKS-reptilian",
+      "directions": 4
+    },
+    {
+      "name": "trim-equipped-SOCKS-reptilian",
+      "directions": 4
+    },
+    {
+      "name": "icon"
+    },
+    {
+      "name": "trim-icon"
+    },
+    {
+      "name": "foot-equipped-SOCKS",
+      "directions": 4
+    },
+    {
+      "name": "foot-equipped-SOCKS-reptilian",
+      "directions": 4
+    }
+  ]
+}

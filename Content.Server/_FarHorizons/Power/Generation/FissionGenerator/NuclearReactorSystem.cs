@@ -20,6 +20,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Shared.Atmos.Piping.Components;
 using Content.Shared._FarHorizons.Materials.Systems;
@@ -807,12 +808,16 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
         var part = comp.ComponentGrid[(int)pos.X, (int)pos.Y];
 
         if (comp.PartSlot.Item == null == (part == null))
+        {
+            Trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: part == null ? "Реактор · нет детали" : "Реактор · ячейка занята");
             return;
+        }
 
         if (comp.PartSlot.Item == null)
         {
             if (part!.Melted) // No removing a part if it's melted
             {
+                Trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Реактор · деталь расплавлена");
                 _audio.PlayPvs(new SoundPathSpecifier("/Audio/Machines/custom_deny.ogg"), ent.Owner);
                 return;
             }
@@ -820,6 +825,8 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
             var item = SpawnInContainerOrDrop(part!.ProtoId, ent.Owner, "part_slot");
             _entityManager.RemoveComponent<ReactorPartComponent>(item);
             _entityManager.AddComponent(item, new ReactorPartComponent(part!));
+            if (Trace.Enabled)
+                Trace.Record(TraceKind.Dispense, args.Actor, item, ent.Owner, detail: $"Реактор · извлечена деталь ({pos.X}, {pos.Y})");
 
             _adminLog.Add(LogType.Action, $"{ToPrettyString(args.Actor):actor} removed {ToPrettyString(item):item} from position {pos.Y},{pos.X} in {ToPrettyString(ent):target}");
             comp.ComponentGrid[(int)pos.X, (int)pos.Y] = null;
@@ -829,8 +836,13 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
             if (TryComp(comp.PartSlot.Item, out ReactorPartComponent? reactorPart))
                 comp.ComponentGrid[(int)pos.X, (int)pos.Y] = new ReactorPartComponent(reactorPart);
             else
+            {
+                Trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Реактор · неверная деталь");
                 return;
+            }
 
+            if (Trace.Enabled)
+                Trace.Record(TraceKind.Action, args.Actor, ent.Owner, comp.PartSlot.Item, detail: $"Реактор · установка детали ({pos.X}, {pos.Y})");
             _adminLog.Add(LogType.Action, $"{ToPrettyString(args.Actor):actor} added {ToPrettyString(comp.PartSlot.Item):item} to position {pos.Y},{pos.X} in {ToPrettyString(ent):target}");
             var proto = _entityManager.GetComponent<MetaDataComponent>(comp.PartSlot.Item.Value).EntityPrototype;
             comp.ComponentGrid[(int)pos.X, (int)pos.Y]!.ProtoId = proto != null ? proto.ID : "BaseReactorPart";
@@ -844,8 +856,14 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
 
     private void OnControlRodMessage(Entity<NuclearReactorComponent> ent, ref ReactorControlRodModifyMessage args)
     {
-        if(AdjustControlRods(ent.Comp, args.Change))
+        if (AdjustControlRods(ent.Comp, args.Change))
+        {
+            if (Trace.Enabled)
+                Trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: $"Погружение стержней · {ent.Comp.ControlRodInsertion:0.###}");
             _adminLog.Add(LogType.Action, $"{ToPrettyString(args.Actor):actor} set control rod insertion of {ToPrettyString(ent):target} to {ent.Comp.ControlRodInsertion}");
+        }
+        else if (args.Change != 0)
+            Trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Стержни · достигнут предел");
         UpdateUI(ent.Owner, ent.Comp);
     }
     #endregion

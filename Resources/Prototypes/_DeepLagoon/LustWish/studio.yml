@@ -1,0 +1,773 @@
+- type: entity
+  parent: ChairBase
+  id: DLLustWishSybian
+  name: "Sybian chair"
+  description: "Buckle in and choose a speed, rhythm and timer. Use a remote on the seat to pair it."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Sybian.rsi
+    layers:
+    - state: icon
+    - state: over
+      map: [lustwish-overlay]
+      visible: false
+  - type: LustWishStudio
+    kind: Sybian
+  - type: Strap
+    position: Stand
+    rotation: 0
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishSybianKit
+  name: "Sybian chair kit"
+  description: "Activate on an empty tile. Buckle in and choose a speed, rhythm and timer. Use a remote on the seat to pair it."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Sybian.rsi
+    state: kit
+  - type: LustWishFurnitureKit
+    furniture: DLLustWishSybian
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: ChairBase
+  id: DLLustWishCollector
+  name: "fluid collector"
+  description: "Insert a refillable vessel. Sit down and select an exposed source."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Collector.rsi
+    layers:
+    - state: icon
+    - state: level1
+      map: [lustwish-overlay]
+      visible: false
+  - type: LustWishStudio
+    kind: Collector
+  - type: Anchorable
+    tool: Anchoring
+  - type: StatusEffects
+    allowed: [Jitter]
+  - type: Strap
+    position: Stand
+    rotation: 0
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishCollectorKit
+  name: "fluid collector kit"
+  description: "Activate on an empty tile. Insert a refillable vessel. Sit down and select an exposed source."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Collector.rsi
+    state: kit
+  - type: LustWishFurnitureKit
+    furniture: DLLustWishCollector
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: ChairBase
+  id: DLLustWishDrive
+  name: "dual socket machine"
+  description: "Accepts modular toys and portal handsets. Removing an attachment stops the drive."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Drive.rsi
+    layers:
+    - state: icon
+    - state: over
+      map: [lustwish-overlay]
+      visible: false
+  - type: LustWishStudio
+    kind: Drive
+  - type: Strap
+    position: Down
+    rotation: -90
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishDriveKit
+  name: "dual socket machine kit"
+  description: "Activate on an empty tile. Accepts modular toys and portal handsets. Removing an attachment stops the drive."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Drive.rsi
+    state: kit
+  - type: LustWishFurnitureKit
+    furniture: DLLustWishDrive
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: ChairBase
+  id: DLLustWishHorse
+  name: "wooden horse"
+  description: "Use as a saddle or install a motor for variable speeds."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Horse.rsi
+    layers:
+    - state: icon
+    - state: over
+      map: [lustwish-overlay]
+      visible: false
+  - type: LustWishStudio
+    kind: Horse
+  - type: Strap
+    position: Stand
+    rotation: 0
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishHorseKit
+  name: "wooden horse kit"
+  description: "Activate on an empty tile. Use as a saddle or install a motor for variable speeds."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Horse.rsi
+    state: kit
+  - type: LustWishFurnitureKit
+    furniture: DLLustWishHorse
+  - type: StaticPrice
+    price: 85
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishMotor
+  name: "saddle motor"
+  description: "Install on the wooden horse to enable powered programs."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Horse.rsi
+    state: motor
+  - type: LustWishStudio
+    kind: Motor
+    state: motor
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: Holoprojector
+  id: DLLustWishPrivacy
+  name: "privacy projector"
+  description: "Place up to three signs for 90 seconds each. Walk slowly to cross them."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Privacy.rsi
+    state: icon
+  - type: LustWishStudio
+    kind: Privacy
+    variants: [icon, icon]
+    labels: [private, advisory]
+  - type: HolosignProjector
+    signProto: DLLustWishPrivate
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: HolosignWetFloor
+  id: DLLustWishSignBase
+  abstract: true
+  components:
+  - type: Physics
+    canCollide: true
+  - type: Fixtures
+    fixtures:
+      sign:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.46,-0.46,0.46,0.46"
+        hard: false
+        layer: [SlipLayer]
+        mask: [MobMask]
+  - type: SpeedModifierContacts
+    overrideOtherContacts: true
+    walkSpeedModifier: 0.2
+    sprintSpeedModifier: 0
+
+- type: entity
+  parent: DLLustWishSignBase
+  id: DLLustWishPrivate
+  name: "private session"
+  description: "A temporary holographic notice."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Privacy.rsi
+    state: private
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: DLLustWishSignBase
+  id: DLLustWishAdvisory
+  name: "please knock"
+  description: "A temporary holographic notice."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Privacy.rsi
+    state: advisory
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishPoly
+  name: "modular dildo"
+  description: "Adjust the size and colour. Use by hand or install on a machine."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Poly.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Poly.rsi
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Poly
+    variants: [icon, medium, large]
+    labels: [small, medium, large]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishBinder
+  name: "leather armbinder"
+  description: "Wear on the wrists. Emergency removal is available in the gear panel."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Binder.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Binder.rsi
+  - type: LustWishAccessory
+    slot: wrists
+    restrictHands: true
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Binder
+    variants: [icon, classic]
+    labels: [modern, classic]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishTest
+  name: "pregnancy test"
+  description: "A single-use self-test. Examine it to read the result."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Test.rsi
+    state: icon
+  - type: LustWishStudio
+    kind: Test
+  - type: StaticPrice
+    price: 10
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishDualHarness
+  name: "tandem harness"
+  description: "Wear over clothing and invite a passenger from the gear panel. Either person can detach."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/DualHarness.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/DualHarness.rsi
+    slots: [OUTERCLOTHING]
+  - type: LustWishAccessory
+    slot: outerClothing
+    inventorySlots: [outerClothing]
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: DualHarness
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishVibroRing
+  name: "pulse ring"
+  description: "A battery-powered ring with rhythms, timer and remote pairing."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/VibroRing.rsi
+    state: icon
+  - type: LustWishAccessory
+    slot: ring
+    electronic: true
+  - type: LustWishStudio
+    kind: VibroRing
+    variants: [icon, teal]
+    labels: [pink, teal]
+  - type: PowerCellSlot
+    cellSlotId: cell_slot
+  - type: ContainerContainer
+    containers:
+      cell_slot: !type:ContainerSlot {}
+  - type: ItemSlots
+    slots:
+      cell_slot:
+        name: power-cell-slot-component-slot-name-default
+        startingItem: PowerCellMedium
+        whitelist:
+          components:
+          - PowerCell
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishWax
+  name: "soy candle"
+  description: "Light and apply through the gear panel. Wipes remove the marks."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Wax.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Wax.rsi
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Wax
+    remaining: 600
+  - type: PointLight
+    enabled: false
+    radius: 2.5
+    energy: 1.5
+    color: "#FFB182"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishLipstick
+  name: "Kiss of Lust lipstick"
+  description: "Six applications. An agreed kiss transfers one unit of crocin. Wipes remove the lipstick."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Lipstick.rsi
+    state: icon
+  - type: LustWishStudio
+    kind: Lipstick
+    remaining: 6
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: DLLustWishCollarBase
+  id: DLLustWishTagCollar
+  name: "engraved collar"
+  description: "A leash ring, two tiny pockets and a configurable clicker receiver."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/TagCollar.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/TagCollar.rsi
+    slots: [NECK]
+  - type: LustWishAccessory
+    slot: neck
+    inventorySlots: [neck, neck2, neck3]
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: TagCollar
+    variants: [icon, flower]
+    labels: [tag, flower]
+  - type: PointLight
+    enabled: false
+    radius: 2.5
+    energy: 1.5
+    color: "#FFB182"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishClicker
+  name: "training clicker"
+  description: "Use on a tagged collar or its wearer to pair. The wearer controls feedback."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Clicker.rsi
+    state: icon
+  - type: LustWishStudio
+    kind: Clicker
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishInvitation
+  name: "signed invitation"
+  description: "Enter the recipient and message. Signing seals the text and adds your name."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Invitation.rsi
+    state: icon
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Invitation
+  - type: StaticPrice
+    price: 5
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishSleepbag
+  name: "inflatable latex sleep sack"
+  description: "Unfold before wearing. Vent it from the gear panel at any time."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Sleepbag.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Sleepbag.rsi
+  - type: LustWishAccessory
+    slot: bag
+    restrictHands: true
+    restrictLegs: true
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Sleepbag
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishFilterMask
+  name: "aroma mask"
+  description: "Insert a cartridge before wearing. Voice damping and fragrance switch separately."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/FilterMask.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/FilterMask.rsi
+    slots: [MASK]
+  - type: InteractionPanelCoverage
+    covers: [mouth]
+  - type: LustWishAccessory
+    slot: mask
+    inventorySlots: [mask]
+  - type: LustWishStudio
+    kind: FilterMask
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishFilter
+  name: "aroma cartridge"
+  description: "Two minutes of fragrance for an aroma mask."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/FilterMask.rsi
+    state: filter
+  - type: LustWishStudio
+    kind: Filter
+    remaining: 120
+  - type: StaticPrice
+    price: 10
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishLatexJacket
+  name: "latex straitjacket"
+  description: "Restricts both hands and halves movement speed. Stand still for two minutes to remove it yourself."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/LatexJacket.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/LatexJacket.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/LatexJacket.rsi
+    slots: [OUTERCLOTHING]
+  - type: LustWishAccessory
+    slot: outerClothing
+    inventorySlots: [outerClothing]
+    restrictHands: true
+    restrictLegs: true
+    lockable: false
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: LatexJacket
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishCrop
+  name: "whip and riding crop"
+  description: "Choose a shape and force. Use through the gear panel or hold in your mouth."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Crop.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Crop.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/Crop.rsi
+    slots: [MASK]
+  - type: InteractionPanelCoverage
+    covers: [mouth]
+  - type: LustWishAccessory
+    slot: mask
+    inventorySlots: [mask]
+  - type: LustWishStudio
+    kind: Crop
+    variants: [icon, soft, crop, softcrop]
+    labels: [whip, soft-whip, crop, soft-crop]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishPaddle
+  name: "leather paddle"
+  description: "Select a tempo and use through the gear panel."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Paddle.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Paddle.rsi
+  - type: LustWishStudio
+    kind: Paddle
+    variants: [icon, teal]
+    labels: [pink, teal]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishTailPlug
+  name: "decorative tail plug"
+  description: "Choose size and colour. The tail is a removable overlay."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/TailPlug.rsi
+    state: icon
+  - type: LustWishAccessory
+    slot: plug
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: TailPlug
+    variants: [icon, medium, large]
+    labels: [small, medium, large]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishStrap
+  name: "adjustable strap-on"
+  description: "Wear at the waist, then take the linked handle into an empty hand."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Strap.rsi
+    state: icon
+  - type: Clothing
+    sprite: _DeepLagoon/LustWish/Studio/Strap.rsi
+    slots: [BELT]
+  - type: LustWishAccessory
+    slot: belt
+    inventorySlots: [belt]
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Strap
+    variants: [icon, slim, curved]
+    labels: [classic, slim, curved]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishHandle
+  name: "linked handle"
+  description: "Returns to its belt when released."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Strap.rsi
+    state: handle
+  - type: LustWishStudio
+    kind: Handle
+  - type: StaticPrice
+    price: 0
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishDouble
+  name: "double-ended toy"
+  description: "Wear it and invite a nearby partner. Moving apart breaks the link."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Double.rsi
+    state: icon
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Studio/Double.rsi
+  - type: LustWishAccessory
+    slot: double
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Double
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishClips
+  name: "adaptive clips"
+  description: "Fit follows body size. Remove covering clothes before attaching."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Clips.rsi
+    state: icon
+  - type: LustWishAccessory
+    slot: clips
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Clips
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishSynTech
+  name: "SynTech jewellery"
+  description: "Preview a temporary visual scale from 85% to 115%. Remove to restore."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/SynTech.rsi
+    state: icon
+  - type: LustWishAccessory
+    slot: jewel
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: SynTech
+    variants: [icon, choker, collar, wristband, ring]
+    labels: [pendant, choker, collar, wristband, jewel-ring]
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishDaki
+  name: "DeepLagoon body pillow"
+  description: "Customise the cover, tuck away three small keepsakes or hug it."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/Daki.rsi
+    state: icon
+  - type: LustWishPalette
+  - type: LustWishStudio
+    kind: Daki
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishStageDisk
+  name: "wardrobe disk"
+  description: "Stores and swaps your own LustWish costume pieces. Equipment and service uniforms stay in place."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/StageDisk.rsi
+    state: icon
+  - type: LustWishStudio
+    kind: StageDisk
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BoxCardboard
+  id: DLLustWishPortalSet
+  name: "portal underwear kit"
+  description: "A pair of unlinked portal devices with paper instructions."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/PortalHandset.rsi
+    layers:
+    - state: box
+  - type: Storage
+    maxItemSize: Normal
+    grid:
+    - 0,0,4,2
+  - type: StorageFill
+    contents:
+    - id: DLLustWishPortalBriefs
+    - id: DLLustWishPortalHandset
+    - id: DLLustWishPortalManual
+  - type: StaticPrice
+    price: 45
+
+- type: entity
+  parent: Paper
+  id: DLLustWishPortalManual
+  name: "portal device instructions"
+  components:
+  - type: Paper
+    content: dl-studio-portal-manual
+
+- type: entity
+  parent: DLLustWishLatexBriefs
+  id: DLLustWishPortalBriefs
+  name: "portal briefs"
+  description: "Removing these briefs immediately breaks the session."
+  components:
+  - type: LustWishAccessory
+    slot: underwearbottom
+    inventorySlots: [underwearbottom, mask]
+  - type: Clothing
+    slots: [UNDERWEARBOTTOM, MASK]
+    clothingVisuals:
+      underwearbottom:
+      - state: equipped-UNDERWEARBOTTOM
+      mask:
+      - sprite: _DeepLagoon/LustWish/Studio/FilterMask.rsi
+        state: equipped-MASK
+  - type: LustWishStudio
+    kind: PortalBriefs
+  - type: LustWishPortalDevice
+  - type: LustWishPalette
+    color: "#AC70D4"
+  - type: StaticPrice
+    price: 25
+
+- type: entity
+  parent: BaseItem
+  id: DLLustWishPortalHandset
+  name: "portal handset"
+  description: "Ready once linked to worn portal briefs. Toggle vibration in the portal interface."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/PortalHandset.rsi
+    layers:
+    - state: icon
+    - state: sleeve_normal
+      visible: false
+    - state: mouth
+      visible: false
+    - state: anus
+      visible: false
+    - state: icon
+      offset: -0.09375, 0.1875
+      visible: false
+  - type: LustWishStudio
+    kind: PortalHandset
+  - type: LustWishAccessory
+    slot: plug
+  - type: LustWishPortalDevice
+  - type: StaticPrice
+    price: 25

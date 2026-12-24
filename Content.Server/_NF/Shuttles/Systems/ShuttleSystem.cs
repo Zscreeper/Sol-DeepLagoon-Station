@@ -2,6 +2,7 @@
 // Copyright (c) 2024 New Frontiers Contributors
 // See AGPLv3.txt for details.
 using Content.Server._Mono.Shuttles.Components;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server._NF.Station.Components;
 using Content.Server.Shuttles.Components;
 using Content.Shared._NF.Shuttles.Events;
@@ -14,6 +15,7 @@ namespace Content.Server.Shuttles.Systems;
 
 public sealed partial class ShuttleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     private const float SpaceFrictionStrength = 0.0075f;
     private const float DampenDampingStrength = 0.25f;
     private const float AnchorDampingStrength = 2.5f;
@@ -67,11 +69,21 @@ public sealed partial class ShuttleSystem
             !TryComp(transform.GridUid, out PhysicsComponent? physicsComponent) ||
             !TryComp(transform.GridUid, out ShuttleComponent? shuttleComponent))
         {
+            if (args.Mode != InertiaDampeningMode.Query)
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Стабилизация · корабль недоступен");
             return;
         }
 
-        if (SetInertiaDampening(uid, physicsComponent, shuttleComponent, transform, args.Mode) && args.Mode != InertiaDampeningMode.Query)
+        var changed = SetInertiaDampening(uid, physicsComponent, shuttleComponent, transform, args.Mode);
+        if (args.Mode == InertiaDampeningMode.Query)
+            return;
+
+        if (changed)
             component.DampeningMode = args.Mode;
+
+        if (_trace.Enabled)
+            _trace.Record(changed ? TraceKind.Action : TraceKind.Refusal, args.Actor, uid, transform.GridUid,
+                detail: changed ? $"Стабилизация · {args.Mode}" : "Стабилизация · неподвижная конструкция");
     }
 
     private void OnSetMaxShuttleSpeed(EntityUid uid, ShuttleConsoleComponent component, SetMaxShuttleSpeedRequest args)
@@ -82,6 +94,7 @@ public sealed partial class ShuttleSystem
             !TryComp<ShuttleComponent>(xform.GridUid, out var shuttleComponent) ||
             !TryComp<PilotComponent>(args.Actor, out var pilot))
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, xform.GridUid, detail: "Лимит скорости · нет корабля или пилота");
             return;
         }
 
@@ -89,6 +102,9 @@ public sealed partial class ShuttleSystem
         if (maxSpeed is { } speed)
             maxSpeed = Math.Max(speed, 0f);
 
+        if (pilot.SetMaxVelocity != maxSpeed && _trace.Enabled)
+            _trace.Record(TraceKind.Action, args.Actor, uid, xform.GridUid,
+                detail: maxSpeed is { } limit ? $"Лимит скорости · {limit:0.##} м/с" : "Лимит скорости снят");
         pilot.SetMaxVelocity = maxSpeed;
 
         // Refresh the shuttle consoles to update the UI

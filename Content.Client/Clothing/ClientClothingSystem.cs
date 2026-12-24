@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Client.DisplacementMap;
 using Content.Client._DeepLagoon.BodyCustomization;
 using Content.Client.Inventory;
+using Content.Shared._Goobstation.Clothing.Components;
 using Content.Shared.Clothing;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Clothing.EntitySystems;
@@ -116,6 +117,18 @@ public sealed partial class ClientClothingSystem : ClothingSystem
         }
     }
 
+    private bool UsesDigitigradeLayer(HumanoidAppearanceComponent humanoid, string slot)
+    {
+        if (EntityManager.System<Content.Client.Humanoid.HumanoidAppearanceSystem>().UsesPlantigradeClothing(humanoid))
+            return false;
+
+        // A disabled leg override does not imply digitigrade feet. Humans have
+        // only the straight shape. Species without an override use their native maps.
+        if (slot != "socks") return true;
+        var species = _legPrototypes.Index(humanoid.Species);
+        return species.MarkingLegShape || species.PlantigradeSprites != null;
+    }
+
     private void OnGetVisuals(EntityUid uid, ClothingComponent item, GetEquipmentVisualsEvent args)
     {
         if (!TryComp(args.Equipee, out InventoryComponent? inventory))
@@ -124,7 +137,7 @@ public sealed partial class ClientClothingSystem : ClothingSystem
         List<PrototypeLayerData>? layers = null;
 
         if (TryComp<HumanoidAppearanceComponent>(args.Equipee, out var humanoid) &&
-            !EntityManager.System<Content.Client.Humanoid.HumanoidAppearanceSystem>().UsesPlantigradeClothing(humanoid))
+            UsesDigitigradeLayer(humanoid, args.Slot))
             item.ClothingVisuals.TryGetValue($"{args.Slot}-digitigrade", out layers);
 
         // first attempt to get species specific data.
@@ -291,7 +304,7 @@ public sealed partial class ClientClothingSystem : ClothingSystem
 
         var ev = new GetEquipmentVisualsEvent(equipee, slot);
         // Omit every uniform layer, including displacement and body-fit helpers, under a space suit.
-        if (slot != Jumpsuit || !IsUniformHidden(equipee, inventory))
+        if (clothingComponent.BodyFit != ClothingBodyFit.Transparent && (slot != Jumpsuit || !IsUniformHidden(equipee, inventory)))
             RaiseLocalEvent(equipment, ev);
 
         if (ev.Layers.Count == 0)
@@ -328,10 +341,18 @@ public sealed partial class ClientClothingSystem : ClothingSystem
         }
 
         if (plantigrade && slot == "shoes") displacementData = null;
-        if (!plantigrade && clothingComponent.ClothingVisuals.ContainsKey($"{slot}-digitigrade"))
+        if (humanoid != null && clothingComponent.ClothingVisuals.ContainsKey($"{slot}-digitigrade") &&
+            UsesDigitigradeLayer(humanoid, slot))
             displacementData = null;
         if (plantigrade && humanoid != null && _legPrototypes.Index(humanoid.Species).MarkingLegShape)
             displacementData = null;
+
+        Color? dye = null;
+        Color? trim = null;
+        if (TryComp<Content.Shared._DeepLagoon.LustWish.LustWishPaletteComponent>(equipment, out var palette))
+            (dye, trim) = (palette.Color, palette.TrimColor);
+        else if (TryComp<ChameleonClothingComponent>(equipment, out var chameleon) && chameleon.CopiedAppearance is { } copy)
+            (dye, trim) = (copy.PaletteColor, copy.PaletteTrimColor);
 
         // add the new layers
         foreach (var (key, layerData) in ev.Layers)
@@ -340,6 +361,15 @@ public sealed partial class ClientClothingSystem : ClothingSystem
             {
                 Log.Warning($"Duplicate key for clothing visuals: {key}. Are multiple components attempting to modify the same layer? Equipment: {ToPrettyString(equipment)}");
                 continue;
+            }
+
+            // The humanoid's feet are drawn above the uniform. Only the toe section
+            // belongs above bare feet and below shoes. The belt stays under the uniform.
+            if (slot == "socks" && layerData.State?.StartsWith("foot-equipped-", StringComparison.Ordinal) == true &&
+                sprite.LayerMapTryGet("shoes", out var shoes))
+            {
+                slotLayerExists = true;
+                index = shoes - 1;
             }
 
             if (slotLayerExists)
@@ -370,14 +400,13 @@ public sealed partial class ClientClothingSystem : ClothingSystem
             }
 
             sprite.LayerSetData(index, layerData);
-            if (TryComp<Content.Shared._DeepLagoon.LustWish.LustWishPaletteComponent>(equipment, out var palette))
-                sprite.LayerSetColor(index, palette.Color);
-            else if (TryComp<ChameleonClothingComponent>(equipment, out var chameleon) &&
-                     chameleon.CopiedAppearance?.PaletteColor is { } copiedColor)
-                sprite.LayerSetColor(index, copiedColor);
+            // The strap retains its authored color, even on a copied outfit.
+            if (dye is { } color && layerData.State != "strap-equipped-NECK")
+                sprite.LayerSetColor(index, layerData.State?.StartsWith("trim-equipped-", StringComparison.Ordinal) == true
+                    ? trim ?? Color.White : color);
             layer.Offset += slotDef.Offset;
 
-            if (displacementData is not null)
+            if (clothingComponent.AdaptationEnabled && displacementData is not null)
             {
                 //Checking that the state is not tied to the current race. In this case we don't need to use the displacement maps.
                 if (layerData.State is not null && inventory.SpeciesId is not null && layerData.State.EndsWith(inventory.SpeciesId))
@@ -396,8 +425,12 @@ public sealed partial class ClientClothingSystem : ClothingSystem
 
     private bool IsUniformHidden(EntityUid uid, InventoryComponent inventory)
     {
-        return _inventorySystem.TryGetSlotEntity(uid, "outerClothing", out var outer, inventory) &&
-               TryComp<ClothingComponent>(outer, out var clothing) && clothing.HidesUniform;
+        if (!_inventorySystem.TryGetSlotEntity(uid, "outerClothing", out var outer, inventory) ||
+            !TryComp<ClothingComponent>(outer, out var clothing) || !clothing.HidesUniform)
+            return false;
+
+        // An open MOD chestplate has gaps. Its own seal changes before the whole suit finishes.
+        return !TryComp<SealableClothingComponent>(outer, out var plate) || plate.IsSealed;
     }
 
     private void RefreshUniform(EntityUid uid, InventoryComponent? inventory = null)

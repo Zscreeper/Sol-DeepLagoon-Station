@@ -14,8 +14,9 @@ public partial class ChatBox
     private bool _repopulatingWeb;
     private IClientPreferencesManager? _webPreferences;
     private float _emoteRefresh;
-    private string _lastEmoteState = "";
-    private string? _lastWebHistoryPayload;
+    private IReadOnlyList<(string Id, string Name)>? _emoteOptions;
+    private string[] _emotePins = [];
+    private string? _emotePayload;
     private readonly WebChatMessageCache _webPayloads = new();
     private string? _cachedWebSettingsSource;
     private ChatTabsSettings? _cachedWebSettings;
@@ -39,7 +40,7 @@ public partial class ChatBox
             MinHeight = 120
         };
         _webPreferences = IoCManager.Resolve<IClientPreferencesManager>();
-        _webPreferences.OnServerDataLoaded += RestoreWebSettings;
+        _webPreferences.OnServerDataLoaded += LoadWebProfile;
         _webChat.Message += (type, payload) =>
         {
             if (type == "act/compose") { Focus(); return; }
@@ -48,7 +49,8 @@ public partial class ChatBox
                 HandleEmoteShortcut(type, payload);
                 return;
             }
-            if (type != "panel/state_set" || payload.Length > 32768 || _webPreferences.Preferences == null)
+            if (type != "panel/state_set" || _webPreferences.Preferences == null ||
+                !TguiActionData.TryParse(payload, out _, TguiChunkAssembler.MaxSettingsLength))
                 return;
             var settings = ChatTabsSettings.Deserialize(_webPreferences.Preferences.ChatPanelSettings) ?? new();
             if (settings.Tabs.Count == 0)
@@ -60,27 +62,36 @@ public partial class ChatBox
         LayoutContainer.SetAnchorPreset(_webChat, LayoutContainer.LayoutPreset.Wide);
         ChatBody.AddChild(_webChat);
         _webChat.Failed += () => SetChatMode(true, true);
-        _webChat.Resumed += () => PublishWebHistory(force: true);
+        _webChat.Resumed += () =>
+        {
+            PublishEmoteShortcuts(force: true);
+            PublishWebHistory(force: true);
+        };
         Contents.Visible = false;
         // The controller owns history. Do not keep a second, hidden UI history.
         Contents.Clear();
         _webChat.Ready += () =>
         {
             RestoreWebSettings();
-            _lastEmoteState = "";
-            PublishEmoteShortcuts();
             PublishWebHistory(force: true);
         };
     }
 
+    private void LoadWebProfile()
+    {
+        // Discard any transient layout used before the current account was loaded.
+        _cachedWebSettings = null;
+        RestoreWebSettings();
+    }
+
     private void RestoreWebSettings()
     {
-        if (_webChat?.IsReady != true || _webPreferences?.Preferences == null) return;
-        var settings = ChatTabsSettings.Deserialize(_webPreferences.Preferences.ChatPanelSettings);
-        if (!string.IsNullOrEmpty(settings?.WebState))
+        _composer?.Fit();
+        if (_webChat?.IsReady != true) return;
+        var settings = CurrentWebSettings();
+        if (!string.IsNullOrEmpty(settings.WebState))
             _webChat.Send("panel/state", "{\"state\":" + GameWebView.Quote(settings.WebState) + "}");
-        _lastEmoteState = "";
-        PublishEmoteShortcuts();
+        PublishEmoteShortcuts(force: true);
     }
 
     private void UpdateWebEmotes(FrameEventArgs args)
@@ -112,30 +123,37 @@ public partial class ChatBox
         var settings = CurrentWebSettings();
         if (!settings.PinnedEmotes.Remove(id))
         {
-            if (settings.PinnedEmotes.Count >= 24 || !emotes.Available().Any(emote => emote.ID == id)) return;
+            if (settings.PinnedEmotes.Count >= 24 || !emotes.CanPlay(id)) return;
             settings.PinnedEmotes.Add(id);
         }
         _webPreferences.UpdateChatPanelSettings(settings.Serialize());
         PublishEmoteShortcuts();
     }
 
-    private void PublishEmoteShortcuts()
+    private void PublishEmoteShortcuts(bool force = false)
     {
         if (_webChat?.IsReady != true) return;
-        var available = _entManager.System<EmoteShortcutSystem>().Available();
-        var settings = CurrentWebSettings();
-        var json = "{\"available\":[" + string.Join(',', available.Select(emote =>
-            "{\"id\":" + GameWebView.Quote(emote.ID) + ",\"name\":" + GameWebView.Quote(Loc.GetString(emote.Name)) + "}")) +
-            "],\"pinned\":[" + string.Join(',', settings.PinnedEmotes.Select(GameWebView.Quote)) + "]}";
-        if (json == _lastEmoteState) return;
-        _lastEmoteState = json;
-        _webChat.Send("deeplagoon/emotes", json);
+        var available = _entManager.System<EmoteShortcutSystem>().DisplayOptions();
+        var pinned = CurrentWebSettings().PinnedEmotes;
+        if (!ReferenceEquals(_emoteOptions, available) || !_emotePins.SequenceEqual(pinned))
+        {
+            var json = "{\"available\":[" + string.Join(',', available.Select(emote =>
+                "{\"id\":" + GameWebView.Quote(emote.Id) + ",\"name\":" + GameWebView.Quote(emote.Name) + "}")) +
+                "],\"pinned\":[" + string.Join(',', pinned.Select(GameWebView.Quote)) + "]}";
+            _emoteOptions = available;
+            _emotePins = pinned.ToArray();
+            force |= !string.Equals(_emotePayload, json, StringComparison.Ordinal);
+            _emotePayload = json;
+        }
+
+        if (force && _emotePayload != null)
+            _webChat.Send("deeplagoon/emotes", _emotePayload);
     }
 
     private void DisposeWebSettings()
     {
         if (_webPreferences != null)
-            _webPreferences.OnServerDataLoaded -= RestoreWebSettings;
+            _webPreferences.OnServerDataLoaded -= LoadWebProfile;
     }
 
     private void PushWebMessage(ChatMessage message)
@@ -143,7 +161,7 @@ public partial class ChatBox
         if (_useVanillaChat || _webChat?.IsReady != true || _repopulatingWeb || message.HideChat)
             return;
         _webChat.Send("chat/message", _webPayloads.GetPayload(message));
-        _lastWebHistoryPayload = null;
+        _webPayloads.InvalidateHistory();
     }
 
     private void PublishWebHistory(bool force = false)
@@ -153,10 +171,8 @@ public partial class ChatBox
         for (var i = _controller.History.Count - 1; i >= 0 && messages.Count < 2500; i--)
             if (!_controller.History[i].Msg.HideChat) messages.Add(_controller.History[i].Msg);
         messages.Reverse();
-        _webPayloads.Retain(messages);
-        var payload = "[" + string.Join(',', messages.Select(_webPayloads.GetPayload)) + "]";
-        if (!force && payload == _lastWebHistoryPayload) return;
-        _lastWebHistoryPayload = payload;
+        var payload = _webPayloads.HistoryUpdate(messages, force);
+        if (payload == null) return;
         // Replace messages in the existing document. Reloading it flashes the
         // lobby panel, restarts CEF work and loses open menus/drafts.
         _webChat.Send("chat/replace", payload);

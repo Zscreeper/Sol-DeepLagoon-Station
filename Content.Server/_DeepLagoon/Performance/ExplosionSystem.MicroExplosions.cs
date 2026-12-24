@@ -1,5 +1,6 @@
 // Adapted from Lua-Frontier/Monolith-DS (a51b8f502a4b4fc7a949eb97a5bbb3f9e9dcdce3).
 using Content.Shared._DeepLagoon.Performance;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Shared.Explosion;
 using Content.Shared.Tiles;
 using Robust.Shared.Map;
@@ -24,10 +25,10 @@ public sealed partial class ExplosionSystem
 
     private readonly record struct MicroExplosion(EntityCoordinates Epicenter, ExplosionPrototype Proto,
         float TotalIntensity, float MaxTileIntensity, float TileBreakScale, int MaxTileBreak,
-        bool CanCreateVacuum, EntityUid? Cause, float DamageMultiplier);
+        bool CanCreateVacuum, EntityUid? Cause, float DamageMultiplier, CombatTraceSystem.Blast Trace);
 
     private bool TryQueueMicroExplosion(EntityCoordinates epicenter, string typeId, float totalIntensity,
-        float slope, float maxTileIntensity, float tileBreakScale, int maxTileBreak, bool canCreateVacuum, EntityUid? cause, float damageMultiplier)
+        float slope, float maxTileIntensity, float tileBreakScale, int maxTileBreak, bool canCreateVacuum, EntityUid? cause, float damageMultiplier, EntityUid? user)
     {
         if (!_cfg.GetCVar(MonolithPerformanceCVars.MicroExplosions) || _microQueue.Count >= MicroMaxBacklog
             || !float.IsFinite(totalIntensity) || !float.IsFinite(maxTileIntensity) || !float.IsFinite(slope)
@@ -38,7 +39,7 @@ public sealed partial class ExplosionSystem
             || !_prototypeManager.TryIndex<ExplosionPrototype>(typeId, out var type))
             return false;
         _microQueue.Enqueue(new MicroExplosion(epicenter, type, totalIntensity, maxTileIntensity,
-            tileBreakScale, maxTileBreak, canCreateVacuum, cause, damageMultiplier));
+            tileBreakScale, maxTileBreak, canCreateVacuum, cause, damageMultiplier, _combatTrace.QueueBlast(cause, user)));
         return true;
     }
 
@@ -62,6 +63,7 @@ public sealed partial class ExplosionSystem
         var mapPos = _transformSystem.ToMapCoordinates(micro.Epicenter);
         if (!_map.MapExists(mapPos.MapId))
             return;
+        _combatTrace.Detonated(micro.Trace, micro.Cause, mapPos, micro.Proto.ID, micro.TotalIntensity);
         var center = _map.LocalToTile(gridUid, grid, micro.Epicenter);
         var centerExists = _map.TryGetTileRef(gridUid, grid, center, out var centerRef) && !centerRef.Tile.IsEmpty;
         var centerIntensity = centerExists ? MathF.Min(micro.MaxTileIntensity, micro.TotalIntensity) : 0f;
@@ -83,7 +85,7 @@ public sealed partial class ExplosionSystem
             var throwForce = micro.Proto.ThrowEntitiesOnExplosion ? 10 * MathF.Sqrt(intensity) : 0f;
             var canDamageFloor = ExplodeTile(lookup, (gridUid, grid), tile, throwForce, damage, mapPos,
                 _microProcessed, micro.Proto.ID, micro.Proto.FireStacks, micro.Proto.Temperature,
-                intensity, micro.Cause, ref _remainingItemThrowsThisTick);
+                intensity, micro.Cause, micro.Trace, ref _remainingItemThrowsThisTick);
             if (canDamageFloor)
                 DamageFloorTile(tileRef, intensity * micro.TileBreakScale, micro.MaxTileBreak, micro.CanCreateVacuum, _microTiles, micro.Proto);
         }

@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.DeviceNetwork;
 using Content.Server.DeviceNetwork.Systems;
@@ -14,6 +15,7 @@ namespace Content.Server.SurveillanceCamera;
 
 public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private SurveillanceCameraSystem _surveillanceCameras = default!;
     [Dependency] private UserInterfaceSystem _userInterface = default!;
     [Dependency] private DeviceNetworkSystem _deviceNetworkSystem = default!;
@@ -95,7 +97,10 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
     {
         if (args.Actor is { Valid: true } actor && !Deleted(actor))
         {
+            var before = component.ActiveSubnet;
             SetActiveSubnet(uid, args.Subnet, component);
+            if (component.ActiveSubnet != before)
+                _trace.Record(TraceKind.Action, actor, uid, detail: "Монитор · выбрана другая подсеть");
         }
     }
 
@@ -118,6 +123,13 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
                         TrySwitchCameraByUid(uid, args.Sender, component);
                     }
 
+                    if (component.SwitchRequestedBy is { } actor)
+                    {
+                        var switched = component.NextCameraAddress == args.SenderAddress && component.ActiveCamera == args.Sender;
+                        _trace.Record(switched ? TraceKind.Action : TraceKind.Refusal, actor, uid, switched ? args.Sender : null,
+                            detail: switched ? "Монитор · камера подключена" : "Монитор · подтверждение не совпало", link: component.SwitchTrace);
+                        component.SwitchRequestedBy = null;
+                    }
                     component.NextCameraAddress = null;
                     break;
                 case SurveillanceCameraSystem.CameraHeartbeatMessage:
@@ -185,21 +197,31 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
         // there would be a null check here, but honestly
         // whichever one is the "latest" switch message gets to
         // do the switch
-        TrySwitchCameraByAddress(uid, message.Address, component);
+        TrySwitchCameraByAddress(uid, message.Address, message.Actor, component);
     }
 
     private void OnPowerChanged(EntityUid uid, SurveillanceCameraMonitorComponent component, ref PowerChangedEvent args)
     {
         if (!args.Powered)
         {
+            StopSwitch(uid, component, "Монитор · нет питания");
             RemoveActiveCamera(uid, component);
             component.NextCameraAddress = null;
             component.ActiveSubnet = string.Empty;
         }
     }
 
+    private void StopSwitch(EntityUid uid, SurveillanceCameraMonitorComponent component, string reason)
+    {
+        if (component.SwitchRequestedBy is not { } actor)
+            return;
+        _trace.Record(TraceKind.Refusal, actor, uid, detail: reason, link: component.SwitchTrace);
+        component.SwitchRequestedBy = null;
+    }
+
     private void OnShutdown(EntityUid uid, SurveillanceCameraMonitorComponent component, ComponentShutdown args)
     {
+        StopSwitch(uid, component, "Монитор отключён");
         RemoveActiveCamera(uid, component);
     }
 
@@ -426,13 +448,14 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
         UpdateUserInterface(uid, monitor);
     }
 
-    private void TrySwitchCameraByAddress(EntityUid uid, string address,
+    private void TrySwitchCameraByAddress(EntityUid uid, string address, EntityUid actor,
         SurveillanceCameraMonitorComponent? monitor = null)
     {
         if (!Resolve(uid, ref monitor)
             || string.IsNullOrEmpty(monitor.ActiveSubnet)
             || !monitor.KnownSubnets.TryGetValue(monitor.ActiveSubnet, out var subnetAddress))
         {
+            _trace.Record(TraceKind.Refusal, actor, uid, detail: "Монитор · подсеть не найдена");
             return;
         }
 
@@ -442,6 +465,13 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
             {SurveillanceCameraSystem.CameraAddressData, address}
         };
 
+        StopSwitch(uid, monitor, "Монитор · выбран другой запрос");
+        if (_trace.Enabled)
+        {
+            monitor.SwitchRequestedBy = actor;
+            monitor.SwitchTrace = _trace.NewLink();
+            _trace.Record(TraceKind.Order, actor, uid, detail: "Монитор · подключение к камере", link: monitor.SwitchTrace);
+        }
         monitor.NextCameraAddress = address;
         _deviceNetworkSystem.QueuePacket(uid, subnetAddress, payload);
     }

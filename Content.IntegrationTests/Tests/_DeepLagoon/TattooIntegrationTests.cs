@@ -244,8 +244,8 @@ public sealed class TattooIntegrationTests
                     sprite.LayerMapTryGet(HumanoidVisualLayers.LHand, out var hand);
                     sprite.LayerMapTryGet("gloves", out var gloves);
                     Assert.That(hand, Is.LessThan(gloves));
-                    if (mode == 2) Assert.That(hand, Is.GreaterThan(anatomy.LastLayerIndex(uid, sprite)));
-                    else { sprite.LayerMapTryGet("jumpsuit", out var uniform); Assert.That(hand, Is.GreaterThan(uniform)); }
+                    Assert.That(gloves, Is.LessThan(sprite.LayerMapGet("dl-body/breasts/FRONT")),
+                        "The visible bust must stay in front of hands and gloves in both modes.");
                     var count = sprite.AllLayers.Count();
                     appearance.LoadProfile(uid, profile);
                     CheckInk(mode);

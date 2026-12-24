@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/icons/obj/items_and_weapons.dmi (state 'lipstick_crocin'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | open: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/icons/obj/items_and_weapons.dmi (state 'lipstick_crocin_uncap'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "open"
+    }
+  ]
+}

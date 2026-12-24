@@ -1,0 +1,101 @@
+- type: reagent
+  id: DLIbuprofen
+  name: dl-reagent-name-ibuprofen
+  group: Medicine
+  desc: dl-reagent-desc-ibuprofen
+  physicalDesc: reagent-physical-desc-opaque
+  flavor: medicine
+  color: "#e5cb64"
+  metabolisms:
+    Medicine:
+      metabolismRate: 0.1
+      effects:
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          min: 15
+        damage:
+          types:
+            Poison: 1
+
+- type: reagent
+  id: DLTramadol
+  name: dl-reagent-name-tramadol
+  group: Medicine
+  desc: dl-reagent-desc-tramadol
+  physicalDesc: reagent-physical-desc-opaque
+  flavor: medicine
+  color: "#60b1a4"
+  metabolisms:
+    Medicine:
+      metabolismRate: 0.125
+      effects:
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          min: 10
+        damage:
+          types:
+            Poison: 1.5
+            Asphyxiation: 1
+
+- type: reagent
+  id: DLMorphine
+  name: dl-reagent-name-morphine
+  group: Medicine
+  desc: dl-reagent-desc-morphine
+  physicalDesc: reagent-physical-desc-opaque
+  flavor: medicine
+  color: "#b0a3d8"
+  metabolisms:
+    Medicine:
+      metabolismRate: 0.08
+      effects:
+      # Slow external bleeding only; internal vascular trauma is handled separately.
+      - !type:ModifyBleedAmount
+        conditions:
+        - !type:ReagentThreshold
+          max: 7.99
+        amount: -0.4
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          max: 7.99
+        damage:
+          types:
+            Blunt: -0.15
+            Slash: -0.15
+            Piercing: -0.15
+            Heat: -0.15
+            Cold: -0.15
+            Shock: -0.15
+            Caustic: -0.15
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          min: 8
+        damage:
+          types:
+            Poison: 2
+            Asphyxiation: 3
+
+- type: reagent
+  id: DLOrganex
+  name: dl-reagent-name-organex
+  group: Medicine
+  desc: dl-reagent-desc-organex
+  physicalDesc: reagent-physical-desc-opaque
+  flavor: medicine
+  color: "#49cda2"
+  metabolisms:
+    Medicine:
+      metabolismRate: 0.1
+      effects:
+      - !type:HealthChange
+        conditions:
+        - !type:ReagentThreshold
+          min: 12
+        damage:
+          types:
+            Poison: 2
+            Cellular: 1

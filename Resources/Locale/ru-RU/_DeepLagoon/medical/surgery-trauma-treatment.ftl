@@ -8,3 +8,7 @@ ent-DLSurgeryHealOrgans = Восстановление органов
 ent-DLSurgeryStepHealOrgans = Восстановить повреждённые органы
 ent-DLSurgeryRepairNerves = Восстановление нервов
 ent-DLSurgeryStepRepairNerves = Восстановить повреждённые нервы
+ent-DLSurgeryMendAllBones = Общее восстановление костей
+ent-DLSurgeryStepMendAllBones = Восстановление целостности костей по всему телу
+ent-DLSurgeryHealAllOrgans = Комплексное восстановление органов
+ent-DLSurgeryStepHealAllOrgans = Восстановление повреждённых органов по всему телу

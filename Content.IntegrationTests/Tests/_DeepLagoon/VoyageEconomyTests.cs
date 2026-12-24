@@ -8,6 +8,7 @@ using Content.Shared.Cargo.Components;
 using Robust.Shared.Containers;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -39,18 +40,27 @@ public sealed class VoyageEconomyTests
     private static void Request(VoyageSystem system, ICommonSession session, VoyageRequest request) =>
         typeof(VoyageSystem).GetMethod("OnRequest", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(system, [request, new EntitySessionEventArgs(session)]);
     private static T Field<T>(object system, string name) => (T)system.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(system)!;
-    private static void ForceSurvival(IServerDbManager manager, Guid id)
+    internal static VoyageJob ForceSurvival(IServerDbManager manager, Guid id, bool returnNow = false)
     {
-        // Test-only control of the persisted random draws, with all gameplay settlement paths intact.
+        // Control timing and random draws without bypassing server settlement.
         var backend = Field<ServerDbBase>(manager, "_db");
         var options = Field<Func<DbContextOptions<SqliteServerDbContext>>>(backend, "_options")();
         using var db = new SqliteServerDbContext(options);
         var row = db.LagoonEconomyRecords.Single(r => r.Id == "voyage:job:" + id.ToString("N"));
         var job = JsonSerializer.Deserialize<VoyageJob>(row.Data)!;
-        row.Data = JsonSerializer.Serialize(job with { OutRoll = .999999, BackRoll = .999999 }); db.SaveChanges();
+        job = job with { OutRoll = .999999, BackRoll = .999999 };
+        if (returnNow)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            job = job with { Depart = now - 2000, Arrive = now - 1000, Return = now };
+        }
+        row.Data = JsonSerializer.Serialize(job);
+        db.SaveChanges();
+        return job;
     }
-    [Test]
-    public async Task RealCargoAndFundedBountyAreConsumedOnceWithoutADuplicateFoodBudgetDebit()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RealCargoAndFundedBountyAreConsumedOnceWithoutADuplicateFoodBudgetDebit(bool discount)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true });
         var server = pair.Server; var e = server.EntMan; var map = await pair.CreateTestMap();
@@ -63,6 +73,8 @@ public sealed class VoyageEconomyTests
         VoyageCrewRecord crew = null!; EconomyAccount before = null!; CargoBountyData bounty = default;
         EntityUid[] meals = [];
         var crewId = Guid.NewGuid();
+        var advertisedReward = 0;
+        long paidReward = 0;
         await server.WaitAssertion(() =>
         {
             server.CfgMan.SetCVar(SectorEconomyCVars.Enabled, true);
@@ -84,12 +96,40 @@ public sealed class VoyageEconomyTests
             e.System<SharedUserInterfaceSystem>().OpenUi(console, CargoConsoleUiKey.Bounty, actor);
             var station = e.SpawnEntity(null, map.GridCoords); bounties = e.EnsureComponent<StationCargoBountyDatabaseComponent>(station); bounties.MaxBounties = 0;
             var proto = server.ResolveDependency<IPrototypeManager>().Index<CargoBountyPrototype>("DLEconomyFoodBurger");
-            bounty = new CargoBountyData(proto, 1) with { FundedReward = 4500, FoodAccount = SectorBankAccount.Frontier };
+            bounty = new CargoBountyData(proto, 1) with { FundedReward = 4500, FoodAccount = SectorBankAccount.Frontier, VoyageDestination = "helios" };
             Assert.That(e.System<BankSystem>().TrySectorWithdraw(SectorBankAccount.Frontier, 4500, LedgerEntryType.StationWithdrawalBounty), Is.True);
             bounties.Bounties.Add(bounty);
-            meals = Enumerable.Range(0, 2).Select(_ => e.SpawnEntity("FoodBurgerPlain", map.GridCoords)).ToArray();
+            meals = Enumerable.Range(0, 4).Select(_ => e.SpawnEntity("FoodBurgerPlain", map.GridCoords)).ToArray();
         });
         await PoolManager.WaitUntil(server, () => Field<bool>(system, "_ready"));
+        await server.WaitAssertion(() =>
+        {
+            var published = system.SectorOrderViews().Single(o => o.Name == bounty.Id);
+            var foodStory = VoyageOrderStories.Select(server.ResolveDependency<IPrototypeManager>().Index(bounty.Bounty), bounty.Instance)!;
+            Assert.That(published.Description, Is.EqualTo(Robust.Shared.Localization.Loc.GetString("dl-voyage-story-" + foodStory.Id + "-description")));
+            advertisedReward = published.Reward; Assert.That(advertisedReward, Is.GreaterThan(4500));
+            Assert.That(published.Customer, Is.Not.Null);
+            Assert.That(published.Customer!.Name, Is.Not.Empty);
+            Assert.That(published.Customer.Id, Is.Not.Empty);
+            Assert.That(published.Customer.Id, Is.EqualTo(published.Id));
+            Assert.That(published.Customer.Portrait, Is.EqualTo(VoyageCustomers.Appearance(published.Id, VoyagePortraitCatalog.Load(server.ResolveDependency<Robust.Shared.ContentPack.IResourceManager>())).Portrait));
+            Assert.That(system.SectorOrderViews().Single(o => o.Id == published.Id).Customer, Is.EqualTo(published.Customer),
+                "Refreshing the board must not rename the customer or change the portrait.");
+            var prototype = server.ResolveDependency<IPrototypeManager>().Index<CargoBountyPrototype>("CCBountyPickle");
+            var extra = new CargoBountyData(prototype, 2);
+            bounties.Bounties.Add(extra);
+            var themed = system.SectorOrderViews().Single(o => o.Name == extra.Id);
+            Assert.That(themed.Customer!.Id, Is.Not.EqualTo(published.Customer.Id), "A new order has its own generated customer.");
+            var cookingStory = VoyageOrderStories.Select(prototype, extra.Instance)!;
+            Assert.That(themed.Title, Is.EqualTo(Robust.Shared.Localization.Loc.GetString("dl-voyage-story-" + cookingStory.Id + "-title")));
+            Assert.That(themed.Category, Is.EqualTo("Еда и напитки"));
+            Assert.That(themed.Summary, Is.Not.Empty);
+            Assert.That(themed.Description, Is.Not.EqualTo("Заказ готов!"));
+            Assert.That(themed.Description, Is.EqualTo(Robust.Shared.Localization.Loc.GetString("dl-voyage-story-" + cookingStory.Id + "-description")));
+            Assert.That(system.SectorOrderViews().Single(o => o.Id == themed.Id).Description, Is.EqualTo(themed.Description));
+            Assert.That(themed.Reward, Is.GreaterThanOrEqualTo(prototype.Reward * cookingStory.PricePercent / 100 + 20000));
+            bounties.Bounties.RemoveAll(b => b.Instance == extra.Instance);
+        });
         await server.WaitAssertion(() => Request(system, player, new() { Console = e.GetNetEntity(console), Action = VoyageAction.Hire, Offer = Field<VoyageWorld>(system, "_world").Offers.First(o => o.Type == "cargo" && o.Level == 1).Id, Operation = crewId }));
         await PoolManager.WaitUntil(server, () => !Field<System.Collections.Generic.HashSet<Guid>>(system, "_busy").Contains(player.UserId.UserId));
         await server.WaitAssertion(() =>
@@ -99,6 +139,13 @@ public sealed class VoyageEconomyTests
         });
         async Task Dispatch()
         {
+            await server.WaitAssertion(() =>
+            {
+                var published = system.SectorOrderViews().Single(o => o.Name == bounty.Id);
+                Request(system, player, new() { Console = e.GetNetEntity(console), Action = VoyageAction.ReplyContact,
+                    Order = published.Id, Reply = discount ? VoyageReply.Discount : VoyageReply.Accept, Operation = Guid.NewGuid() });
+            });
+            await PoolManager.WaitUntil(server, () => !Field<System.Collections.Generic.HashSet<Guid>>(system, "_busy").Contains(player.UserId.UserId));
             await Task.Delay(300);
             await server.WaitAssertion(() =>
             {
@@ -115,7 +162,7 @@ public sealed class VoyageEconomyTests
             Assert.That(bounties.Bounties, Has.Count.EqualTo(1));
             Assert.That(meals.All(e.EntityExists), Is.True);
             Assert.That(treasury.Accounts[SectorBankAccount.Frontier].Balance, Is.EqualTo(95500));
-            e.SpawnEntity("FoodBurgerPlain", map.GridCoords); e.SpawnEntity("FoodBurgerPlain", map.GridCoords);
+            for (var foodIndex = 0; foodIndex < 4; foodIndex++) e.SpawnEntity("FoodBurgerPlain", map.GridCoords);
         });
         var funded = bounty;
         await server.WaitAssertion(() =>
@@ -131,7 +178,7 @@ public sealed class VoyageEconomyTests
         {
             Assert.That(Complete(tasks, db.ActiveVoyagesAsync()), Is.Empty);
             Assert.That(bounties.Bounties, Has.Count.EqualTo(1));
-            Assert.That(e.EntityQuery<MetaDataComponent, TransformComponent>().Count(p => p.Item1.EntityPrototype?.ID == "FoodBurgerPlain" && p.Item2.GridUid == map.Grid), Is.EqualTo(4));
+            Assert.That(e.EntityQuery<MetaDataComponent, TransformComponent>().Count(p => p.Item1.EntityPrototype?.ID == "FoodBurgerPlain" && p.Item2.GridUid == map.Grid), Is.EqualTo(8));
             bounties.Bounties.Clear(); bounty = funded; bounties.Bounties.Add(funded);
 #pragma warning disable RA0002
             treasury.Accounts[SectorBankAccount.Frontier].Balance = 95500;
@@ -143,15 +190,23 @@ public sealed class VoyageEconomyTests
         await server.WaitAssertion(() =>
         {
             var job = Complete(tasks, db.ActiveVoyagesAsync()).Single(); ForceSurvival(db, job.Id);
-            Assert.That(job.Reward, Is.EqualTo(4500)); Assert.That(job.Delivered, Is.False); Assert.That(job.Return - job.Arrive, Is.EqualTo(job.Arrive - job.Depart));
+            paidReward = job.Reward; Assert.That(job.Reward, Is.EqualTo(discount ? advertisedReward * 9L / 10 : advertisedReward)); Assert.That(job.Delivered, Is.False); Assert.That(job.Return - job.Arrive, Is.EqualTo(job.Arrive - job.Depart));
+            Assert.That(job.ReputationDiscount, Is.EqualTo(discount));
             Assert.That(bounties.Bounties, Is.Empty);
-            Assert.That(e.EntityQuery<MetaDataComponent, TransformComponent>().Count(p => p.Item1.EntityPrototype?.ID == "FoodBurgerPlain" && p.Item2.GridUid == map.Grid), Is.EqualTo(1));
-            Assert.That(treasury.Accounts[SectorBankAccount.Frontier].Balance, Is.EqualTo(95500), "The meal order was already reserved at publication.");
+            Assert.That(e.EntityQuery<MetaDataComponent, TransformComponent>().Count(p => p.Item1.EntityPrototype?.ID == "FoodBurgerPlain" && p.Item2.GridUid == map.Grid), Is.EqualTo(2));
+            Assert.That(treasury.Accounts[SectorBankAccount.Frontier].Balance, Is.EqualTo(100000 - paidReward), "Only the unused part of the funded reward is returned.");
             Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000));
         });
         var scheduled = (await db.ActiveVoyagesAsync()).Single();
         await Task.Delay((int)Math.Max(1, scheduled.Arrive - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 30));
         await PoolManager.WaitUntil(server, async () => (await db.ActiveVoyagesAsync()).SingleOrDefault()?.Delivered == true);
+        await server.WaitAssertion(() =>
+        {
+            var reputation = Field<System.Collections.Generic.Dictionary<(Guid, int, string), int>>(system, "_planetReputation");
+            Assert.That(reputation.GetValueOrDefault((player.UserId.UserId, before.Profile, scheduled.Destination)), Is.EqualTo(discount ? 5 : 0));
+            Assert.That(reputation.GetValueOrDefault((player.UserId.UserId, before.Profile + 1, scheduled.Destination)), Is.Zero);
+            Assert.That(reputation.GetValueOrDefault((player.UserId.UserId, before.Profile, "nereid")), Is.Zero);
+        });
         await server.WaitAssertion(() => Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000), "Delivery alone must not pay."));
         await server.WaitAssertion(() => Assert.That(e.System<BankSystem>().BeginExchangePayment(player.UserId), Is.True));
         try
@@ -169,13 +224,16 @@ public sealed class VoyageEconomyTests
         await PoolManager.WaitUntil(server, async () => (await db.ActiveVoyagesAsync()).Length == 0);
         await server.WaitAssertion(() =>
         {
-            Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000 + 4500));
+            Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000 + paidReward));
             Assert.That(bounties.History, Has.Count.EqualTo(1));
             var notices = Complete(tasks, db.ReadCharacterNotificationsAsync(player.UserId.UserId, before.Profile, false));
             Assert.That(notices.Select(n => n.Title), Is.EquivalentTo(new[] { "Рейс отправлен", "Рейс достиг цели", "Рейс вернулся" }));
-            Assert.That(notices.Single(n => n.Title == "Рейс вернулся").Amount, Is.EqualTo(4500));
+            Assert.That(notices.Single(n => n.Title == "Рейс вернулся").Amount, Is.EqualTo(paidReward));
+            Assert.That(Field<Dictionary<(Guid User, int Profile, string Planet), int>>(system, "_planetReputation")
+                .GetValueOrDefault((player.UserId.UserId, before.Profile, scheduled.Destination)), Is.EqualTo(discount ? 5 : 0),
+                "The return leg must not grant delivery reputation for a second time.");
         });
-        // A real remote purchase remains virtual until the crew returns, then uses the linked telepad exactly once.
+        // Only an explicit claim releases the returned cargo onto the linked telepad, exactly once.
         await server.WaitAssertion(() =>
         {
             server.CfgMan.SetCVar(RecoveryCVars.Scope, "voyage-import-" + Guid.NewGuid().ToString("N"));
@@ -213,7 +271,7 @@ public sealed class VoyageEconomyTests
         await server.WaitAssertion(() =>
         {
             Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Parcels, Is.Empty);
-            Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000 + 4500 - 2000));
+            Assert.That(Complete(tasks, db.ReadVoyagesAsync(player.UserId.UserId, before.Profile)).Bank, Is.EqualTo(before.Bank - 6000 + paidReward - 2000));
             var crates = e.EntityQuery<MetaDataComponent, TransformComponent>().Where(p => p.Item1.EntityPrototype?.ID == "CrateGenericSteel").ToArray();
             Assert.That(crates.Length, Is.EqualTo(cratesBefore + 2));
             Assert.That(crates.All(p => p.Item2.GridUid == map.Grid && !e.System<SharedContainerSystem>().IsEntityInContainer(p.Item1.Owner)), Is.True,

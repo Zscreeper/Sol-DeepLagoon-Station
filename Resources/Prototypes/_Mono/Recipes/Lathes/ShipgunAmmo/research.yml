@@ -21,7 +21,7 @@
     Steel: 3000
     Plasteel: 4000 # penetrator head
     Plasma: 3000 # ionized plasma gas for heavier weight
-    UraniumFissile: 1000 # payload is nuclear - with economy update should take a special nuclear armament component
+    UraniumFissile: 200 # payload is nuclear - with economy update should take a special nuclear armament component
 
 - type: latheRecipe
   id: ASM220TorpedoHEUniversal
@@ -77,7 +77,8 @@
     Silver: 1000
     Copper: 1600
     Lithium: 1600
-    UraniumFissile: 1000
+    UraniumFissile: 2000
+    Plutonium: 1000
   reagents:
     ChlorineTrifluoride: 20
 

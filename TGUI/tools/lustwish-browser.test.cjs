@@ -5,7 +5,7 @@ const http = require('node:http');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(__dirname, '../..');
 const resources = path.join(repo, 'Resources/Web/DeepLagoon');
-const labels = Object.fromEntries(['interaction_panel.ftl', 'lustwish-equipment.ftl', 'body-customization.ftl', 'bluemoon-physiology.ftl'].flatMap(file =>
+const labels = Object.fromEntries(['interaction_panel.ftl', 'interaction-settings.ftl', 'lustwish-equipment.ftl', 'body-customization.ftl', 'bluemoon-physiology.ftl'].flatMap(file =>
   [...fs.readFileSync(path.join(repo, 'Resources/Locale/ru-RU/_DeepLagoon', file), 'utf8')
     .matchAll(/^dl-interaction-panel-([\w-]+)\s*=\s*(.+)$/gm)].map(m => [m[1], m[2].trim()])));
 (async () => {
@@ -73,7 +73,8 @@ const labels = Object.fromEntries(['interaction_panel.ftl', 'lustwish-equipment.
     await page.getByRole('button',{name:labels['tab-custom'],exact:true}).click();
     assert.equal(await title.inputValue(),'Сохранённый черновик');
     assert.deepEqual(errors,[]);
-    await page.getByRole('button',{name:labels['tab-body'],exact:true}).click();
+    await page.getByRole('button',{name:labels['tab-settings'],exact:true}).click();
+    await page.getByRole('button',{name:labels['settings-body'],exact:true}).click();
     const chance=page.getByRole('slider',{name:labels['moan-chance']});
     const gain=page.getByRole('slider',{name:labels['arousal-multiplier']});
     assert.equal(await chance.inputValue(),'20');

@@ -80,3 +80,50 @@
         reagents:
         - ReagentId: DLCamphor
           Quantity: 30
+
+# The injector schedules sleep on transfer. Metabolism only clears the spent carrier.
+- type: reagent
+  id: DLLustWishSedative
+  name: reagent-name-dl-lustwish-sedative
+  desc: reagent-desc-dl-lustwish-sedative
+  group: Medicine
+  physicalDesc: reagent-physical-desc-translucent
+  flavor: medicine
+  color: '#885BC6'
+  metabolisms:
+    Medicine:
+      metabolismRate: 1
+      effects: []
+
+- type: entity
+  parent: ChemicalMedipen
+  id: DLLustWishSleepInjector
+  name: LustWish sleep injector
+  description: A single-use hypospray. Sleep sets in three seconds after injection and lasts one minute.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Studio/SleepInjector.rsi
+    layers:
+    - state: icon
+      map: ["enum.SolutionContainerLayers.Fill"]
+  - type: Item
+    sprite: Objects/Specific/Medical/hypospray.rsi
+  - type: SolutionContainerVisuals
+    emptySpriteName: icon
+    emptySpriteColor: '#777777'
+    changeColor: true
+  - type: SolutionContainerManager
+    solutions:
+      pen:
+        maxVol: 1
+        reagents:
+        - ReagentId: DLLustWishSedative
+          Quantity: 1
+  - type: Hypospray
+    solutionName: pen
+    transferAmount: 1
+    onlyAffectsMobs: true
+    injectOnly: true
+    preventCombatInjection: true
+    doAfterTime: 0
+  - type: LustWishSleepInjector

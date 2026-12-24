@@ -28,7 +28,11 @@ public sealed class ArtDisplaySystem : EntitySystem
     private void UpdateSprite(EntityUid uid, ArtDisplayComponent c)
     {
         if (!TryComp<SpriteComponent>(uid, out var sprite) || !sprite.LayerMapTryGet(Layer, out var index)) return;
-        if (_textures.TryGetValue(uid, out var old) && old.Png == c.Preview) return;
+        if (_textures.TryGetValue(uid, out var old) && old.Png == c.Preview)
+        {
+            sprite.LayerSetScale(index, c.DrawingSize / ArtLimits.ThumbnailSize);
+            return;
+        }
         if (c.Preview.Length == 0) { Clear(uid); sprite.LayerSetVisible(index, false); return; }
         try
         {

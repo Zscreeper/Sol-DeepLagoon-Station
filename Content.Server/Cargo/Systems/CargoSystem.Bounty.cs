@@ -11,9 +11,9 @@ using Content.Shared.Access.Components;
 using Content.Shared.Cargo;
 using Content.Shared.Cargo.Components;
 using Content.Shared.Cargo.Prototypes;
-using Content.Shared.Coordinates;
 using Content.Shared.Database;
 using Content.Shared.IdentityManagement;
+using Content.Shared.Mech.Components;
 using Content.Shared.NameIdentifier;
 using Content.Shared.Paper;
 using Content.Shared.Stacks;
@@ -21,6 +21,7 @@ using Content.Shared.Whitelist;
 using JetBrains.Annotations;
 using Robust.Server.Containers;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -33,6 +34,7 @@ public sealed partial class CargoSystem
     [Dependency] private NameIdentifierSystem _nameIdentifier = default!;
 
     private static readonly ProtoId<NameIdentifierGroupPrototype> BountyNameIdentifierGroup = "Bounty";
+    private long _nextOverflowBountyIdentifier = 1000;
 
     private EntityQuery<StackComponent> _stackQuery;
     private EntityQuery<ContainerManagerComponent> _containerQuery;
@@ -119,9 +121,16 @@ public sealed partial class CargoSystem
         var msg = new FormattedMessage();
         msg.AddText(Loc.GetString("bounty-manifest-header", ("id", bounty.Id)));
         msg.PushNewline();
+        if (Content.Shared._DeepLagoon.Voyages.VoyageOrderStories.Select(prototype, bounty.Instance) is { } story)
+        {
+            msg.AddText(Loc.GetString("dl-voyage-story-" + story.Id + "-title"));
+            msg.PushNewline();
+            msg.AddText(Loc.GetString("dl-voyage-story-" + story.Id + "-description"));
+            msg.PushNewline();
+        }
         msg.AddText(Loc.GetString("bounty-manifest-list-start"));
         msg.PushNewline();
-        foreach (var entry in prototype.Entries)
+        foreach (var entry in Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(prototype))
         {
             msg.AddMarkupOrThrow($"- {Loc.GetString("bounty-console-manifest-entry",
                 ("amount", entry.Amount),
@@ -161,24 +170,73 @@ public sealed partial class CargoSystem
         args.Handled = true;
 
         component.Calculating = true;
-        args.Price = bountyPrototype.Reward - _pricing.GetPrice(container.Owner);
+        args.Price = EffectiveBountyReward(bounty.Value, bountyPrototype) - _pricing.GetPrice(container.Owner);
         component.Calculating = false;
     }
 
-    internal void NotifyEntitiesSold(HashSet<EntityUid> soldEntities, EntityUid grid)
+    internal sealed record MechDelivery(EntityUid Station, CargoBountyData Order, EntityUid First, EntityUid Second, int Reward);
+
+    private IEnumerable<MechDelivery> MatchMechDeliveries(EntityUid station, HashSet<EntityUid> candidates)
     {
+        var groups = new Dictionary<string, List<EntityUid>>();
+        foreach (var uid in candidates)
+        {
+            if (!TryGetBountyLabel(uid, out _, out var label) || label.AssociatedStationId != station)
+                continue;
+            if (!groups.TryGetValue(label.Id, out var group))
+                groups[label.Id] = group = new();
+            group.Add(uid);
+        }
+
+        foreach (var (id, group) in groups)
+        {
+            if (group.Count != 2 || _economyBounties.Contains((station, id)) ||
+                !TryGetBountyFromId(station, id, out var active) ||
+                !_protoMan.TryIndex(active.Value.Bounty, out var prototype) || !IsMechOrder(prototype) || prototype.Entries.Count != 1)
+                continue;
+
+            var entry = Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(prototype).Single();
+            if (entry.Amount == group.Count && IsValidBountyEntry(group[0], entry) && IsValidBountyEntry(group[1], entry))
+                yield return new(station, active.Value, group[0], group[1], EffectiveBountyReward(active.Value, prototype));
+        }
+    }
+
+    internal void NotifyEntitiesSold(HashSet<EntityUid> soldEntities, EntityUid grid, EntityCoordinates rewardCoordinates,
+        List<MechDelivery>? deliveries = null)
+    {
+        // Sold roots may already be in nullspace escrow. Rewards must use the sale's world location.
+        if (!rewardCoordinates.IsValid(EntityManager) || Transform(rewardCoordinates.EntityId).MapID == MapId.Nullspace)
+            throw new InvalidOperationException("Cargo bounty rewards require a location on a map.");
+
         var marketGoods = new HashSet<EntityUid>();
         foreach (var sold in soldEntities)
         {
-            if (!TryFulfillSoldBounty(sold))
+            if (HasComp<MechComponent>(sold) || !TryFulfillSoldBounty(sold, rewardCoordinates))
                 marketGoods.Add(sold);
         }
+
+        if (deliveries != null)
+        {
+            foreach (var delivery in deliveries)
+            {
+                marketGoods.Remove(delivery.First);
+                marketGoods.Remove(delivery.Second);
+                if (TryGetBountyFromId(delivery.Station, delivery.Order.Id, out var current) &&
+                    current.Value.Instance == delivery.Order.Instance &&
+                    TryRemoveBounty(delivery.Station, current.Value, false))
+                    PaySoldBounty(delivery.Station, delivery.Order, _protoMan.Index(delivery.Order.Bounty), rewardCoordinates);
+            }
+        }
+
+        // The market listener resolves the station from the selling grid.
+        if (TerminatingOrDeleted(grid))
+            return;
 
         var sale = new EntitySoldEvent(marketGoods, grid);
         RaiseLocalEvent(ref sale);
     }
 
-    private bool TryFulfillSoldBounty(EntityUid sold)
+    private bool TryFulfillSoldBounty(EntityUid sold, EntityCoordinates rewardCoordinates)
     {
         if (!TryGetBountyLabel(sold, out _, out var label) ||
             label.AssociatedStationId is not { } station ||
@@ -190,18 +248,23 @@ public sealed partial class CargoSystem
             return false;
         }
 
-        var reward = EffectiveBountyReward(bounty.Value, prototype);
-        var rewardProto = bounty.Value.FundedReward >= 0 ? "SpaceCash" : prototype.RewardProto.Id;
+        PaySoldBounty(station, bounty.Value, prototype, rewardCoordinates);
+        return true;
+    }
+
+    private void PaySoldBounty(EntityUid station, CargoBountyData bounty, CargoBountyPrototype prototype, EntityCoordinates rewardCoordinates)
+    {
+        var reward = EffectiveBountyReward(bounty, prototype);
+        var rewardProto = bounty.FundedReward >= 0 ? "SpaceCash" : prototype.RewardProto.Id;
         if (reward > 0)
         {
-            if (!_economyCreditMode || bounty.Value.FundedReward < 0 && !IsCreditReward(prototype))
-                _stack.SpawnMultiple(rewardProto, reward, sold.ToCoordinates());
-            _procurement.RecordBounty(_procurementPallet, bounty.Value.Bounty.Id, rewardProto, reward);
+            if (!_economyCreditMode || bounty.FundedReward < 0 && !IsCreditReward(prototype))
+                _stack.SpawnMultiple(rewardProto, reward, rewardCoordinates);
+            _procurement.RecordBounty(_procurementPallet, bounty.Bounty.Id, rewardProto, reward);
         }
 
         FillBountyDatabase(station);
-        _adminLogger.Add(LogType.Action, LogImpact.Low, $"Bounty \"{bounty.Value.Bounty}\" (id:{bounty.Value.Id}) was fulfilled");
-        return true;
+        _adminLogger.Add(LogType.Action, LogImpact.Low, $"Bounty \"{bounty.Bounty}\" (id:{bounty.Id}) was fulfilled");
     }
 
     private bool TryGetBountyLabel(EntityUid uid,
@@ -253,6 +316,9 @@ public sealed partial class CargoSystem
         if (!Resolve(entity, ref entity.Comp))
             return;
 
+        if (_economySales.Values.Any(job => job.Deliveries?.Any(d => d.Station == entity.Owner) == true))
+            return;
+
         foreach (var pending in entity.Comp.Bounties)
             if (pending.FundedReward >= 0) EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>().RefundFood(pending.FoodAccount, pending.FundedReward);
         entity.Comp.Bounties.Clear();
@@ -296,7 +362,7 @@ public sealed partial class CargoSystem
             return false;
         }
 
-        return IsBountyComplete(container, proto.Entries, out bountyEntities);
+        return IsBountyComplete(container, Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(proto), out bountyEntities);
     }
 
     public bool IsBountyComplete(EntityUid container, string id)
@@ -304,12 +370,12 @@ public sealed partial class CargoSystem
         if (!_protoMan.TryIndex<CargoBountyPrototype>(id, out var proto))
             return false;
 
-        return IsBountyComplete(container, proto.Entries);
+        return IsBountyComplete(container, Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(proto));
     }
 
     public bool IsBountyComplete(EntityUid container, CargoBountyPrototype prototype)
     {
-        return IsBountyComplete(container, prototype.Entries);
+        return IsBountyComplete(container, Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Entries(prototype));
     }
 
     public bool IsBountyComplete(EntityUid container, IEnumerable<CargoBountyItemEntry> entries)
@@ -328,6 +394,11 @@ public sealed partial class CargoSystem
     /// <returns>true if <paramref name="entity"/> is a valid item for the bounty entry, otherwise false</returns>
     public bool IsValidBountyEntry(EntityUid entity, CargoBountyItemEntry entry)
     {
+        if (entry.RequiredPrototype is { } required && MetaData(entity).EntityPrototype?.ID != required.Id)
+            return false;
+        if (entry.MinimumResearchPoints > 0 &&
+            (!TryComp<Content.Server.Research.Disk.ResearchDiskComponent>(entity, out var researchDisk) || researchDisk.Points < entry.MinimumResearchPoints))
+            return false;
         if (!_whitelist.IsValid(entry.Whitelist, entity))
             return false;
 
@@ -336,6 +407,16 @@ public sealed partial class CargoSystem
 
         if (entry.MinimumFoodNutrients > 0 && !HasMealNutrients(entity, entry.MinimumFoodNutrients))
             return false;
+        if (entry.RequiredStack is { } requiredStack && (!TryComp<StackComponent>(entity, out var stack) || stack.StackTypeId != requiredStack))
+            return false;
+        if (entry.RequiredGas is { } gas)
+        {
+            if (!TryComp<Content.Shared.Atmos.Components.GasTankComponent>(entity, out var tank)) return false;
+            var moles = tank.Air.GetMoles(gas);
+            var total = tank.Air.TotalMoles;
+            if (!float.IsFinite(moles) || !float.IsFinite(total) || total <= 0 || moles < entry.MinimumGasMoles || moles / total < entry.MinimumGasPurity)
+                return false;
+        }
         return true;
     }
 
@@ -394,7 +475,7 @@ public sealed partial class CargoSystem
         {
             foreach (var ent in container.ContainedEntities)
             {
-                if (_bountyLabelQuery.HasComponent(ent))
+                if (_bountyLabelQuery.HasComponent(ent) || HasComp<MechComponent>(ent))
                     continue;
 
                 var children = GetBountyEntities(ent);
@@ -459,7 +540,7 @@ public sealed partial class CargoSystem
         return TryAddBounty(uid, bounty, component);
     }
 
-    public bool TryAddBounty(EntityUid uid, CargoBountyPrototype bounty, StationCargoBountyDatabaseComponent? component = null)
+    public bool TryAddBounty(EntityUid uid, CargoBountyPrototype bounty, StationCargoBountyDatabaseComponent? component = null, bool deferMealFunding = false)
     {
         if (!Resolve(uid, ref component))
             return false;
@@ -467,25 +548,75 @@ public sealed partial class CargoSystem
         if (component.Bounties.Count >= component.MaxBounties)
             return false;
 
+        var identifiers = BountyIdentifierPool();
+        if (identifiers.Count == 0) return false;
         _nameIdentifier.GenerateUniqueName(uid, BountyNameIdentifierGroup, out var randomVal);
         var newBounty = new CargoBountyData(bounty, randomVal);
-        // This bounty id already exists! Probably because NameIdentifierSystem ran out of ids.
-        if (component.Bounties.Any(b => b.Id == newBounty.Id))
+        var committed = false;
+        var reusable = true;
+        try
         {
-            Log.Error("Failed to add bounty {ID} because another one with the same ID already existed!", newBounty.Id);
-            return false;
+            // A restored station may already contain an ID still present in the global pool.
+            if (component.Bounties.Any(b => b.Id == newBounty.Id))
+            {
+                reusable = false;
+                Log.Error("Failed to add bounty {ID} because another one with the same ID already existed!", newBounty.Id);
+                return false;
+            }
+            if (bounty.FoodProcurement)
+            {
+                var economy = EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>();
+                if (!economy.Enabled) return false;
+                // The sector reserve publishes demand independently of online accrual.
+                // Existing directly funded meal orders retain their reservation/refund contract.
+                if (!deferMealFunding)
+                {
+                    var reward = Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.Price(bounty,
+                        Content.Shared._DeepLagoon.Voyages.VoyageOrderStories.ScaleBaseReward(bounty, newBounty.Instance,
+                            economy.MealReward * (long)bounty.Entries.Sum(e => e.Amount)));
+                    if (reward <= 0 || !economy.TryFundFood(reward, out var payer)) return false;
+                    newBounty = newBounty with { FundedReward = reward, FoodAccount = payer };
+                }
+            }
+            component.Bounties.Add(newBounty);
+            committed = true;
+            _adminLogger.Add(LogType.Action, LogImpact.Low, $"Added bounty \"{bounty.ID}\" (id:{component.TotalBounties}) to station {ToPrettyString(uid)}");
+            component.TotalBounties++;
+            return true;
         }
-        if (bounty.FoodProcurement)
+        finally
         {
-            var economy = EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>();
-            var reward = economy.MealReward * (long)bounty.Entries.Sum(e => e.Amount);
-            if (reward is <= 0 or > int.MaxValue || !economy.TryFundFood(reward, out var payer)) return false;
-            newBounty = newBounty with { FundedReward = (int)reward, FoodAccount = payer };
+            // Funding polls must not exhaust the entire round's IDs without creating any orders.
+            if (!committed && reusable) identifiers.Add(randomVal);
         }
-        component.Bounties.Add(newBounty);
-        _adminLogger.Add(LogType.Action, LogImpact.Low, $"Added bounty \"{bounty.ID}\" (id:{component.TotalBounties}) to station {ToPrettyString(uid)}");
-        component.TotalBounties++;
-        return true;
+    }
+
+    private List<int> BountyIdentifierPool()
+    {
+        if (!_nameIdentifier.CurrentIds.TryGetValue(BountyNameIdentifierGroup, out var identifiers))
+            _nameIdentifier.CurrentIds[BountyNameIdentifierGroup] = identifiers = new();
+        if (identifiers.Count > 0) return identifiers;
+
+        var used = new HashSet<int>();
+        void Remember(string id)
+        {
+            var start = id.Length;
+            while (start > 0 && char.IsDigit(id[start - 1])) start--;
+            if (start < id.Length && int.TryParse(id.AsSpan(start), out var number)) used.Add(number);
+        }
+        var stations = AllEntityQuery<StationCargoBountyDatabaseComponent>();
+        while (stations.MoveNext(out var database))
+        {
+            foreach (var active in database.Bounties) Remember(active.Id);
+            foreach (var previous in database.History) Remember(previous.Id);
+        }
+        // D3 is a minimum width, not a three-digit limit. Preserve globally distinct numeric suffixes.
+        while (identifiers.Count < 1024 && _nextOverflowBountyIdentifier <= int.MaxValue)
+        {
+            var next = (int) _nextOverflowBountyIdentifier++;
+            if (!used.Contains(next)) identifiers.Add(next);
+        }
+        return identifiers;
     }
 
     [PublicAPI]

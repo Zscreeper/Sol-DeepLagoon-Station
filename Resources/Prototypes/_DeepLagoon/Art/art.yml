@@ -167,3 +167,25 @@
     state: frame
   objectType: Item
 
+
+- type: entity
+  parent: DLArtDurableCanvas
+  id: DLLagoonPhotoPrint
+  name: printed photograph
+  description: A small Lagoon OS photograph. It can be displayed in a regular or apartment painting frame.
+  components:
+  - type: ArtPhotoPrint
+  - type: ArtDisplay
+    drawingSize: 13, 13
+  - type: Item
+    size: Small
+
+- type: entity
+  parent: DLArtDurableCanvas
+  id: DLLagoonPhotoPoster
+  name: printed photo poster
+  description: A large Lagoon OS poster. It can be displayed in a regular or apartment painting frame.
+  components:
+  - type: ArtPhotoPrint
+  - type: ArtDisplay
+    drawingSize: 23, 23

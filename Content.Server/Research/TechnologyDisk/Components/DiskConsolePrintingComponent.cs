@@ -4,4 +4,6 @@
 public sealed partial class DiskConsolePrintingComponent : Component
 {
     public TimeSpan FinishTime;
+    internal EntityUid? RequestedBy;
+    internal long TraceLink;
 }

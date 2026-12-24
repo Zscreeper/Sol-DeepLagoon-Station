@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: TauCetiStation/TauCetiClassic contributors, https://github.com/TauCetiStation/TauCetiClassic/blob/6f27f23b2f066b2bcfabc97ce47a888218501bb7/icons/obj/items.dmi (state \u0027pain_hypo\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    }
+  ],
+  "provenance": [
+    {
+      "name": "icon",
+      "ss13": "TauCetiStation/TauCetiClassic",
+      "commit": "6f27f23b2f066b2bcfabc97ce47a888218501bb7",
+      "path": "icons/obj/items.dmi",
+      "state": "pain_hypo",
+      "author": "TauCetiStation/TauCetiClassic contributors",
+      "url": "https://github.com/TauCetiStation/TauCetiClassic/blob/6f27f23b2f066b2bcfabc97ce47a888218501bb7/icons/obj/items.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/TauCetiStation/TauCetiClassic/blob/6f27f23b2f066b2bcfabc97ce47a888218501bb7/README.md",
+      "sha256": "BFC1CF83CBAFB059BC709718F58DE791A11C5362704CD1E268D79A1D7BA6BAD2",
+      "offset": 262,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    }
+  ]
+}

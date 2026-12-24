@@ -1,0 +1,17 @@
+- type: entity
+  parent: PaymentTerminal
+  id: PaymentTerminalReserved
+  name: hotel payment terminal
+  description: Accepts spessos for the shared hotel treasury. Staff can issue invoices with their hotel ID.
+  components:
+  - type: PaymentTerminal
+    hotel: Staff
+
+- type: entity
+  parent: PaymentTerminalReserved
+  id: PaymentTerminalReservedManager
+  name: hotel manager's payment terminal
+  description: Accepts hotel payments. The manager can check the treasury and withdraw cash with their own ID.
+  components:
+  - type: PaymentTerminal
+    hotel: Manager

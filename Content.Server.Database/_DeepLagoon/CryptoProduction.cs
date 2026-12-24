@@ -15,7 +15,7 @@ public sealed class CryptoProduction
     public decimal Available => Credits / 3600000m;
     public long Produced { get; set; }
     public decimal Burned { get; set; }
-    public int HourlyRate => checked(100 * (Level + 1));
+    public int HourlyRate => checked(50 * (Level + 1));
 
     public void Sample(decimal average, decimal anchor, long now, long hold = 1800000)
     {

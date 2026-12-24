@@ -8,6 +8,8 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface; // Goob - grabbed wizden PR #35087; if proper version of that gets merged remove these comments and code
 using Content.Client.UserInterface.Controls; // Goob - grabbed wizden PR #35087
 using Content.Shared.Mech.Components;
+using Content.Shared.Bed.Sleep;
+using Content.Shared.Mobs.Systems;
 
 namespace Content.Client.Movement.Systems;
 
@@ -19,6 +21,7 @@ public sealed partial class EyeCursorOffsetSystem : EntitySystem
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private IClyde _clyde = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
 
     // This value is here to make sure the user doesn't have to move their mouse
     // all the way out to the edge of the screen to get the full offset.
@@ -53,8 +56,8 @@ public sealed partial class EyeCursorOffsetSystem : EntitySystem
                 offset.TargetPosition = Vector2.Zero;
             }
 
-            return null;
-        }
+    return null;
+}
         // <Goob - wizden PR #35087>
         // We need the main viewport where the game content is displayed, as certain UI layouts (e.g. Separated Chat)
         // can make it a different size to the game window.

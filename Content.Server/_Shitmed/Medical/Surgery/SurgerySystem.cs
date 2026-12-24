@@ -1,3 +1,5 @@
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using Content.Server.Atmos.Rotting;
 using Content.Server.Body.Systems;
 using Content.Server.Chat.Systems;
@@ -14,6 +16,10 @@ using Content.Shared.Body.Organ;
 using Content.Shared.Body.Part;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.FixedPoint;
+using Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Eye.Blinding.Systems;
 using Content.Shared.Interaction;
@@ -32,10 +38,13 @@ namespace Content.Server._Shitmed.Medical.Surgery;
 
 public sealed partial class SurgerySystem : SharedSurgerySystem
 {
+    [Dependency] private ISharedAdminLogManager _adminLogs = default!;
     [Dependency] private BodySystem _body = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private IConfigurationManager _config = default!;
     [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private WoundSystem _wounds = default!;
+    [Dependency] private TraumaSystem _traumas = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
@@ -50,6 +59,7 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
 
         SubscribeLocalEvent<SurgeryToolComponent, GetVerbsEvent<UtilityVerb>>(OnUtilityVerb);
         SubscribeLocalEvent<SurgeryTargetComponent, SurgeryStepDamageEvent>(OnSurgeryStepDamage);
+        SubscribeLocalEvent<SurgeryTargetComponent, BoundUIOpenedEvent>(OnSurgeryOpened);
         // You might be wondering "why aren't we using StepEvent for these two?" reason being that StepEvent fires off regardless of success on the previous functions
         // so this would heal entities even if you had a used or incorrect organ.
         SubscribeLocalEvent<SurgerySpecialDamageChangeEffectComponent, SurgeryStepDamageChangeEvent>(OnSurgerySpecialDamageChange);
@@ -58,6 +68,12 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
         SubscribeLocalEvent<SurgeryStepSpawnEffectComponent, SurgeryStepEvent>(OnStepSpawnComplete);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         LoadPrototypes();
+    }
+
+    private void OnSurgeryOpened(Entity<SurgeryTargetComponent> target, ref BoundUIOpenedEvent args)
+    {
+        if (args.UiKey is SurgeryUIKey.Key)
+            RefreshUI(target.Owner);
     }
 
     protected override void RefreshUI(EntityUid body)
@@ -118,8 +134,10 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
             return;
         }
 
-        _ui.OpenUi(target, SurgeryUIKey.Key, user);
-        RefreshUI(target);
+        if (_ui.IsUiOpen(target, SurgeryUIKey.Key, user))
+            RefreshUI(target);
+        else
+            _ui.OpenUi(target, SurgeryUIKey.Key, user);
     }
 
     private void OnUtilityVerb(Entity<SurgeryToolComponent> ent, ref GetVerbsEvent<UtilityVerb> args)
@@ -144,8 +162,132 @@ public sealed partial class SurgerySystem : SharedSurgerySystem
         args.Verbs.Add(verb);
     }
 
-    private void OnSurgeryStepDamage(Entity<SurgeryTargetComponent> ent, ref SurgeryStepDamageEvent args) =>
-        SetDamage(args.Body, args.Damage, args.PartMultiplier, args.User, args.Part);
+    private void OnSurgeryStepDamage(Entity<SurgeryTargetComponent> ent, ref SurgeryStepDamageEvent args)
+    {
+        if (!args.RepairTissue)
+        {
+            SetDamage(args.Body, args.Damage, args.PartMultiplier, args.User, args.Part);
+            return;
+        }
+
+        if (!TryComp<BodyPartComponent>(args.Part, out var part) || part.Body != args.Body)
+            return;
+
+        const DamageableSystem.DamageOriginFlag treatment = DamageableSystem.DamageOriginFlag.SurgicalTissueRepair;
+        var repair = _damageable.ApplyUniversalAllModifiers(args.Damage * args.PartMultiplier);
+        _traumas.PruneObsoleteTraumas(args.Part);
+        var ordinaryRequest = _damageable.ApplyUniversalAllModifiers(new DamageSpecifier(args.Damage));
+
+        if (!TryComp<DamageableComponent>(args.Body, out var bodyDamage))
+            return;
+
+        foreach (var (type, requested) in repair.DamageDict)
+        {
+            if (requested >= 0)
+                continue;
+
+            var (rawBefore, woundsBefore) = _wounds.GetTissueDamage(args.Part, type);
+            var before = FixedPoint2.Max(rawBefore, woundsBefore);
+            var bodyBefore = _wounds.GetBodyTissueDamage(args.Body, type);
+            var ordinaryBefore = bodyDamage.Damage.DamageDict.GetValueOrDefault(type);
+
+            // A real wound can only heal as far as its remaining traumas allow.
+            if (woundsBefore > 0)
+            {
+                _wounds.TryHealWoundsOnWoundable(args.Part, -requested, type, out _, ignoreMultipliers: true);
+            }
+
+            var (_, woundsAfter) = _wounds.GetTissueDamage(args.Part, type);
+            var rawHeal = woundsBefore > 0
+                ? rawBefore * Math.Clamp((woundsBefore - woundsAfter).Float() / woundsBefore.Float(), 0f, 1f)
+                : FixedPoint2.Clamp(-requested, FixedPoint2.Zero, rawBefore);
+
+            if (rawHeal > 0)
+            {
+                _damageable.TryChangeDamage(args.Part,
+                    new DamageSpecifier { DamageDict = { [type] = -rawHeal } },
+                    ignoreResistances: true, ignoreGlobalModifiers: true,
+                    canSever: false, originFlag: treatment);
+            }
+
+            var (rawAfter, currentWounds) = _wounds.GetTissueDamage(args.Part, type);
+            var actual = FixedPoint2.Max(FixedPoint2.Zero, before - FixedPoint2.Max(rawAfter, currentWounds));
+
+            // Allocate the existing ordinary damage to the repaired local injury.
+            // An explosion can damage many parts, so summing raw limb damage into HP would double count.
+            var bodyHeal = FixedPoint2.Zero;
+            if (bodyBefore > 0 && actual > 0)
+            {
+                bodyHeal = ordinaryBefore * Math.Clamp(actual.Float() / bodyBefore.Float(), 0f, 1f);
+            }
+            else if (bodyBefore <= 0 && !args.PartOnly && part.PartType == BodyPartType.Torso)
+            {
+                // Preserve treatment for damage without a corresponding local wound.
+                bodyHeal = FixedPoint2.Clamp(-ordinaryRequest.DamageDict.GetValueOrDefault(type),
+                    FixedPoint2.Zero, ordinaryBefore);
+            }
+
+            bodyHeal = FixedPoint2.Clamp(bodyHeal, FixedPoint2.Zero,
+                FixedPoint2.Max(FixedPoint2.Zero, -ordinaryRequest.DamageDict.GetValueOrDefault(type)));
+
+            if (bodyHeal > 0)
+            {
+                _damageable.TryChangeDamage(args.Body,
+                    new DamageSpecifier { DamageDict = { [type] = -bodyHeal } },
+                    ignoreResistances: true, ignoreGlobalModifiers: true,
+                    origin: args.User, canSever: false, originFlag: treatment);
+            }
+        }
+    }
+
+    protected override void LogSurgeryStep(EntityUid step, SurgeryStepEvent args, EntityUid? operatorUid)
+    {
+        // Step handlers may reject an individual effect (e.g. an incompatible organ).
+        // Report the intervention, without claiming the entire procedure succeeded.
+        if (operatorUid is { } user)
+        {
+            _adminLogs.Add(LogType.Surgery, LogImpact.Medium,
+                $"Оператор {ToPrettyString(user):operator} через автодок {ToPrettyString(args.User):machine} применил этап {ToPrettyString(step):step} операции {ToPrettyString(args.Surgery):surgery} к пациенту {ToPrettyString(args.Body):patient}, участок {ToPrettyString(args.Part):part}.");
+            return;
+        }
+
+        _adminLogs.Add(LogType.Surgery, LogImpact.Medium,
+            $"Хирург {ToPrettyString(args.User):surgeon} применил этап {ToPrettyString(step):step} операции {ToPrettyString(args.Surgery):surgery} к пациенту {ToPrettyString(args.Body):patient}, участок {ToPrettyString(args.Part):part}.");
+    }
+
+    protected override void TraceIntegrity(EntityUid step, SurgeryStepEvent args, bool before)
+    {
+        if (!_config.GetCVar(SurgeryCVars.TraceIntegrity))
+            return;
+
+        var stepId = MetaData(step).EntityPrototype?.ID;
+        var stage = before ? "before" : stepId is "SurgeryStepCloseIncision" or "SurgeryStepSealTendWound"
+            ? "after closure" : "after";
+        if (TryComp<SurgeryTendWoundsEffectComponent>(step, out var effect) && effect.WholeBody)
+        {
+            foreach (var (part, _) in _body.GetBodyChildren(args.Body))
+                TracePart(stage, stepId, args.Body, part);
+        }
+        else
+            TracePart(stage, stepId, args.Body, args.Part);
+    }
+
+    private void TracePart(string stage, string? step, EntityUid body, EntityUid part)
+    {
+        if (!_wounds.TryGetPartIntegrity(part, out var current, out var maximum))
+            return;
+
+        var wounds = string.Join(", ", _wounds.GetWoundableWounds(part)
+            .Where(wound => !wound.Comp.IsScar)
+            .Select(wound => $"{wound.Comp.DamageType}={wound.Comp.WoundIntegrityDamage}"));
+        var traumas = _traumas.TryGetWoundableTrauma(part, out var active)
+            ? string.Join(", ", active.Select(trauma => trauma.Comp.TraumaType.Id)) : "none";
+        var severity = CompOrNull<Content.Shared._Shitmed.Medical.Surgery.Wounds.Components.WoundableComponent>(part)
+            ?.WoundableSeverity;
+        Log.Info($"Integrity [{stage}] step={step} body={body} part={part} wounds=[{wounds}] traumas=[{traumas}] "
+            + $"surgery={current}/{maximum}, severity={severity}, incision={HasComp<IncisionOpenComponent>(part)} "
+            + $"analyzer={current}/{maximum}, fraction={current.Float() / maximum.Float():F3}");
+    }
 
     private void OnSurgeryDamageChange(Entity<SurgeryDamageChangeEffectComponent> ent, ref SurgeryStepDamageChangeEvent args)
     {

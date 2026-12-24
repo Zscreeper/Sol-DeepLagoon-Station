@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Access.Systems;
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Systems;
@@ -28,6 +29,7 @@ namespace Content.Server.Telephone;
 
 public sealed partial class TelephoneSystem : SharedTelephoneSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AppearanceSystem _appearanceSystem = default!;
     [Dependency] private InteractionSystem _interaction = default!;
     [Dependency] private IdCardSystem _idCardSystem = default!;
@@ -381,6 +383,8 @@ public sealed partial class TelephoneSystem : SharedTelephoneSystem
             receiver.Comp.StateStartTime = _timing.CurTime;
         }
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Chat, messageSource, source: source.Owner, detail: $"Телефон · {name} · {message}");
         if (name != Name(messageSource))
             _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Telephone message from {ToPrettyString(messageSource):user} as {name} on {source}: {message}");
         else

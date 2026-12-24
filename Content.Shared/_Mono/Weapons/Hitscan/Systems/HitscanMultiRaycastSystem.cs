@@ -6,6 +6,7 @@ using Content.Shared.Database;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
@@ -53,10 +54,11 @@ public sealed partial class HitscanMultiRaycastSystem : EntitySystem
 
             hitCount++;
 
-            if (hitCount > ent.Comp.MaxPierce)
-                break;
-
-            if ((phys.CollisionLayer & (int) ent.Comp.PierceCollisionMask) != 0x0)
+            var stopped = hitCount > ent.Comp.MaxPierce ||
+                          (phys.CollisionLayer & (int) ent.Comp.PierceCollisionMask) != 0x0;
+            var contact = new HitscanContactEvent(result.HitEntity, new MapCoordinates(result.HitPos, mapCords.MapId), !stopped);
+            RaiseLocalEvent(ent, ref contact);
+            if (stopped)
                 break;
 
             _log.Add(LogType.HitScanHit,

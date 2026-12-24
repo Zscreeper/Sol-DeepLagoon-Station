@@ -1,0 +1,19 @@
+.lagoon-room-media {
+  position: absolute;
+  inset: 0;
+  color: #e7f2f8;
+  background: #101d2a;
+  display: grid;
+  padding: .8rem;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: .45rem;
+}
+.room-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
+.room-title h1, .room-collection h2 { margin: 0; font-size: 1.15rem; }
+.room-content { overflow: auto; min-height: 0; }
+.room-content :is([data-site-action=tube-studio], [data-site-action=tube-notifications],
+  [data-site-action=tube-register], [data-site-action=tube-reset]) { display: none; }
+.room-photo { display: grid; place-items: center; margin: .6rem 0; }
+.room-photo img { width: auto; max-width: 100%; max-height: 62vh; }
+.room-photo figcaption { white-space: pre-line; padding: .45rem 0; text-align: center; }
+.room-collection { display: grid; gap: .3rem; padding: .6rem; margin: .4rem 0; border: 1px solid #476575; border-radius: .45rem; }

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Server.Explosion.Components;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
@@ -284,6 +285,7 @@ public sealed partial class ExplosionSystem
         float? temperature,
         float currentIntensity,
         EntityUid? cause,
+        in CombatTraceSystem.Blast trace,
         ref int remainingItemThrows)
     {
         var size = grid.Comp.TileSize;
@@ -307,7 +309,7 @@ public sealed partial class ExplosionSystem
         // process those entities
         foreach (var (uid, xform) in list)
         {
-            ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause, ref remainingItemThrows);
+            ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause, trace, ref remainingItemThrows);
         }
 
         // process anchored entities
@@ -326,7 +328,7 @@ public sealed partial class ExplosionSystem
                 continue;
             }
             // Exodus-End
-            ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause, ref remainingItemThrows);
+            ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause, trace, ref remainingItemThrows);
         }
 
         // heat the atmosphere
@@ -367,7 +369,7 @@ public sealed partial class ExplosionSystem
         if (!tileBlocked)
         {
             foreach (var entity in _subFloorDeferred)
-                ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause, ref remainingItemThrows);
+                ProcessEntity(entity, epicenter, damage, throwForce, id, null, fireStacks, cause, trace, ref remainingItemThrows);
         }
 
         // Next, we get the intersecting entities AGAIN, but purely for throwing. This way, glass shards spawned from
@@ -392,7 +394,7 @@ public sealed partial class ExplosionSystem
         {
             // Here we only throw, no dealing damage. Containers n such might drop their entities after being destroyed, but
             // they should handle their own damage pass-through, with their own damage reduction calculation.
-            ProcessEntity(uid, epicenter, null, throwForce, id, xform, null, cause, ref remainingItemThrows);
+            ProcessEntity(uid, epicenter, null, throwForce, id, xform, null, cause, trace, ref remainingItemThrows);
         }
 
         return !tileBlocked;
@@ -430,6 +432,7 @@ public sealed partial class ExplosionSystem
         string id,
         float? fireStacks,
         EntityUid? cause,
+        in CombatTraceSystem.Blast trace,
         ref int remainingItemThrows)
     {
         var gridBox = Box2.FromDimensions(tile * DefaultTileSize, new Vector2(DefaultTileSize, DefaultTileSize));
@@ -449,7 +452,7 @@ public sealed partial class ExplosionSystem
 
         foreach (var (uid, xform) in state.Item1)
         {
-            ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause, ref remainingItemThrows);
+            ProcessEntity(uid, epicenter, damage, throwForce, id, xform, fireStacks, cause, trace, ref remainingItemThrows);
         }
 
         if (throwForce <= 0)
@@ -466,7 +469,7 @@ public sealed partial class ExplosionSystem
 
         foreach (var (uid, xform) in list)
         {
-            ProcessEntity(uid, epicenter, null, throwForce, id, xform, fireStacks, cause, ref remainingItemThrows);
+            ProcessEntity(uid, epicenter, null, throwForce, id, xform, fireStacks, cause, trace, ref remainingItemThrows);
         }
     }
 
@@ -559,6 +562,7 @@ public sealed partial class ExplosionSystem
         TransformComponent? xform,
         float? fireStacksOnIgnite,
         EntityUid? cause,
+        in CombatTraceSystem.Blast trace,
         ref int remainingItemThrows)
     {
         if (originalDamage != null)
@@ -583,9 +587,12 @@ public sealed partial class ExplosionSystem
 
                 // TODO EXPLOSIONS turn explosions into entities, and pass the the entity in as the damage origin.
                 using var measurement = MeasureConsequence(ConsequencePhase.Damage, entity);
-                _damageableSystem.TryChangeDamage(entity, damage, ignoreResistances: true, ignoreGlobalModifiers: true,
+                using var source = _combatTrace.DamageFrom(trace);
+                var applied = _damageableSystem.TryChangeDamage(entity, damage, ignoreResistances: true, ignoreGlobalModifiers: true,
                 // Mono: Explosion flag for plate protection
                 originFlag: DamageableSystem.DamageOriginFlag.Explosion);
+                if (trace.Id != 0 && applied != null)
+                    _combatTrace.BlastEffect(trace, cause, entity, epicenter, (float) applied.GetTotal(), "урон");
 
             }
         }
@@ -598,6 +605,7 @@ public sealed partial class ExplosionSystem
             {
                 flammable.FireStacks += fireStacksOnIgnite.Value;
                 _flammableSystem.Ignite(uid, uid, flammable);
+                _combatTrace.BlastEffect(trace, cause, uid, epicenter, fireStacksOnIgnite.Value, "огненные стаки");
             }
         }
 
@@ -631,6 +639,8 @@ public sealed partial class ExplosionSystem
                 xform,
                 _projectileQuery,
                 throwForce);
+            if (trace.Id != 0 && HasComp<Content.Shared.Throwing.ThrownItemComponent>(uid))
+                _combatTrace.BlastEffect(trace, cause, uid, epicenter, throwForce, "отброшен");
         }
     }
 
@@ -825,6 +835,7 @@ sealed class Explosion : IDisposable
     public readonly EntityUid VisualEnt;
 
     public readonly EntityUid? Cause;
+    internal CombatTraceSystem.Blast Trace;
 
     /// <summary>
     ///     Initialize a new instance for processing
@@ -1020,6 +1031,7 @@ sealed class Explosion : IDisposable
                     ExplosionType.Temperature,
                     _currentIntensity,
                     Cause,
+                    Trace,
                     ref _remainingItemThrows);
 
                 // If the floor is not blocked by some dense object, damage the floor tiles.
@@ -1040,6 +1052,7 @@ sealed class Explosion : IDisposable
                     ExplosionType.ID,
                     ExplosionType.FireStacks,
                     Cause,
+                    Trace,
                     ref _remainingItemThrows);
             }
 
@@ -1082,4 +1095,5 @@ public sealed class QueuedExplosion
     public int MaxTileBreak;
     public bool CanCreateVacuum;
     public EntityUid? Cause; // The entity that exploded, for logging purposes.
+    internal CombatTraceSystem.Blast Trace;
 }

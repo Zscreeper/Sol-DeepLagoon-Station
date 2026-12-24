@@ -98,6 +98,7 @@
     - ClothingHeadsetMining
     - ClothingBackpackDuffelSalvage
     - ClothingBackpackMessengerSalvage
+    - SpawnDungeonLootClothesCM13
     chance: 1
     offset: 0.0
     rarePrototypes:
@@ -129,6 +130,62 @@
     rarePrototypes:
     - ClothingOuterHardsuitMaximPrototype
     rareChance: 0.05
+
+# CM13 clothing & armor
+- type: entity
+  name: random CM13 clothing & armor
+  id: SpawnDungeonLootClothesCM13
+  parent: MarkerBasePlaceFree
+  suffix: "Dungeon, CM13"
+  components:
+  - type: Sprite
+    layers:
+      - state: green
+        scale: 0.7, 0.7
+      - sprite: _DeepLagoon/Clothing/CM13/Head/helmet.rsi
+        state: icon
+      - sprite: _NF/Markers/general.rsi
+        state: questionmark
+        color: red
+  - type: RandomSpawner
+    # Expedition spawners filter the rare pool by tier before rolling.
+    prototypes:
+    - DLClothingOuterArmoredVest
+    - DLClothingOuterRiot
+    - DLClothingOuterBulletproofVest
+    - DLClothingOuterSecurityArmor
+    - DLClothingHeadBeret
+    - DLClothingHeadBlackCap
+    - DLClothingHeadOfficer
+    chance: 1
+    offset: 0.0
+    rarePrototypes:
+    - DLClothingOuterM3Eod
+    - DLClothingOuterM3B12
+    - DLClothingOuterM3G4
+    - DLClothingOuterM3TankerClassic
+    - DLClothingOuterM3TankerDesert
+    - DLClothingOuterM3TankerJungle
+    - DLClothingOuterM3TankerSnow
+    - DLClothingOuterM3TankerUrban
+    - DLClothingOuterM3Warden
+    - DLClothingOuterM3Standard
+    - DLClothingOuterM3StandardCarrier
+    - DLClothingOuterM3UnM1BodyArmor
+    - DLClothingOuterM35
+    - DLClothingOuterM2Officer
+    - DLClothingOuterMl66a
+    - DLClothingOuterMarsoc
+    - DLClothingOuterPilot
+    - DLClothingOuterPmcHeavy
+    - DLClothingOuterPmcCommando
+    - DLClothingOuterPmcSniper
+    - DLClothingHeadHelmet
+    - DLClothingHeadHeavy
+    - DLClothingHeadCommandoAlt
+    - DLClothingHeadRiot
+    - DLClothingHeadSniper
+    rareChance: 0.10
 
 # Lockers
 - type: entity

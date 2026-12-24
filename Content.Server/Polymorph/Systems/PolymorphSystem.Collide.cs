@@ -30,7 +30,7 @@ public partial class PolymorphSystem
             if (Deleted(data.Ent))
                 continue;
 
-            var ent = PolymorphEntity(data.Ent, data.Polymorph);
+            var ent = PolymorphEntity(data.Ent, data.Polymorph, data.Source, data.Shooter);
             if (ent != null)
                 _audio.PlayPvs(data.Sound, ent.Value);
         }
@@ -46,20 +46,10 @@ public partial class PolymorphSystem
             _whitelistSystem.IsBlacklistPass(component.Blacklist, other))
             return;
 
-        _queuedPolymorphUpdates.Enqueue(new (other, component.Sound, component.Polymorph));
+        var shooter = CompOrNull<ProjectileComponent>(uid)?.Shooter;
+        _queuedPolymorphUpdates.Enqueue(new(other, component.Sound, component.Polymorph, $"столкновение с {ToPrettyString(uid)}", shooter));
     }
 }
 
-public struct PolymorphQueuedData
-{
-    public EntityUid Ent;
-    public SoundSpecifier Sound;
-    public ProtoId<PolymorphPrototype> Polymorph;
-
-    public PolymorphQueuedData(EntityUid ent, SoundSpecifier sound, ProtoId<PolymorphPrototype> polymorph)
-    {
-        Ent = ent;
-        Sound = sound;
-        Polymorph = polymorph;
-    }
-}
+internal readonly record struct PolymorphQueuedData(EntityUid Ent, SoundSpecifier Sound,
+    ProtoId<PolymorphPrototype> Polymorph, string Source, EntityUid? Shooter);

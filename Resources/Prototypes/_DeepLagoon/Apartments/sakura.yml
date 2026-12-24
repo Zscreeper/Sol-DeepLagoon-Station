@@ -1,0 +1,85 @@
+# Display pieces for Sakura. These retain the artwork without machine, weapon or inventory components.
+- type: entity
+  id: DLApartmentQuantumServer
+  parent: BaseStructure
+  name: replica quantum server
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Bitrunning/machines.rsi
+    state: qserver_on
+
+- type: entity
+  id: DLApartmentQuantumConsole
+  parent: BaseStructure
+  name: replica quantum console
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Bitrunning/console.rsi
+    layers:
+    - state: computer
+    - state: bitrunning
+    - state: mining_key
+
+- type: entity
+  id: DLApartmentHoloLadder
+  name: decorative hololadder
+  categories: [HideSpawnMenu]
+  components:
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: _DeepLagoon/Bitrunning/hololadder.rsi
+    state: ladder11
+
+- type: entity
+  id: DLApartmentGunDisplay
+  parent: BaseStructure
+  name: replica rifle display
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _NF/Structures/Furniture/Armory/weapon_rack.rsi
+    layers:
+    - state: base-gun
+      color: "#515e5e"
+    - state: gun-5
+
+- type: entity
+  id: DLApartmentPistolDisplay
+  name: decorative pistol rack
+  categories: [HideSpawnMenu]
+  components:
+  - type: Transform
+    anchored: true
+  - type: WallMount
+    arc: 360
+  - type: Sprite
+    sprite: _NF/Structures/Furniture/Armory/weapon_rack.rsi
+    layers:
+    - state: base-pistol-wall
+      color: "#765428"
+    - state: base-pistol-wall-decal
+      color: "#9a54bf"
+
+- type: entity
+  id: DLApartmentPulsePistol
+  name: replica pulse pistol
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: _Mono/Objects/Weapons/Guns/Battery/pulse_pistol.rsi
+    layers:
+    - state: base
+    - state: mag-unshaded-4
+      shader: unshaded
+
+- type: entity
+  id: DLApartmentGorillaGauntlet
+  name: replica G.O.R.I.L.L.A. gauntlet
+  categories: [HideSpawnMenu]
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Melee/gorilla.rsi
+    state: icon

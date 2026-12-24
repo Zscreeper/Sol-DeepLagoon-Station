@@ -2,7 +2,12 @@ using System.Linq;
 using System.Numerics;
 using Content.Server.Body.Systems;
 using Content.Server.Power.Components;
+using Content.Server.Research.Systems;
 using Content.Shared._DeepLagoon.Medical;
+using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
+using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
 using Content.Shared.Body.Part;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -14,12 +19,96 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Tag;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests._DeepLagoon;
 
 [TestFixture]
 public sealed class OperatingTableSurgeryTests
 {
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task AutodocChoosesWholeBodyBoneRepairOnlyWithResearch(bool researched, bool hasConsole)
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = false });
+        var map = await pair.CreateTestMap();
+        var entities = pair.Server.EntMan;
+        EntityUid machine = default, surgeon = default, patient = default, console = default, server = default;
+        EntityUid[] bones = [];
+        await pair.Server.WaitAssertion(() =>
+        {
+            var machineCoords = map.GridCoords.Offset(Vector2.UnitX);
+            var consoleCoords = map.GridCoords.Offset(Vector2.UnitY);
+            var surgeonCoords = machineCoords.Offset(Vector2.UnitY);
+            var maps = entities.System<SharedMapSystem>();
+            maps.SetTile(map.Grid, map.Grid.Comp, machineCoords, map.Tile.Tile);
+            maps.SetTile(map.Grid, map.Grid.Comp, consoleCoords, map.Tile.Tile);
+            maps.SetTile(map.Grid, map.Grid.Comp, surgeonCoords, map.Tile.Tile);
+            var table = entities.SpawnEntity("OperatingTable", map.GridCoords);
+            machine = entities.SpawnEntity("Autodoc", machineCoords);
+            surgeon = entities.SpawnEntity("MobHuman", surgeonCoords);
+            patient = entities.SpawnEntity("MobHuman", map.GridCoords);
+            entities.GetComponent<ApcPowerReceiverComponent>(machine).NeedsPower = false;
+            Assert.That(entities.System<SharedBuckleSystem>().TryBuckle(patient, patient, table), Is.True);
+
+            if (hasConsole)
+            {
+                console = entities.SpawnEntity("DeepLagoonSurgeryConsole", consoleCoords);
+                entities.GetComponent<ApcPowerReceiverComponent>(console).NeedsPower = false;
+            }
+            server = entities.SpawnEntity("ResearchAndDevelopmentServer", MapCoordinates.Nullspace);
+
+            bones = entities.System<BodySystem>().GetBodyChildrenOfType(patient, BodyPartType.Leg)
+                .Select(leg => entities.GetComponent<WoundableComponent>(leg.Id).Bone!.ContainedEntities.Single())
+                .ToArray();
+            Assert.That(bones, Has.Length.EqualTo(2));
+            foreach (var bone in bones)
+                Assert.That(entities.System<TraumaSystem>().SetBoneIntegrity(bone, 0), Is.True);
+        });
+
+        await pair.Server.WaitRunTicks(30);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var research = entities.System<ResearchSystem>();
+            if (hasConsole)
+                research.RegisterClient(console, server);
+            if (researched)
+                research.AddTechnology(server, "DeepLagoonAdvancedSurgery");
+
+            var key = DeepLagoonAutodocUiKey.Key;
+            var netMachine = entities.GetNetEntity(machine);
+            var ui = entities.System<SharedUserInterfaceSystem>();
+            entities.EventBus.RaiseLocalEvent(machine,
+                new DeepLagoonAutodocRefreshMessage { Actor = surgeon, Entity = netMachine, UiKey = key });
+            Assert.That(ui.TryGetUiState<DeepLagoonAutodocUiState>(machine, key, out var state), Is.True);
+            Assert.That(state.Ready, Is.True);
+            entities.EventBus.RaiseLocalEvent(machine, new DeepLagoonAutodocRunMessage(state.Revision, [], automatic: true)
+                { Actor = surgeon, Entity = netMachine, UiKey = key });
+            Assert.That(ui.TryGetUiState<DeepLagoonAutodocUiState>(machine, key, out state), Is.True);
+            Assert.That(state.Progress, Is.Not.Null);
+            var root = researched && hasConsole ? "DLSurgeryMendAllBones" : "DLSurgeryMendBones";
+            var operation = entities.System<SharedSurgerySystem>().GetSingleton(root)!.Value;
+            Assert.That(state.Progress!.Queue[0], Does.EndWith(entities.GetComponent<MetaDataComponent>(operation).EntityName));
+            Assert.That(state.Progress.Duration.TotalSeconds,
+                Is.EqualTo((researched && hasConsole ? 1.35 : 1.25) * 0.55).Within(0.01));
+            entities.System<TagSystem>().TryAddTag(machine, "InstantDoAfters");
+        });
+
+        await pair.Server.WaitRunTicks(420);
+        await pair.Server.WaitAssertion(() =>
+        {
+            foreach (var bone in bones)
+            {
+                var component = entities.GetComponent<BoneComponent>(bone);
+                Assert.That(component.BoneIntegrity, Is.EqualTo(component.IntegrityCap));
+            }
+
+            entities.DeleteEntity(server);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task FootRemovalAndReattachmentRefreshMovementAndStanding()
     {

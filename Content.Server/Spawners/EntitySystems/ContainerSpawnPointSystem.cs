@@ -1,6 +1,7 @@
 using Content.Server.GameTicking;
 using Content.Server.Spawners.Components;
 using Content.Server.Station.Systems;
+using Content.Shared.Bed.Cryostorage;
 using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Robust.Server.Containers;
@@ -34,8 +35,8 @@ public sealed partial class ContainerSpawnPointSystem : EntitySystem
         if (args.DesiredSpawnPointType is SpawnPointType.Observer or SpawnPointType.LateJoin)
             return;
 
-        // If it's just a spawn pref check if it's for cryo (silly).
-        if (args.HumanoidCharacterProfile?.SpawnPriority != SpawnPriorityPreference.Cryosleep &&
+        if (!args.RequireJobCryosleep &&
+            args.HumanoidCharacterProfile?.SpawnPriority != SpawnPriorityPreference.Cryosleep &&
             (!_proto.TryIndex(args.Job, out var jobProto) || jobProto.JobEntity == null))
         {
             return;
@@ -49,6 +50,8 @@ public sealed partial class ContainerSpawnPointSystem : EntitySystem
             if (args.Station != null && _station.GetOwningStation(uid, xform) != args.Station)
                 continue;
             if (spawnPoint.Job != null && spawnPoint.Job != args.Job)
+                continue;
+            if (args.RequireJobCryosleep && (spawnPoint.Job == null || !HasComp<CryostorageComponent>(uid)))
                 continue;
             if (args.DesiredSpawnPointType == SpawnPointType.Job)
             {

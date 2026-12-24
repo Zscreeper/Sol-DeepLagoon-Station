@@ -66,12 +66,19 @@ public sealed partial class HealthAnalyzerSystem : EntitySystem
         SubscribeLocalEvent<HealthAnalyzerComponent, EntGotInsertedIntoContainerMessage>(OnInsertedIntoContainer);
         SubscribeLocalEvent<HealthAnalyzerComponent, ItemToggledEvent>(OnToggled);
         SubscribeLocalEvent<HealthAnalyzerComponent, DroppedEvent>(OnDropped);
+        SubscribeLocalEvent<HealthAnalyzerComponent, BoundUIOpenedEvent>(OnAnalyzerOpened);
         // Shitmed Change Start
         Subs.BuiEvents<HealthAnalyzerComponent>(HealthAnalyzerUiKey.Key, subs =>
         {
             subs.Event<HealthAnalyzerPartMessage>(OnHealthAnalyzerPartSelected);
         });
         // Shitmed Change End
+    }
+
+    private void OnAnalyzerOpened(Entity<HealthAnalyzerComponent> analyzer, ref BoundUIOpenedEvent args)
+    {
+        if (args.UiKey is HealthAnalyzerUiKey.Key && analyzer.Comp.ScannedEntity is { } patient && !Deleted(patient))
+            UpdateScannedUser(analyzer.Owner, patient, true, analyzer.Comp.CurrentBodyPart);
     }
 
     public override void Update(float frameTime)
@@ -370,9 +377,6 @@ public sealed partial class HealthAnalyzerSystem : EntitySystem
                 }
             }
 
-            if (selectedPart == null && current >= maximum && details.Count == 0)
-                continue;
-
             var name = MetaData(partId).EntityName;
             message.TraumaDiagnostics.Add($"{name}: {current} / {maximum}");
             message.TraumaDiagnosticFractions.Add((float) current / (float) maximum);
@@ -425,24 +429,21 @@ public sealed partial class HealthAnalyzerSystem : EntitySystem
 
     private void AddLocalDamageDiagnostics(WoundSystem wounds, EntityUid part, List<string> details)
     {
-        var localWounds = new Dictionary<string, FixedPoint2>();
+        var localWounds = new HashSet<string>();
         foreach (var (id, wound) in wounds.GetWoundableWounds(part))
         {
             if (wound.IsScar || wound.WoundIntegrityDamage <= 0 || TerminatingOrDeleted(id)
                 || EntityManager.IsQueuedForDeletion(id))
                 continue;
 
-            localWounds[wound.DamageType] = localWounds.GetValueOrDefault(wound.DamageType) + wound.WoundIntegrityDamage;
+            localWounds.Add(wound.DamageType);
         }
-
-        foreach (var (type, severity) in localWounds)
-            details.Add(Loc.GetString("dl-analyzer-wound-damage", ("type", GetDamageName(type)), ("amount", severity.ToString())));
 
         if (!TryComp<DamageableComponent>(part, out var damageable))
             return;
 
         foreach (var (type, amount) in damageable.Damage.DamageDict)
-            if (amount > 0 && !localWounds.ContainsKey(type))
+            if (amount > 0 && !localWounds.Contains(type))
                 details.Add(Loc.GetString("dl-analyzer-local-damage", ("type", GetDamageName(type)), ("amount", amount.ToString())));
     }
 

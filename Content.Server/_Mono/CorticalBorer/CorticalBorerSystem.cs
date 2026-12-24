@@ -98,7 +98,7 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
         foreach (var comp in EntityQuery<CorticalBorerInfestedComponent>())
         {
             if (_timing.CurTime >= comp.ControlTimeEnd)
-                EndControl(comp.Borer);
+                EndControl(comp.Borer, "истекло время контроля");
         }
     }
 
@@ -185,12 +185,17 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
 
         var solution = new Solution();
         solution.AddReagent(chemicalPrototype.Reagent, chemAmount);
+        var dose = solution.Volume.Float();
+        var host = comp.Host.Value;
 
         // add the chemicals to the bloodstream of the host
-        if (!_blood.TryAddToChemicals(comp.Host.Value, solution, bloodstream))
+        if (!_blood.TryAddToChemicals(host, solution, bloodstream))
             return false;
 
         UpdateChems(ent, -((int)chemAmount * chemicalPrototype.Cost));
+        if (dose > 0)
+            _admin.Add(LogType.CorticalBorer, LogImpact.High,
+                $"Червь {ToPrettyString(uid):borer} ввёл носителю {ToPrettyString(host):host} реагент {chemicalPrototype.Reagent:reagent}, доза {dose} ед.");
         return true;
     }
     
@@ -273,7 +278,11 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
 
         if (!_ui.IsUiOpen((ent,uic), HealthAnalyzerUiKey.Key))
             _ui.OpenUi((ent, uic), HealthAnalyzerUiKey.Key, ent);
-        _analyzer.BeginAnalyzingEntity((ent, health), ent.Comp.Host.Value);
+        var host = ent.Comp.Host.Value;
+        _analyzer.BeginAnalyzingEntity((ent, health), host);
+        if (health.ScannedEntity == host && _ui.IsUiOpen((ent, uic), HealthAnalyzerUiKey.Key, ent))
+            _admin.Add(LogType.CorticalBorer, LogImpact.Low,
+                $"Червь {ToPrettyString(ent):borer} открыл анализ крови носителя {ToPrettyString(host):host}.");
     }
 
     public void CloseCheckBlood(Entity<CorticalBorerComponent> ent, UserInterfaceComponent uic)
@@ -308,6 +317,8 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
             HasComp<GhostRoleComponent>(host))
             infestedComp.ControlTimeEnd = _timing.CurTime + comp.ControlDuration;
 
+        var borerInfo = ToPrettyString(worm);
+        var hostInfo = ToPrettyString(host);
         if (_mind.TryGetMind(worm, out var wormMind, out _))
             infestedComp.BorerMindId = wormMind;
 
@@ -357,14 +368,15 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
             infestedComp.OldDefault = collectiveComp.DefaultChannel;
         _collective.AddCollectiveMind(host, channel, true); // also set default
 
-        var str = $"{ToPrettyString(worm)} has taken control over {ToPrettyString(host)}";
+        var str = $"Червь {borerInfo} захватил управление телом {hostInfo}.";
 
         Log.Info(str);
-        _admin.Add(LogType.Mind, LogImpact.High, $"{ToPrettyString(worm)} has taken control over {ToPrettyString(host)}");
+        _admin.Add(LogType.CorticalBorer, LogImpact.High,
+            $"Червь {borerInfo:borer} захватил управление телом {hostInfo:host}.");
         _chat.SendAdminAlert(str);
     }
 
-    public void EndControl(Entity<CorticalBorerComponent> worm)
+    public void EndControl(Entity<CorticalBorerComponent> worm, string reason = "добровольно")
     {
         var (uid, comp) = worm;
 
@@ -378,6 +390,7 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
         if (!comp.ControlingHost)
             return;
 
+        var (borerInfo, hostInfo) = Participants(worm, host);
         comp.ControlingHost = false;
 
         // remove all the actions set to remove
@@ -415,12 +428,14 @@ public sealed partial class CorticalBorerSystem : SharedCorticalBorerSystem
 
         infestedComp.ControlTimeEnd = null;
         _container.CleanContainer(infestedComp.ControlContainer);
+        _admin.Add(LogType.CorticalBorer, LogImpact.High,
+            $"Червь {borerInfo:borer} прекратил управление телом {hostInfo:host}. Причина — {reason:reason}.");
     }
 
     private void OnMindRemoved(Entity<CorticalBorerComponent> ent, ref MindRemovedMessage args)
     {
         if (!ent.Comp.ControlingHost)
-            TryEjectBorer(ent); // No storing them in hosts if you don't have a soul
+            TryEjectBorer(ent, BorerExitReason.MindRemoved); // No storing them in hosts if you don't have a soul
     }
 
     private void OnTemperatureChange(Entity<CorticalBorerComponent> ent, ref ModifyChangedTemperatureEvent args)

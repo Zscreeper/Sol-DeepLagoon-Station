@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Research.Systems;
 using Content.Server.Research.TechnologyDisk.Components;
 using Content.Shared.UserInterface;
@@ -11,6 +12,7 @@ namespace Content.Server.Research.TechnologyDisk.Systems;
 
 public sealed partial class DiskConsoleSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private AudioSystem _audio = default!;
     [Dependency] private ResearchSystem _research = default!;
@@ -38,24 +40,35 @@ public sealed partial class DiskConsoleSystem : EntitySystem
             if (printing.FinishTime > _timing.CurTime)
                 continue;
 
+            var actor = printing.RequestedBy;
+            var link = printing.TraceLink;
+            printing.RequestedBy = null;
             RemComp(uid, printing);
-            if (!console.DiskRare)
-                Spawn(console.DiskPrototype, xform.Coordinates);
-            else
-                Spawn(console.DiskPrototypeRare, xform.Coordinates);
+            var disk = Spawn(console.DiskRare ? console.DiskPrototypeRare : console.DiskPrototype, xform.Coordinates);
+            if (actor != null)
+                _trace.Record(TraceKind.Dispense, actor, disk, source: uid, detail: "Напечатан диск технологий", link: link);
         }
     }
 
     private void OnPrintDisk(EntityUid uid, DiskConsoleComponent component, DiskConsolePrintDiskMessage args)
     {
         if (HasComp<DiskConsolePrintingComponent>(uid))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · принтер занят");
             return;
+        }
 
         if (!_research.TryGetClientServer(uid, out var server, out var serverComp))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · сервер недоступен");
             return;
+        }
 
         if (serverComp.Points < component.PricePerDisk)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · недостаточно очков");
             return;
+        }
 
         _research.ModifyServerPoints(server.Value, -component.PricePerDisk, serverComp);
         _audio.PlayPvs(component.PrintSound, uid);
@@ -63,19 +76,34 @@ public sealed partial class DiskConsoleSystem : EntitySystem
         var printing = EnsureComp<DiskConsolePrintingComponent>(uid);
         printing.FinishTime = _timing.CurTime + component.PrintDuration;
         component.DiskRare = false;
+        if (_trace.Enabled)
+        {
+            printing.RequestedBy = args.Actor;
+            printing.TraceLink = _trace.NewLink();
+            _trace.Record(TraceKind.Order, args.Actor, uid, detail: "Печать диска", count: component.PricePerDisk, link: printing.TraceLink);
+        }
         UpdateUserInterface(uid, component);
     }
 
     private void OnPrintRareDisk(EntityUid uid, DiskConsoleComponent component, DiskConsolePrintRareDiskMessage args) // Frontier
     {
         if (HasComp<DiskConsolePrintingComponent>(uid))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · принтер занят");
             return;
+        }
 
         if (!_research.TryGetClientServer(uid, out var server, out var serverComp))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · сервер недоступен");
             return;
+        }
 
         if (serverComp.Points < component.PricePerRareDisk)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Печать диска · недостаточно очков");
             return;
+        }
 
         _research.ModifyServerPoints(server.Value, -component.PricePerRareDisk, serverComp);
         _audio.PlayPvs(component.PrintSound, uid);
@@ -83,6 +111,12 @@ public sealed partial class DiskConsoleSystem : EntitySystem
         var printing = EnsureComp<DiskConsolePrintingComponent>(uid);
         printing.FinishTime = _timing.CurTime + component.PrintDuration;
         component.DiskRare = true;
+        if (_trace.Enabled)
+        {
+            printing.RequestedBy = args.Actor;
+            printing.TraceLink = _trace.NewLink();
+            _trace.Record(TraceKind.Order, args.Actor, uid, detail: "Печать редкого диска", count: component.PricePerRareDisk, link: printing.TraceLink);
+        }
         UpdateUserInterface(uid, component);
     }
 
@@ -124,6 +158,8 @@ public sealed partial class DiskConsoleSystem : EntitySystem
 
     private void OnShutdown(EntityUid uid, DiskConsolePrintingComponent component, ComponentShutdown args)
     {
+        if (component.RequestedBy is { } actor)
+            _trace.Record(TraceKind.Refusal, actor, uid, detail: "Печать диска прервана", link: component.TraceLink);
         UpdateUserInterface(uid);
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared.ActionBlocker;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Administration.Logs;
 using Content.Shared.CCVar;
 using Content.Shared.Containers.ItemSlots;
@@ -45,6 +46,7 @@ namespace Content.Shared.Storage.EntitySystems;
 
 public abstract partial class SharedStorageSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private   IConfigurationManager _cfg = default!;
     [Dependency] protected IGameTiming Timing = default!;
     [Dependency] private   IPrototypeManager _prototype = default!;
@@ -440,7 +442,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (args.Handled || !storageComp.ClickInsert || !CanInteract(args.User, (uid, storageComp), silent: false))
             return;
 
-        var attemptEv = new StorageInteractUsingAttemptEvent();
+        var attemptEv = new StorageInteractUsingAttemptEvent(args.Used);
         RaiseLocalEvent(uid, ref attemptEv);
         if (attemptEv.Cancelled)
             return;
@@ -920,7 +922,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (args.Container.ID != StorageComponent.ContainerId)
             return;
 
-        if (!entity.Comp.StoredItems.ContainsKey(args.Entity))
+        // Container membership can be replayed independently of the server's grid during state application.
+        if (!Timing.ApplyingState && !entity.Comp.StoredItems.ContainsKey(args.Entity))
         {
             if (!TryGetAvailableGridSpace((entity.Owner, entity.Comp), (args.Entity, null), out var location))
             {
@@ -945,8 +948,12 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (args.Container.ID != StorageComponent.ContainerId)
             return;
 
-        entity.Comp.StoredItems.Remove(args.Entity);
-        Dirty(entity, entity.Comp);
+        // Leaving visibility temporarily must not erase the item's reserved cells.
+        if (!Timing.ApplyingState)
+        {
+            entity.Comp.StoredItems.Remove(args.Entity);
+            Dirty(entity, entity.Comp);
+        }
 
         UpdateAppearance((entity, entity.Comp, null));
         UpdateUI((entity, entity.Comp));
@@ -1203,6 +1210,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
             if (!ContainerSystem.Insert(insertEnt, storageComp.Container))
                 return false;
 
+            if (user != null && _trace.Enabled)
+                _trace.Record(TraceKind.Transfer, user, insertEnt, uid, detail: storageComp.Container.ID);
             if (playSound)
                 Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
 
@@ -1233,6 +1242,9 @@ public abstract partial class SharedStorageSystem : EntitySystem
             return false;
         }
 
+        if (user != null && _trace.Enabled)
+            _trace.Record(TraceKind.Transfer, user, insertEnt, uid, detail: storageComp.Container.ID,
+                count: storageComp.Container.Contains(insertEnt) ? toInsertCount : toInsertCount - insertStack.Count);
         if (playSound)
             Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
 

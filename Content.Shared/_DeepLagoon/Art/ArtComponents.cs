@@ -20,7 +20,7 @@ public static class ArtLimits
 public sealed partial class ArtDisplayComponent : Component
 {
     [DataField, AutoNetworkedField] public string Preview = "";
-    [DataField] public Vector2 DrawingSize = new(20, 20);
+    [DataField, AutoNetworkedField] public Vector2 DrawingSize = new(20, 20);
 }
 
 [RegisterComponent]

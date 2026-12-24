@@ -1,0 +1,16 @@
+dl-camera-window = Цифровая камера
+dl-camera-gallery = Lagoon OS · Стационарный ПК
+dl-camera-laptop = Lagoon OS · Ноутбук Aurora
+dl-camera-connecting = Загрузка интерфейса…
+dl-camera-missing-browser = Не удалось открыть интерфейс. Проверьте модуль WebView клиента.
+dl-camera-transfer-error = Не удалось сохранить или получить запись. Проверьте соединение и свободную память.
+dl-camera-language = ru
+dl-camera-viewfinder-photo = ФОТО
+dl-camera-viewfinder-video = ВИДЕО
+dl-camera-viewfinder-recording = ЗАП
+dl-camera-viewfinder-battery = ЗАР { $percent }%
+dl-camera-viewfinder-shutter = ЛКМ · Снимок     Esc · Выход
+dl-camera-viewfinder-start = ЛКМ · Запись     Esc · Выход
+dl-camera-viewfinder-stop = ЛКМ · Стоп     Esc · Выход
+dl-camera-viewfinder-waiting = Подождите…     Esc · Выход
+dl-camera-viewfinder-zoom = Колесо или крутилка · Зум

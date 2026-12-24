@@ -134,6 +134,7 @@
   name: wall closet
   description: A standard-issue storage unit, but on walls.
   components:
+  - type: PersonalStorageUpgradeable
   - type: InteractionOutline
   - type: Clickable
   - type: ResistLocker
@@ -158,6 +159,7 @@
       map: ["enum.WeldableLayers.BaseWelded"]
   - type: EntityStorage
     isCollidableWhenOpen: true
+    capacity: 200
     enteringOffset: 0, -0.6
     enteringRange: 0.03
     closeSound:

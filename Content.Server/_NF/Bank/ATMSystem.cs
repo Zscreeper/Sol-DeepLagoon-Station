@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 /*
  * New Frontiers - This file is licensed under AGPLv3
  * Copyright (c) 2024 New Frontiers Contributors
@@ -26,6 +27,7 @@ namespace Content.Server._NF.Bank;
 
 public sealed partial class BankSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IConfigurationManager _cfg = default!; // Mono
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
@@ -53,6 +55,7 @@ public sealed partial class BankSystem
         if (args.Amount is <= 0 or > int.MaxValue)
         {
             ConsolePopup(player, Loc.GetString("bank-atm-menu-invalid-withdrawal"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · неверная сумма");
             PlayDenySound(uid, component);
             return;
         }
@@ -67,6 +70,7 @@ public sealed partial class BankSystem
         {
             _log.Info($"{player} has no bank account");
             ConsolePopup(player, Loc.GetString("bank-atm-menu-no-bank"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · нет счёта");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -78,6 +82,7 @@ public sealed partial class BankSystem
         if (bank.Balance < args.Amount)
         {
             ConsolePopup(args.Actor, Loc.GetString("bank-insufficient-funds"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · недостаточно средств");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -91,6 +96,7 @@ public sealed partial class BankSystem
         if (!TryBankWithdraw(player, args.Amount, conversion))
         {
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-transaction-denied"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · операция отклонена");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -107,6 +113,8 @@ public sealed partial class BankSystem
         var cash = _stackSystem.Spawn((int) args.Amount, stackPrototype, uid.ToCoordinates());
         recovery.AttachPurchase(cash, conversion);
         recovery.BindPurchasedProduct(cash, cash);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Dispense, player, cash, source: uid, detail: $"Банкомат · снято {args.Amount} кр.");
 
         _uiSystem.SetUiState(uid, args.UiKey, state);
     }
@@ -127,6 +135,7 @@ public sealed partial class BankSystem
         {
             _log.Info($"{player} has no bank account");
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-no-bank"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · нет счёта");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -139,6 +148,7 @@ public sealed partial class BankSystem
         {
             _log.Info($"ATM has no cash slot");
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-no-bank"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · нет приёмника");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -150,6 +160,7 @@ public sealed partial class BankSystem
         {
             _log.Info($"ATM cash slot contains bad stack prototype");
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-wrong-cash"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · неверные наличные");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -160,6 +171,7 @@ public sealed partial class BankSystem
         {
             _log.Info($"{stackComponent.StackTypeId} is not {component.CashType}");
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-wrong-cash"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · неверные наличные");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -176,6 +188,7 @@ public sealed partial class BankSystem
         if (!TryBankDeposit(player, deposit, origins, consumed))
         {
             ConsolePopup(args.Actor, Loc.GetString("bank-atm-menu-transaction-denied"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Банкомат · операция отклонена");
             PlayDenySound(uid, component);
             _uiSystem.SetUiState(uid, args.UiKey, state);
             return;
@@ -185,6 +198,8 @@ public sealed partial class BankSystem
         PlayConfirmSound(uid, component);
         _adminLogger.Add(LogType.ATMUsage, LogImpact.Low, $"{ToPrettyString(player):actor} deposited {deposit} into {ToPrettyString(component.Owner)}");
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Payment, player, stackComponent.Owner, source: uid, detail: $"Банкомат · внесено {deposit} кр.");
         state.Deposit = 0;
         state.Balance = bank.Balance;
 

@@ -17,6 +17,10 @@ public sealed partial class NerveSystemComponent : Component
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadWrite)]
     public FixedPoint2 Pain = 0f;
 
+    // Server-side baseline, retained while analgesia temporarily suppresses pain.
+    public FixedPoint2 UnmitigatedPain;
+    public float PainReliefMultiplier = 1f;
+
     /// <summary>
     /// How much of typical wound pain can this nerve system hold?
     /// </summary>

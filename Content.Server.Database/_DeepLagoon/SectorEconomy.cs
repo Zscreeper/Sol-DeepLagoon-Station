@@ -188,6 +188,8 @@ public sealed record TradeItem(string Prototype, string Name, string Snapshot, i
     public bool? HasBattery { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Splittable { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid SavedRun { get; init; }
 }
 public sealed class TradeOffer
 {
@@ -223,6 +225,8 @@ public sealed class TradeDelivery
     public string Prototype { get; set; } = "";
     public string Name { get; set; } = "";
     public string Snapshot { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid SavedRun { get; set; }
     public Guid Lease { get; set; }
     public long LeaseUntil { get; set; }
     public bool Delivered { get; set; }
@@ -247,8 +251,10 @@ public sealed class TradeCycle
 {
     public Guid Id { get; set; }
     public bool Closed { get; set; }
+    // Missing on cycles closed before unclaimed deliveries began expiring.
+    public bool DiscardUnclaimed { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool PendingOffers { get; set; }
+    public bool PendingSettlement { get; set; }
 }
 public sealed record TradeDeal(Guid Operation, Guid User, int Profile, Guid Offer, TradeItem? Item, RecoveryRemoval? Recovery)
 {

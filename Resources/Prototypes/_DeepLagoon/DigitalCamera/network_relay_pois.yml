@@ -1,0 +1,41 @@
+- type: pointOfInterest
+  id: LagoonNetworkRelayCoin
+  parent: [BasePOI, BaseRepairablePOI]
+  name: LagoonNet Relay Coin
+  spawnGroup: LagoonNetworkRelay
+  gridPath: /Maps/_DeepLagoon/POI/lagoon_net_relay_coin.yml
+  addComponents:
+  - type: IFF
+    color: "#70C6E0"
+
+- type: gameMap
+  id: LagoonNetworkRelayCoin
+  mapName: LagoonNet Relay Coin
+  mapPath: /Maps/_DeepLagoon/POI/lagoon_net_relay_coin.yml
+  isGrid: true
+  minPlayers: 0
+  stations:
+    LagoonNetworkRelayCoin:
+      stationProto: RecordsFrontierOutpost
+      components: []
+
+- type: pointOfInterest
+  id: LagoonNetworkRelayTriad
+  parent: [BasePOI, BaseRepairablePOI]
+  name: LagoonNet Relay Triad
+  spawnGroup: LagoonNetworkRelay
+  gridPath: /Maps/_DeepLagoon/POI/lagoon_net_relay_triad.yml
+  addComponents:
+  - type: IFF
+    color: "#70C6E0"
+
+- type: gameMap
+  id: LagoonNetworkRelayTriad
+  mapName: LagoonNet Relay Triad
+  mapPath: /Maps/_DeepLagoon/POI/lagoon_net_relay_triad.yml
+  isGrid: true
+  minPlayers: 0
+  stations:
+    LagoonNetworkRelayTriad:
+      stationProto: RecordsFrontierOutpost
+      components: []

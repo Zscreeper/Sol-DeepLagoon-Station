@@ -489,11 +489,15 @@ namespace Content.Server.Database
 
         protected override IQueryable<AdminLog> StartAdminLogsQuery(ServerDbContext db, LogFilter? filter = null)
         {
-            IQueryable<AdminLog> query = db.AdminLog;
-            if (filter?.Search != null)
-                query = query.Where(log => EF.Functions.Like(log.Message, $"%{filter.Search}%"));
+            if (filter?.Search is not { Length: > 0 } text)
+                return db.AdminLog;
 
-            return query;
+            // SQLite LIKE and lower() only fold ASCII.
+            var connection = (Microsoft.Data.Sqlite.SqliteConnection)db.Database.GetDbConnection();
+            connection.CreateFunction<string, string, bool>("dl_log_contains",
+                static (message, query) => message.Contains(query, StringComparison.OrdinalIgnoreCase),
+                isDeterministic: true);
+            return db.AdminLog.FromSql($"SELECT * FROM admin_log WHERE dl_log_contains(message, {text})");
         }
 
         public override async Task<int> AddAdminNote(AdminNote note)

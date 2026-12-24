@@ -406,6 +406,9 @@ namespace Content.Server.Construction
             }
 
             EntityManager.InitializeAndStartEntity(newUid);
+            EntityManager.System<Content.Shared._DeepLagoon.Reconstruction.SharedReconstructionSystem>()
+                .Record(Content.Shared._DeepLagoon.Reconstruction.TraceKind.Craft, userUid, newUid,
+                    source: uid, detail: construction.Graph);
             if (userUid != null || _pricing.GetCraftedUnitLimit(uid) != null)
                 _pricing.MarkCraftedProduct(newUid, retainedContainers: construction.Containers);
 

@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Robust.Shared.Prototypes;
 using System.Threading;
 using Content.Server.Screens.Components;
@@ -23,6 +24,7 @@ namespace Content.Server.Shuttles.Systems;
 // Move state data into the emergency shuttle component
 public sealed partial class EmergencyShuttleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     /*
      * Handles the emergency shuttle's console and early launching.
      */
@@ -248,14 +250,19 @@ public sealed partial class EmergencyShuttleSystem
 
         if (!_reader.FindAccessTags(player).Contains(EmergencyRepealAllAccess))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Досрочная эвакуация · нет доступа");
             _popup.PopupCursor(Loc.GetString("emergency-shuttle-console-denied"), player, PopupType.Medium);
             return;
         }
 
         if (component.AuthorizedEntities.Count == 0)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Эвакуация · список разрешений пуст");
             return;
+        }
 
         _logger.Add(LogType.EmergencyShuttle, LogImpact.High, $"Emergency shuttle early launch REPEAL ALL by {args.Actor:user}");
+        _trace.Record(TraceKind.Action, player, uid, detail: "Досрочная эвакуация · отозваны все разрешения");
         _chatSystem.DispatchGlobalAnnouncement(Loc.GetString("emergency-shuttle-console-auth-revoked", ("remaining", component.AuthorizationsRequired)));
         component.AuthorizedEntities.Clear();
         UpdateAllEmergencyConsoles();
@@ -267,15 +274,20 @@ public sealed partial class EmergencyShuttleSystem
 
         if (!_idSystem.TryFindIdCard(player, out var idCard) || !_reader.IsAllowed(idCard, uid))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Досрочная эвакуация · нет доступа");
             _popup.PopupCursor(Loc.GetString("emergency-shuttle-console-denied"), player, PopupType.Medium);
             return;
         }
 
         // TODO: This is fucking bad
         if (!component.AuthorizedEntities.Remove(MetaData(idCard).EntityName))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Эвакуация · карта не голосовала");
             return;
+        }
 
         _logger.Add(LogType.EmergencyShuttle, LogImpact.High, $"Emergency shuttle early launch REPEAL by {args.Actor:user}");
+        _trace.Record(TraceKind.Action, player, uid, idCard, detail: "Досрочная эвакуация · разрешение отозвано");
         var remaining = component.AuthorizationsRequired - component.AuthorizedEntities.Count;
         _chatSystem.DispatchGlobalAnnouncement(Loc.GetString("emergency-shuttle-console-auth-revoked", ("remaining", remaining)));
         CheckForLaunch(component);
@@ -288,15 +300,20 @@ public sealed partial class EmergencyShuttleSystem
 
         if (!_idSystem.TryFindIdCard(player, out var idCard) || !_reader.IsAllowed(idCard, uid))
         {
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Досрочная эвакуация · нет доступа");
             _popup.PopupCursor(Loc.GetString("emergency-shuttle-console-denied"), args.Actor, PopupType.Medium);
             return;
         }
 
         // TODO: This is fucking bad
         if (!component.AuthorizedEntities.Add(MetaData(idCard).EntityName))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Эвакуация · голос уже учтён");
             return;
+        }
 
         _logger.Add(LogType.EmergencyShuttle, LogImpact.High, $"Emergency shuttle early launch AUTH by {args.Actor:user}");
+        _trace.Record(TraceKind.Action, player, uid, idCard, detail: "Досрочная эвакуация · разрешение дано");
         var remaining = component.AuthorizationsRequired - component.AuthorizedEntities.Count;
 
         if (remaining > 0)

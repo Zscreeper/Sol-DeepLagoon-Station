@@ -2,6 +2,9 @@
   id: MedicalAssemblerStatic
   recipes:
   - EmergencyMedipen
+  - DLIbuprofenMedipen
+  - DLTramadolMedipen
+  - DLMorphineMedipen
   - AntiPoisonMedipen
   - Stimpack
   - CombatMedipen

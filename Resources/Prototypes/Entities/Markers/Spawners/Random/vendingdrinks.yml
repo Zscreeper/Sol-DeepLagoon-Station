@@ -10,6 +10,7 @@
       - sprite: Structures/Machines/VendingMachines/random.rsi
         state: drink
   - type: RandomSpawner
+    offset: 0
     prototypes:
       - VendingMachineCoffee
       - VendingMachineCola #Robust Sofdrinks

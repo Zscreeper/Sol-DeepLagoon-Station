@@ -1,0 +1,176 @@
+.lagoon-notes {
+  --notes-bg: #10212d;
+  --notes-sidebar: #132732;
+  --notes-input: #101f2a;
+  --notes-line: #2b4654;
+  --notes-text: #e7f2f8;
+  --notes-muted: #9fb6c3;
+  --notes-accent: #53d9ce;
+  --notes-error: #ff9a94;
+  display: grid;
+  grid-template-columns: minmax(136px, 30%) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--notes-bg);
+  color: var(--notes-text);
+}
+
+.lagoon-notes-sidebar, .lagoon-notes-content {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lagoon-notes-sidebar {
+  border-right: 1px solid var(--notes-line);
+  background: var(--notes-sidebar);
+}
+
+.lagoon-notes-toolbar {
+  display: grid;
+  gap: 5px;
+  padding: 9px 9px 6px;
+}
+
+.lagoon-notes button {
+  border-color: var(--notes-line);
+  border-radius: 4px;
+  min-height: 28px;
+  padding: 4px 8px;
+  background: #19313e;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.lagoon-notes button:focus-visible {
+  outline: 2px solid var(--notes-accent);
+}
+
+.lagoon-notes .lagoon-notes-new {
+  color: var(--notes-accent);
+  border-color: #3c726f;
+  background: #173c43;
+}
+
+.lagoon-notes-quota, .lagoon-notes-counter {
+  color: var(--notes-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lagoon-notes-quota {
+  justify-self: end;
+}
+
+.lagoon-notes-list {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a6470 var(--notes-sidebar);
+  padding: 0 6px 6px;
+}
+
+.lagoon-notes-list button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  margin-bottom: 3px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lagoon-notes-list button[aria-current="true"] {
+  border-color: #3b726f;
+  background: #1d4149;
+  color: var(--notes-accent);
+}
+
+.lagoon-notes-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  color: var(--notes-muted);
+  text-align: center;
+}
+
+.lagoon-notes-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+}
+
+.lagoon-notes-title, .lagoon-notes-body {
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  border: 1px solid var(--notes-line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--notes-text);
+  background: var(--notes-input);
+  font: inherit;
+  user-select: text;
+}
+
+.lagoon-notes-title {
+  font-weight: 650;
+}
+
+.lagoon-notes-body {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: #3a6470 var(--notes-input);
+}
+
+.lagoon-notes-title:focus, .lagoon-notes-body:focus {
+  border-color: var(--notes-accent);
+}
+
+.lagoon-notes-title::placeholder, .lagoon-notes-body::placeholder {
+  color: var(--notes-muted);
+}
+
+.lagoon-notes-footer {
+  padding: 5px 8px;
+  border-top: 1px solid var(--notes-line);
+  background: var(--notes-sidebar);
+}
+
+.lagoon-notes-detail, .lagoon-notes-confirm {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lagoon-notes-confirm {
+  margin-top: 4px;
+}
+
+.lagoon-notes-status, .lagoon-notes-warning {
+  flex: 1;
+  min-width: 0;
+  color: var(--notes-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.lagoon-notes-status.lagoon-notes-error, .lagoon-notes .lagoon-notes-remove {
+  color: var(--notes-error);
+}
+
+.lagoon-notes .lagoon-notes-delete {
+  border-color: #ad645f;
+  background: #653836;
+  color: #ffecea;
+}

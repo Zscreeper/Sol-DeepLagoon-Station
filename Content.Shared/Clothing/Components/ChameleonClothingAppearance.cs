@@ -11,6 +11,7 @@ public sealed partial class ChameleonClothingAppearance
     [DataField] public EntProtoId Prototype;
     [DataField] public bool Folded;
     [DataField] public Color? PaletteColor;
+    [DataField] public Color? PaletteTrimColor;
     [DataField] public Dictionary<string, (string State, Color? Color)> RandomSprites = new();
     [DataField] public string? ClothingRsi;
     [DataField] public string? EquippedPrefix;

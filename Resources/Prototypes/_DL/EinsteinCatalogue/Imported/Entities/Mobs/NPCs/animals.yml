@@ -3,6 +3,7 @@
   parent: MobCockroach
   id: MobCockroachPet
   components:
+  - type: AdminCleanupPet
   - type: HTN
     rootTask:
       task: FollowCompound
@@ -24,6 +25,7 @@
   parent: MobMothroach
   id: MobMothroachPet
   components:
+  - type: AdminCleanupPet
   - type: HTN
     rootTask:
       task: FollowCompound
@@ -46,6 +48,7 @@
   parent: MobMouse
   id: MobMousePet
   components:
+  - type: AdminCleanupPet
   - type: HTN
     rootTask:
       task: FollowCompound

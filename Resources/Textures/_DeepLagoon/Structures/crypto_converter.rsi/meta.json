@@ -5,7 +5,7 @@
     "y": 32
   },
   "license": "CC-BY-SA-3.0",
-  "copyright": "Created by iamAsay for DeepLagoon. Source: Tools/crypto_converter/sources/tk_comp.dmi.",
+  "copyright": "Created by iamasay for DeepLagoon",
   "states": [
     {
       "name": "oldcomp",
@@ -16,6 +16,14 @@
           0.1
         ]
       ]
+    },
+    {
+      "name": "oldcomptsf",
+      "delays": [[0.1, 0.1, 0.1]]
+    },
+    {
+      "name": "oldcompmmc",
+      "delays": [[0.1, 0.1, 0.1]]
     },
     {
       "name": "off"

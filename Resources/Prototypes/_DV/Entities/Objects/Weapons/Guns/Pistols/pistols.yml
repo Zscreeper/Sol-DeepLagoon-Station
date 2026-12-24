@@ -5,14 +5,26 @@
   description: A cheap, civilian grade, ubiquitous sidearm, produced by Midnight Arms Co. While it shares similarities to the MK58, it has been fully improved upon from it's Corporate War counterpart. Uses 9x19mm ammo.
   components:
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Pistols/mk32.rsi
+    sprite: _DeepLagoon/Objects/Weapons/Guns/Pistols/Mk32/classic.rsi
     layers:
     - state: base
       map: ["enum.GunVisualLayers.Base"]
     - state: mag-0
       map: ["enum.GunVisualLayers.Mag"]
   - type: Clothing
-    sprite: Objects/Weapons/Guns/Pistols/mk32.rsi
+    sprite: null # Follow the current Sprite RSI instead of BaseWeaponPistol's fixed belt sprite.
+  - type: ItemRepaint
+    variants:
+    - name: dl-item-repaint-classic
+      sprite: _DeepLagoon/Objects/Weapons/Guns/Pistols/Mk32/classic.rsi
+    - name: dl-item-repaint-silver
+      sprite: _DeepLagoon/Objects/Weapons/Guns/Pistols/Mk32/silver.rsi
+    - name: dl-item-repaint-gold
+      sprite: _DeepLagoon/Objects/Weapons/Guns/Pistols/Mk32/gold.rsi
+  - type: UserInterface
+    interfaces:
+      enum.ItemRepaintUiKey.Key:
+        type: AnchoredRadialBoundUserInterface
   - type: Gun
     fireRate: 4 # Frontier: 3<4
     availableModes:

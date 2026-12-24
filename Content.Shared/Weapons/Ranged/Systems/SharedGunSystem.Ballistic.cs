@@ -73,6 +73,8 @@ public abstract partial class SharedGunSystem
         Audio.PlayPredicted(component.SoundInsert, uid, args.User);
         args.Handled = true;
         UpdateBallisticAppearance(uid, component);
+        if (_netManager.IsServer)
+            UpdateAmmoCount(uid);
         DirtyField(uid, component, nameof(BallisticAmmoProviderComponent.Entities));
     }
 
@@ -286,6 +288,8 @@ public abstract partial class SharedGunSystem
         {
             component.UnspawnedCount = Math.Max(0, component.Capacity - component.Container.ContainedEntities.Count);
             UpdateBallisticAppearance(uid, component);
+            if (_netManager.IsServer)
+                UpdateAmmoCount(uid);
             DirtyField(uid, component, nameof(BallisticAmmoProviderComponent.UnspawnedCount));
         }
     }
@@ -334,6 +338,8 @@ public abstract partial class SharedGunSystem
         }
 
         UpdateBallisticAppearance(uid, component);
+        if (_netManager.IsServer)
+            UpdateAmmoCount(uid);
     }
 
     // Mono

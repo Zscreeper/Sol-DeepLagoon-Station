@@ -8,6 +8,7 @@ public partial interface IServerDbManager
 {
     Task<Guid> ArchiveArtworkAsync(ArchivedArtwork work);
     Task<List<Guid>> GetArtworkPoolAsync();
+    Task<List<(Guid Work, string Hash)>> GetHiddenArtworkKeysAsync();
     Task<ArchivedArtwork?> GetArtworkAsync(Guid id);
     Task<List<ArchivedArtwork>> ListArtworksAsync(string search, int page);
     Task<bool> DeleteArtworkAsync(Guid id);
@@ -15,6 +16,7 @@ public partial interface IServerDbManager
 public sealed partial class ServerDbManager
 {
     public Task<Guid> ArchiveArtworkAsync(ArchivedArtwork work) => RunDbCommand(() => _db.ArchiveArtworkAsync(work));
+    public Task<List<(Guid Work, string Hash)>> GetHiddenArtworkKeysAsync() => RunDbCommand(() => _db.GetHiddenArtworkKeysAsync());
     public Task<List<Guid>> GetArtworkPoolAsync() => RunDbCommand(() => _db.GetArtworkPoolAsync());
     public Task<ArchivedArtwork?> GetArtworkAsync(Guid id) => RunDbCommand(() => _db.GetArtworkAsync(id));
     public Task<List<ArchivedArtwork>> ListArtworksAsync(string search, int page) => RunDbCommand(() => _db.ListArtworksAsync(search, page));
@@ -76,6 +78,14 @@ public abstract partial class ServerDbBase
         }
         return work.Id;
     }
+    public async Task<List<(Guid Work, string Hash)>> GetHiddenArtworkKeysAsync()
+    {
+        await using var db = await GetDb();
+        var rows = await db.DbContext.ArchivedArtworks.AsNoTracking().Where(a => a.Hidden)
+            .Select(a => new { a.WorkId, a.RevisionHash }).ToListAsync();
+        return rows.Select(a => (a.WorkId, a.RevisionHash)).ToList();
+    }
+
     public async Task<List<Guid>> GetArtworkPoolAsync()
     {
         await using var db = await GetDb();

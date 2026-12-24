@@ -1,0 +1,23 @@
+light_mode unshaded;
+
+uniform highp vec3 tint;
+uniform highp float strength;
+uniform highp float pattern;
+uniform highp float phase;
+
+void fragment() {
+    // Work in viewport coordinates, independent of world zoom and camera rotation.
+    highp vec2 p = FRAGCOORD.xy * SCREEN_PIXEL_SIZE * 2.0 - 1.0;
+    highp float r = length(p);
+    highp float edge = smoothstep(0.52, 1.18, r);
+    highp float alpha = 0.145 * edge;
+    if (pattern > 0.0 && edge > 0.0) {
+        // sin(2 * angle + wave) without an atan discontinuity along the horizontal axis.
+        highp vec2 unit = p / r;
+        highp float wave = r * 14.0 - phase;
+        highp float arc = (unit.x * unit.x - unit.y * unit.y) * sin(wave)
+            + 2.0 * unit.x * unit.y * cos(wave);
+        alpha += 0.09 * pattern * edge * smoothstep(-0.65, 1.0, arc);
+    }
+    COLOR = vec4(tint, alpha * strength);
+}

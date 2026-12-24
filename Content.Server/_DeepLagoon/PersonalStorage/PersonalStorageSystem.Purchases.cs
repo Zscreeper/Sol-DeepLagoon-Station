@@ -117,7 +117,7 @@ public sealed partial class PersonalStorageSystem
             throw new InvalidOperationException("storage_invalid_voucher");
         work.Original = Transform(work.Context.Console).Coordinates;
         var staging = Stage(work);
-        var bundle = Spawn("DLPersonalStoragePurchaseBundle", new EntityCoordinates(staging, 0, 0));
+        var bundle = Spawn("DLPersonalStorageUpgradeBundle", new EntityCoordinates(staging, 0, 0));
         work.Source = bundle;
         // Fixed trusted kit; initialize while paused before consuming the only voucher.
         _maps.InitializeMap(staging, unpause: false);

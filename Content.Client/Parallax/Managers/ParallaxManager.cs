@@ -67,7 +67,13 @@ public sealed partial class ParallaxManager : IParallaxManager
     public async void LoadDefaultParallax()
     {
         _sawmill.Level = LogLevel.Info;
-        await LoadParallaxByName("Default");
+        // Maps without a ParallaxComponent (including mapping maps) use this fallback.
+        // Keep Default loaded as well for its existing consumers.
+        await Task.WhenAll(new[]
+        {
+            LoadParallaxByName("Default"),
+            LoadParallaxByName(ParallaxSystem.Fallback),
+        });
     }
 
     public async Task LoadParallaxByName(string name)

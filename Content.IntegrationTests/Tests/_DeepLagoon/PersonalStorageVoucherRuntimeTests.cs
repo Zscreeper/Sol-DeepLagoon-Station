@@ -118,7 +118,7 @@ public sealed class PersonalStorageVoucherRuntimeTests : PersonalStorageServerTe
             Assert.That(e.EntityExists(voucher), Is.False);
             var bundle = e.EntityQuery<PersonalStoragePurchaseBundleComponent>(true).Single().Owner;
             Assert.That(e.GetComponent<EntityStorageComponent>(bundle).Contents.ContainedEntities.Select(uid => e.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID),
-                Is.EquivalentTo(new[] { "DLPersonalStorageBox", "DLPersonalStorageTransporter" }));
+                Is.EquivalentTo(new[] { "DLPersonalStorageUpgrade", "DLPersonalStorageTransporter" }));
             // A copied physical paper with the old durable token cannot create a second kit.
             var duplicate = e.SpawnEntity("DLPersonalStorageCrashVoucher", world.GridCoords);
             var copied = e.GetComponent<PersonalStorageVoucherComponent>(duplicate);

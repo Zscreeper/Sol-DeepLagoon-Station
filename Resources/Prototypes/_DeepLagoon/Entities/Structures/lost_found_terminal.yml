@@ -1,0 +1,49 @@
+- type: entity
+  id: DLLostFoundTerminal
+  parent: BaseStructure
+  name: lost and found
+  description: Collect lost belongings here. The terminal hands them directly to you.
+  components:
+  - type: Sprite
+    noRot: true
+    sprite: Structures/Machines/VendingMachines/vendomat.rsi
+    layers:
+    - state: off
+    - state: normal-unshaded
+      shader: unshaded
+    # A lit parcel-and-question-mark sign, fixed to the top of the kiosk.
+    - sprite: Structures/Wallmounts/barsign.rsi
+      state: empty
+      scale: 0.46, 0.44
+      offset: 0, 0.58
+      shader: unshaded
+    - sprite: Objects/Storage/boxes.rsi
+      state: box
+      scale: 0.62, 0.62
+      offset: -0.15, 0.58
+      shader: unshaded
+    - sprite: Effects/crayondecals.rsi
+      state: questionmark
+      scale: 0.54, 0.54
+      offset: 0.13, 0.55
+      shader: unshaded
+  - type: InteractionOutline
+  - type: LostFoundTerminal
+  - type: ActivatableUI
+    key: enum.LostFoundUiKey.Key
+  - type: UserInterface
+    interfaces:
+      enum.LostFoundUiKey.Key:
+        type: LostFoundTerminalBoundUserInterface
+  - type: StaticPrice
+    price: 0
+  - type: Damageable
+    damageContainer: StructuralInorganic
+    damageModifierSet: Metallic
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]

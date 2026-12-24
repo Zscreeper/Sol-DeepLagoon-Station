@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Content.Client._DeepLagoon.BodyCustomization;
+using Content.Shared.Clothing.Components;
 using NUnit.Framework;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -346,6 +347,134 @@ public sealed partial class ClothingBodyFitTests
             var columns = image.Width / 32;
             return image.Clone(p => p.Crop(new Rectangle(direction % columns * 32, direction / columns * 32, 32, 32)));
         }
+    }
+
+    [TestCase(2)]
+    [TestCase(3)]
+    public void HumanHosieryMatchesTheStraightLegAndFootInProfile(int direction)
+    {
+        using var limb = Read("Mobs/Species/Human/parts.rsi/l_leg.png", direction);
+        foreach (var part in new[] { "r_leg", "l_foot", "r_foot" })
+        {
+            using var frame = Read($"Mobs/Species/Human/parts.rsi/{part}.png", direction);
+            Overlay(limb, frame, 0, 0);
+        }
+        foreach (var style in new[] { "FishnetKnee", "FishnetThigh", "FishnetTights", "LatexSocks", "LatexThigh",
+                     "LatexTights", "GarterThin", "GarterPlaid", "GarterDotted", "GarterFaux" })
+        {
+            var path = $"_DeepLagoon/LustWish/{style}.rsi/";
+            using var fabric = Read(path + "equipped-SOCKS.png", direction);
+            using var toes = Read(path + "foot-equipped-SOCKS.png", direction);
+            Overlay(fabric, toes, 0, 0);
+            var first = style switch { "LatexSocks" => 27, "FishnetKnee" => 26, _ => 23 };
+            for (var y = first; y < 32; y++)
+            for (var x = 0; x < 32; x++)
+                Assert.That(fabric[x, y].A > 0, Is.EqualTo(limb[x, y].A > 0), $"{style}, {direction}, ({x},{y})");
+        }
+    }
+
+    [TestCase("GarterThin")]
+    [TestCase("GarterPlaid")]
+    [TestCase("GarterDotted")]
+    [TestCase("GarterFaux")]
+    public void FittedGartersKeepThinStrapsAndSeparateFootLayers(string style)
+    {
+        foreach (var direction in new[] { 0, 1, 2, 3 })
+        {
+            using var body = Read("Mobs/Species/Human/parts.rsi/torso_f.png", direction);
+            using var left = Read("Mobs/Species/Human/parts.rsi/l_leg.png", direction);
+            using var right = Read("Mobs/Species/Human/parts.rsi/r_leg.png", direction);
+            Overlay(body, left, 0, 0);
+            Overlay(body, right, 0, 0);
+            using var hips = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_4_0_FRONT.png", direction);
+            using var anchor = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_1_0_FRONT.png", direction);
+            var path = $"_DeepLagoon/LustWish/{style}.rsi/";
+            using var hose = Read(path + "equipped-SOCKS.png", direction);
+            using var belt = Read(path + "trim-equipped-SOCKS.png", direction);
+            using var toes = Read(path + "foot-equipped-SOCKS.png", direction);
+            using var fabric = hose.Clone();
+            Overlay(fabric, belt, 0, 0);
+            using var map = ClothingBodyFitMap.Build(body, [new(hips, anchor, Kind: "butt")], fabric, null, 16,
+                lowerCut: ClothingBodyFit.Stockings, narrowFrom: direction >= 2 ? ClothingBodyFitMap.StockingStrapStart : 32)
+                ?? throw new AssertionException($"No fit for {style}, direction {direction}");
+            using var fitted = Render(belt, map);
+            if (direction >= 2)
+            {
+                using var stockings = Render(hose, map);
+                for (var y = 23; y <= 28; y++)
+                for (var x = 0; x < 32; x++)
+                    Assert.That(stockings[x + 16, y + 16], Is.EqualTo(hose[x, y]), "A large hip must not bend the shin.");
+            }
+            for (var y = 20; y <= 22; y++)
+            {
+                var before = 0;
+                var after = 0;
+                for (var x = 0; x < 32; x++)
+                {
+                    if (direction >= 2)
+                        Assert.That(fitted[x + 16, y + 16], Is.EqualTo(belt[x, y]), "A suspender must stay attached to the stocking.");
+                    if (belt[x, y].A > 0) before++;
+                    if (fitted[x + 16, y + 16].A > 0) after++;
+                }
+                Assert.That(after, Is.EqualTo(before), $"{style}, direction {direction}, row {y}");
+            }
+            for (var y = 29; y < 32; y++)
+            for (var x = 0; x < 32; x++)
+                Assert.That(fabric[x, y].A, Is.Zero, "A second translucent layer would darken the foot.");
+            Assert.That(toes[15, 30].A + toes[13, 30].A + toes[16, 30].A, Is.Positive);
+        }
+    }
+
+    [TestCase("LatexTights", true)]
+    [TestCase("FishnetTights", true)]
+    [TestCase("LatexThigh", false)]
+    [TestCase("FishnetThigh", false)]
+    public void OnlyTightsExtendTheGussetOverWideHips(string style, bool continuous)
+    {
+        using var body = Read("Mobs/Species/Human/parts.rsi/torso_f.png", 0);
+        using var hips = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_4_0_FRONT.png", 0);
+        using var anchor = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_1_0_FRONT.png", 0);
+        using var fabric = Read($"_DeepLagoon/LustWish/{style}.rsi/equipped-SOCKS.png", 0);
+        using var map = ClothingBodyFitMap.Build(body, [new(hips, anchor, Kind: "butt")], fabric, null, 16,
+            lowerCut: continuous ? ClothingBodyFit.Tights : ClothingBodyFit.Stockings)
+            ?? throw new AssertionException("Missing hosiery fit");
+        using var fitted = Render(fabric, map);
+        Assert.That(fitted[16 + 15, 16 + 24].A > 0, Is.EqualTo(continuous));
+        Assert.That(fitted[16 + 15, 16 + 27].A, Is.Zero);
+    }
+
+    [TestCase("LatexBriefs", 2)]
+    [TestCase("LatexBriefs", 3)]
+    [TestCase("FishnetBriefs", 2)]
+    [TestCase("FishnetBriefs", 3)]
+    public void BriefsStopAboveTheShinInProfile(string style, int direction)
+    {
+        using var body = Read("Mobs/Species/Human/parts.rsi/torso_f.png", direction);
+        using var hips = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_4_0_FRONT.png", direction);
+        using var anchor = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_1_0_FRONT.png", direction);
+        using var fabric = Read($"_DeepLagoon/LustWish/{style}.rsi/equipped-UNDERWEARBOTTOM.png", direction);
+        using var map = ClothingBodyFitMap.Build(body, [new(hips, anchor, Kind: "butt")], fabric, null, 16,
+            lowerCut: ClothingBodyFit.Briefs, narrowFrom: ClothingBodyFitMap.FirstShinRow)
+            ?? throw new AssertionException("Missing briefs fit");
+        using var fitted = Render(fabric, map);
+        for (var y = 25; y < 32; y++)
+        for (var x = 0; x < 32; x++)
+            Assert.That(fitted[x + 16, y + 16].A, Is.Zero);
+    }
+
+    [Test]
+    public void LatexBriefsFollowTheHipsAndKeepTheirTaper()
+    {
+        using var body = Read("Mobs/Species/Human/parts.rsi/torso_f.png", 0);
+        using var hips = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_4_0_FRONT.png", 0);
+        using var anchor = Read("_DeepLagoon/BodyCustomization/butt.rsi/butt_pair_1_0_FRONT.png", 0);
+        using var fabric = Read("_DeepLagoon/LustWish/LatexBriefs.rsi/equipped-UNDERWEARBOTTOM.png", 0);
+        using var map = ClothingBodyFitMap.Build(body, [new(hips, anchor, Kind: "butt")], fabric, null, 16,
+            lowerCut: ClothingBodyFit.Briefs) ?? throw new AssertionException("Missing briefs fit");
+        using var fitted = Render(fabric, map);
+        Assert.That(fitted[16 + 15, 16 + 25].A, Is.Positive);
+        Assert.That(fitted[16 + 14, 16 + 25].A, Is.Zero);
+        Assert.That(fitted[16 + 16, 16 + 25].A, Is.Zero);
     }
 
     private static int Exposed(Image<Rgba32> clothing, Image<Rgba32> shape)

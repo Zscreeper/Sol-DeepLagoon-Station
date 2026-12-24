@@ -33,6 +33,8 @@
     Underground:
       stationProto: RecordsFrontierOutpostCargo
       gridComponents:
+      - type: LagoonNetworkStation
+        gridOnly: true
       - type: DeleteNearbyDrones
         distance: 5000
       - type: JamDeathrattles

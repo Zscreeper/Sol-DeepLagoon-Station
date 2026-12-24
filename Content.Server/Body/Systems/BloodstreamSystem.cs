@@ -33,6 +33,8 @@ public sealed partial class BloodstreamSystem : EntitySystem
     [Dependency] private Content.Shared.StatusEffect.StatusEffectsSystem _anticoagulantStatus = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private DeepLagoonInternalBleedingSystem _internalBleeding = default!;
+    [Dependency] private DeepLagoonTraumaPainSystem _traumaPain = default!;
+    [Dependency] private DeepLagoonTraumaMedicineSystem _traumaMedicine = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private AudioSystem _audio = default!;
@@ -65,7 +67,8 @@ public sealed partial class BloodstreamSystem : EntitySystem
 
     private void OnMapInit(Entity<BloodstreamComponent> ent, ref MapInitEvent args)
     {
-        ent.Comp.NextUpdate = _gameTiming.CurTime + ent.Comp.UpdateInterval;
+        ent.Comp.NextUpdate = _gameTiming.CurTime + ent.Comp.UpdateInterval
+                              + BodyUpdateSchedule.InitialOffset(ent.Owner, _gameTiming.TickPeriod);
     }
 
     private void OnUnpaused(Entity<BloodstreamComponent> ent, ref EntityUnpausedEvent args)
@@ -128,6 +131,8 @@ public sealed partial class BloodstreamSystem : EntitySystem
             // DeepLagoon: persistent internal injuries use the existing blood update interval.
             // Full natural regeneration resumes once the last internal bleed is treated.
             var alive = !_mobStateSystem.IsDead(uid);
+            _traumaMedicine.Process(uid, bloodstream, alive);
+            _traumaPain.Process(uid);
             var internalBleed = alive ? _internalBleeding.GetRate(uid) : 0f;
             var regeneration = internalBleed > 0f ? bloodstream.BloodRefreshAmount * 0.65f : bloodstream.BloodRefreshAmount;
             if (TryComp<BloodDeficiencyComponent>(uid, out var deficiency) && alive)
@@ -144,6 +149,22 @@ public sealed partial class BloodstreamSystem : EntitySystem
                 var loss = _internalBleeding.AccumulateBloodLoss(uid, amount);
                 if (loss > 0)
                     TryRemoveBloodWithoutSpill(uid, loss, bloodstream);
+            }
+
+            // A separate chest injury symptom: 7% of maximum blood volume per minute.
+            // Do not use the normal bleed rate or spill chemical-stream reagents.
+            if (_internalBleeding.ShouldCoughBlood(uid, bloodstream.UpdateInterval, alive))
+            {
+                var amount = FixedPoint2.Min(bloodSolution.Volume, bloodstream.BloodMaxVolume * 0.07f);
+                if (amount > 0 && bloodstream.BloodSolution is { } source)
+                {
+                    var coughedBlood = _solutionContainerSystem.SplitSolution(source, amount);
+                    if (coughedBlood.Volume > 0)
+                    {
+                        _puddleSystem.TrySpillAt(uid, coughedBlood, out _, sound: false);
+                        _popupSystem.PopupEntity(Loc.GetString("dl-trauma-cough-blood"), uid, uid);
+                    }
+                }
             }
 
             // Removes blood from the bloodstream based on bleed amount (bleed rate)
@@ -240,6 +261,8 @@ public sealed partial class BloodstreamSystem : EntitySystem
         {
             return;
         }
+
+        _traumaPain.OnImpact(ent.Owner, args);
 
         // TODO probably cache this or something. humans get hurt a lot
         if (!_prototypeManager.TryIndex<DamageModifierSetPrototype>(ent.Comp.DamageBleedModifiers, out var modifiers))

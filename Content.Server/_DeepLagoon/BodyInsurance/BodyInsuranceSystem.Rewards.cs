@@ -1,3 +1,4 @@
+using Content.Shared.Database;
 using Robust.Shared.Player;
 
 namespace Content.Server._DeepLagoon.BodyInsurance;
@@ -67,6 +68,10 @@ public sealed partial class BodyInsuranceSystem
             return;
         }
 
+        var owner = PolicyOwner(insurance);
+        _adminLogs.Add(LogType.BodyInsurance, LogImpact.Medium,
+            $"Страховая выплата за обнаружение — {ToPrettyString(rescuer):recipient} получил {DiscoveryReward} спесо за тело {ToPrettyString(body):body}{(owner.HasValue ? ", владелец полиса " : ""):ownerLabel}{owner}.");
+
         _popup.PopupEntity(
             Loc.GetString(
                 "body-insurance-discovery-reward",
@@ -112,6 +117,10 @@ public sealed partial class BodyInsuranceSystem
 
             return;
         }
+
+        var owner = PolicyOwner(insurance);
+        _adminLogs.Add(LogType.BodyInsurance, LogImpact.Medium,
+            $"Страховая выплата за реанимацию — {ToPrettyString(medic):recipient} получил {reward} спесо за тело {ToPrettyString(body):body}{(owner.HasValue ? ", владелец полиса " : ""):ownerLabel}{owner}.");
 
         _popup.PopupEntity(
             Loc.GetString(

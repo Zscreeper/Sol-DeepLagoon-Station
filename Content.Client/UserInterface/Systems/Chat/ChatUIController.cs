@@ -144,6 +144,28 @@ public sealed partial class ChatUIController : UIController
     private readonly HashSet<ChatBox> _chats = new();
     public IReadOnlySet<ChatBox> Chats => _chats;
 
+    internal event Action? CompositionPriorityChanged;
+
+    internal ChatBox? PriorityComposition
+    {
+        get
+        {
+            foreach (var chat in _chats)
+            {
+                if (chat.Main && chat.HasPriorityComposition)
+                    return chat;
+            }
+
+            return null;
+        }
+    }
+
+    internal void UpdateCompositionPriority(ChatBox chat)
+    {
+        if (chat.Main)
+            CompositionPriorityChanged?.Invoke();
+    }
+
     /// <summary>
     ///     The max amount of characters an entity can send in one message
     /// </summary>
@@ -331,6 +353,7 @@ public sealed partial class ChatUIController : UIController
         }
 
         chatBox.Main = setting;
+        CompositionPriorityChanged?.Invoke();
     }
 
     private void SetChatSizing(string sizing, InGameScreen screen, bool setting)
@@ -342,6 +365,27 @@ public sealed partial class ChatUIController : UIController
         }
 
         screen.OnChatResized += StoreChatSize;
+
+        if (screen.ChatBox.WebChat is { Visible: true })
+        {
+            // The split HUD owns its width and does not use the legacy margins.
+            if (screen is SeparatedChatGameScreen)
+            {
+                screen.SetChatSize(default);
+                return;
+            }
+
+            var margins = sizing.Split(',');
+            if (margins.Length != 2 ||
+                !float.TryParse(margins[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var bottom) ||
+                !float.TryParse(margins[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var left) ||
+                !float.IsFinite(bottom) || !float.IsFinite(left) ||
+                bottom is <= 0 or > 32768 || left is >= 0 or < -32768)
+                screen.SetChatSize(new Vector2(235, -475));
+            else
+                screen.SetChatSize(new Vector2(bottom, left));
+            return;
+        }
 
         if (string.IsNullOrEmpty(sizing))
         {
@@ -976,6 +1020,7 @@ public sealed partial class ChatUIController : UIController
     public void UnregisterChat(ChatBox chat)
     {
         _chats.Remove(chat);
+        UpdateCompositionPriority(chat);
     }
 
     public ChatSelectChannel GetPreferredChannel()

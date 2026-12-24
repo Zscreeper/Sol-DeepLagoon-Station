@@ -1,5 +1,17 @@
 # vocal emotes
 - type: emote
+  id: PainCry
+  name: chat-emote-name-pain-cry
+  category: Vocal
+  available: false
+
+- type: emote
+  id: CriticalWhimper
+  name: chat-emote-name-critical-whimper
+  category: Vocal
+  available: false
+
+- type: emote
   id: Scream
   name: chat-emote-name-scream
   category: Vocal

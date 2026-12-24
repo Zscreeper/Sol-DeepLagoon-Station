@@ -84,6 +84,14 @@ public record struct HitscanRaycastFiredEvent
 [ByRefEvent]
 public record struct GetHitscanRangeEvent(MapCoordinates Start, Vector2 Direction, float Range);
 
+/// <summary>One ordered contact, before the raycast results are reduced to a set.</summary>
+[ByRefEvent]
+public readonly record struct HitscanContactEvent(EntityUid Target, MapCoordinates Position, bool Pierced);
+
+/// <summary>Confirmed reflection, before tracing the next segment synchronously.</summary>
+[ByRefEvent]
+public readonly record struct HitscanReflectedEvent(EntityUid Target, EntityCoordinates Origin, Vector2 Direction);
+
 [ByRefEvent]
 public record struct HitscanDamageDealtEvent
 {

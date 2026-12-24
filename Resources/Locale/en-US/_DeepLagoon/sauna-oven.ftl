@@ -1,0 +1,24 @@
+ent-DLSaunaOven = sauna oven
+    .desc = A modest sauna oven with stones. Add fuel, pour on some water and enjoy the moment.
+ent-DLSaunaSteam = steam
+construction-recipe-DLSaunaOven-name = Sauna oven
+construction-recipe-DLSaunaOven-description = A stone-filled stove for a steam room. Light it with wood or paper and pour water over the stones.
+
+dl-sauna-wet = The stones look damp.
+dl-sauna-dry = The stones look dry.
+dl-sauna-fuel = There is fuel in the firebox.
+dl-sauna-ash = There is a pile of smoldering ash in the firebox.
+dl-sauna-full = There's no room in the firebox!
+dl-sauna-no-water = There's no water!
+dl-sauna-light = You light the sauna oven.
+dl-sauna-light-other = { CAPITALIZE($user) } lights the sauna oven.
+dl-sauna-stop = You shut off the air supply to the oven.
+dl-sauna-stop-other = { CAPITALIZE($user) } shuts off the air supply to the oven.
+dl-sauna-wood = You toss wood into the firebox.
+dl-sauna-wood-other = { CAPITALIZE($user) } tosses wood into the firebox.
+dl-sauna-bin = You put a whole tray of paper into the firebox.
+dl-sauna-bin-other = { CAPITALIZE($user) } puts a whole tray of paper into the firebox.
+dl-sauna-paper = You toss some paper into the firebox.
+dl-sauna-paper-other = { CAPITALIZE($user) } tosses some paper into the firebox.
+dl-sauna-pour = You pour a little water over the stones.
+dl-sauna-pour-other = { CAPITALIZE($user) } pours a little water over the stones.

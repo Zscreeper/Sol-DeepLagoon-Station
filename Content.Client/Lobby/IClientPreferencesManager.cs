@@ -5,6 +5,7 @@ namespace Content.Client.Lobby
     public interface IClientPreferencesManager
     {
         event Action OnServerDataLoaded;
+        event Action? PrivateLoadoutsChanged;
         event Action<bool>? OnChatPanelSaved;
         void UpdateChatPanelSettings(string data);
 
@@ -16,7 +17,8 @@ namespace Content.Client.Lobby
         void SelectCharacter(ICharacterProfile profile);
         void SelectCharacter(int slot);
         void UpdateCharacter(ICharacterProfile profile, int slot);
-        void CreateCharacter(ICharacterProfile profile);
+        /// <returns>The free slot assigned to the new profile. Selection is unchanged.</returns>
+        int CreateCharacter(ICharacterProfile profile);
         void DeleteCharacter(ICharacterProfile profile);
         void DeleteCharacter(int slot);
     }

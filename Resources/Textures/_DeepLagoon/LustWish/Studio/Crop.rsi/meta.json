@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'leather_whip_pink_hard'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | soft: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'leather_whip_pink_weak'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | crop: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'leather_crotch_pink_hard'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | softcrop: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'leather_crotch_pink_weak'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inhand-left: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_left.dmi (state 'leather_whip_pink_weak'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inhand-right: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_right.dmi (state 'leather_whip_pink_weak'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | equipped-MASK: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_masks.dmi (state 'leather_whip'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | crop-equipped-MASK: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/master_files/icons/mob/clothing/mask_muzzled.dmi (state 'leather_crotch'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "soft"
+    },
+    {
+      "name": "crop"
+    },
+    {
+      "name": "softcrop"
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4,
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4,
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "equipped-MASK",
+      "directions": 4
+    },
+    {
+      "name": "crop-equipped-MASK",
+      "directions": 4
+    }
+  ]
+}

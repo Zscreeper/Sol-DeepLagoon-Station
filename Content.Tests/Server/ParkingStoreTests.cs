@@ -215,6 +215,30 @@ public sealed class ParkingStoreTests
     }
 
     [Test]
+    public void FullRedemptionIsAvailableBeforeSameShiftFreeReturn()
+    {
+        using var store = new ParkingStore(":memory:");
+        var owner = Guid.NewGuid();
+        var shift = Guid.NewGuid();
+        var slot = store.BeginPurchase(owner, Guid.NewGuid(), 1);
+        var ship = Ship(1) with { SavedShift = shift, FreeReturnAt = ParkingRules.FreeReturnDelay, UpgradesPreserved = true };
+        store.GrantPurchase(owner, slot);
+        store.Save(owner, slot.Id, ship);
+        store.FinishSave(owner, slot.Id);
+
+        Assert.Throws<InvalidOperationException>(() => store.BeginRedeem(owner, slot.Id, 0, shift, TimeSpan.Zero));
+        var pending = store.BeginRedeem(owner, slot.Id, 0, shift, TimeSpan.Zero, preserveUpgrades: true);
+        Assert.That(pending.Phase, Is.EqualTo("redeeming"));
+        Assert.That(pending.PreserveUpgrades, Is.True);
+        Assert.That(pending.RedemptionPrice, Is.EqualTo(ParkingRules.RedemptionPrice(ship.OriginalPrice, true)));
+        Assert.Throws<InvalidOperationException>(() => store.BeginRedeem(owner, slot.Id, 0, shift, TimeSpan.Zero));
+        Assert.Throws<InvalidOperationException>(() => store.CompleteRedeem(owner, slot.Id));
+        store.MarkPaid(owner, slot.Id);
+        store.CompleteRedeem(owner, slot.Id);
+        Assert.That(store.Slot(owner, slot.Id).Phase, Is.EqualTo("empty"));
+    }
+
+    [Test]
     public void RedemptionPricesUseTheSelectedPolicyWithoutIntegerOverflow()
     {
         Assert.That(ParkingRules.RedemptionPrice(81733), Is.EqualTo(81733));

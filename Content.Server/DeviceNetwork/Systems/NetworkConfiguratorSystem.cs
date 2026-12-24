@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.Administration.Logs;
 using Content.Server.DeviceLinking.Systems;
@@ -27,6 +28,7 @@ namespace Content.Server.DeviceNetwork.Systems;
 [UsedImplicitly]
 public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfiguratorSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private DeviceListSystem _deviceListSystem = default!;
     [Dependency] private DeviceLinkSystem _deviceLinkSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -667,7 +669,9 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
                 $"{ToPrettyString(args.Actor):actor} removed buffered device {ToPrettyString(removedDevice):subject} from {ToPrettyString(uid):tool}");
         }
 
-        component.Devices.Remove(args.Address);
+        var removed = component.Devices.Remove(args.Address);
+        _trace.Record(removed ? TraceKind.Action : TraceKind.Refusal, args.Actor, uid, removed ? removedDevice : null,
+            detail: removed ? "Конфигуратор · устройство удалено из буфера" : "Конфигуратор · устройство не найдено");
         if (TryComp(removedDevice, out DeviceNetworkComponent? device))
             device.Configurators.Remove(uid);
 
@@ -682,7 +686,10 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
         _adminLogger.Add(LogType.DeviceLinking, LogImpact.Low,
             $"{ToPrettyString(args.Actor):actor} cleared buffered devices from {ToPrettyString(uid):tool}");
 
+        var count = component.Devices.Count;
         ClearDevices(uid, component);
+        if (count != 0)
+            _trace.Record(TraceKind.Action, args.Actor, uid, detail: "Конфигуратор · буфер очищен", count: count);
         UpdateListUiState(uid, component);
     }
 
@@ -701,7 +708,10 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
     private void OnClearLinks(EntityUid uid, NetworkConfiguratorComponent configurator, NetworkConfiguratorClearLinksMessage args)
     {
         if (!configurator.ActiveDeviceLink.HasValue || !configurator.DeviceLinkTarget.HasValue)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Конфигуратор · выберите оба устройства");
             return;
+        }
 
         _adminLogger.Add(LogType.DeviceLinking, LogImpact.Low,
             $"{ToPrettyString(args.Actor):actor} cleared links between {ToPrettyString(configurator.ActiveDeviceLink.Value):subject} and {ToPrettyString(configurator.DeviceLinkTarget.Value):subject2} with {ToPrettyString(uid):tool}");
@@ -737,28 +747,33 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
     private void OnToggleLinks(EntityUid uid, NetworkConfiguratorComponent configurator, NetworkConfiguratorToggleLinkMessage args)
     {
         if (!configurator.ActiveDeviceLink.HasValue || !configurator.DeviceLinkTarget.HasValue)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Конфигуратор · выберите оба устройства");
             return;
+        }
 
         if (TryComp(configurator.ActiveDeviceLink, out DeviceLinkSourceComponent? activeSource) && TryComp(configurator.DeviceLinkTarget, out DeviceLinkSinkComponent? targetSink))
         {
-            _deviceLinkSystem.ToggleLink(
+            var success = _deviceLinkSystem.ToggleLink(
                 args.Actor,
                 configurator.ActiveDeviceLink.Value,
                 configurator.DeviceLinkTarget.Value,
                 args.Source, args.Sink,
                 activeSource, targetSink);
+            TraceLink(success, uid, args, configurator.ActiveDeviceLink.Value, configurator.DeviceLinkTarget.Value, activeSource);
 
             UpdateLinkUiState(uid, configurator.ActiveDeviceLink.Value, configurator.DeviceLinkTarget.Value, activeSource);
         }
         else if (TryComp(configurator.DeviceLinkTarget, out DeviceLinkSourceComponent? targetSource) && TryComp(configurator.ActiveDeviceLink, out DeviceLinkSinkComponent? activeSink))
         {
-            _deviceLinkSystem.ToggleLink(
+            var success = _deviceLinkSystem.ToggleLink(
                 args.Actor,
                 configurator.DeviceLinkTarget.Value,
                 configurator.ActiveDeviceLink.Value,
                 args.Source, args.Sink,
                 targetSource, activeSink
                 );
+            TraceLink(success, uid, args, configurator.DeviceLinkTarget.Value, configurator.ActiveDeviceLink.Value, targetSource);
 
             UpdateLinkUiState(
                 uid,
@@ -767,6 +782,19 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
                 targetSource
                 );
         }
+        else
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Конфигуратор · несовместимые устройства");
+    }
+
+    private void TraceLink(bool success, EntityUid tool, NetworkConfiguratorToggleLinkMessage args,
+        EntityUid source, EntityUid sink, DeviceLinkSourceComponent ports)
+    {
+        if (!_trace.Enabled)
+            return;
+
+        var linked = success && _deviceLinkSystem.GetLinks(source, sink, ports).Contains((args.Source, args.Sink));
+        _trace.Record(success ? TraceKind.Action : TraceKind.Refusal, args.Actor, tool, sink, source,
+            !success ? "Конфигуратор · соединение отклонено" : linked ? "Устройства соединены" : "Устройства отсоединены");
     }
 
     /// <summary>
@@ -775,7 +803,10 @@ public sealed partial class NetworkConfiguratorSystem : SharedNetworkConfigurato
     private void OnSaveLinks(EntityUid uid, NetworkConfiguratorComponent configurator, NetworkConfiguratorLinksSaveMessage args)
     {
         if (!configurator.ActiveDeviceLink.HasValue || !configurator.DeviceLinkTarget.HasValue)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Конфигуратор · выберите оба устройства");
             return;
+        }
 
         if (TryComp(configurator.ActiveDeviceLink, out DeviceLinkSourceComponent? activeSource) && TryComp(configurator.DeviceLinkTarget, out DeviceLinkSinkComponent? targetSink))
         {

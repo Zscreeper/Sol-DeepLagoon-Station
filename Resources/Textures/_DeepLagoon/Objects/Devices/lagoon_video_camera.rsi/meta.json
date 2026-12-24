@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. recording: Aurorastation/Aurora.3 contributors, https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/icons/obj/bureaucracy.dmi (state \u0027camera_investigator\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | idle: Aurorastation/Aurora.3 contributors, https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/icons/obj/bureaucracy.dmi (state \u0027camera_investigator_off\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "recording"
+    },
+    {
+      "name": "idle"
+    }
+  ],
+  "provenance": [
+    {
+      "name": "recording",
+      "ss13": "Aurorastation/Aurora.3",
+      "commit": "343de8858cb6166e9634881d23913410c0e37f84",
+      "path": "icons/obj/bureaucracy.dmi",
+      "state": "camera_investigator",
+      "author": "Aurorastation/Aurora.3 contributors",
+      "url": "https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/icons/obj/bureaucracy.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/README.md",
+      "sha256": "A3FA25EE7AE7C4A384ECC7C853C7C1DB53AEB32F88B0C3EF266DD76267E5FC18",
+      "offset": 300,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    },
+    {
+      "name": "idle",
+      "ss13": "Aurorastation/Aurora.3",
+      "commit": "343de8858cb6166e9634881d23913410c0e37f84",
+      "path": "icons/obj/bureaucracy.dmi",
+      "state": "camera_investigator_off",
+      "author": "Aurorastation/Aurora.3 contributors",
+      "url": "https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/icons/obj/bureaucracy.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/Aurorastation/Aurora.3/blob/343de8858cb6166e9634881d23913410c0e37f84/README.md",
+      "sha256": "A3FA25EE7AE7C4A384ECC7C853C7C1DB53AEB32F88B0C3EF266DD76267E5FC18",
+      "offset": 301,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    }
+  ]
+}

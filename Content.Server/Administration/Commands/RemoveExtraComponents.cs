@@ -1,6 +1,7 @@
 ﻿using Content.Shared.Administration;
 using Robust.Shared.Console;
 using Robust.Shared.Prototypes;
+using Content.Server._DeepLagoon.Administration;
 
 namespace Content.Server.Administration.Commands
 {
@@ -41,7 +42,8 @@ namespace Content.Server.Administration.Commands
 
                 foreach (var component in entityManager.GetComponents(entity))
                 {
-                    if (metaData.EntityPrototype.Components.ContainsKey(fac.GetComponentName(component.GetType())))
+                    if (component is GridEditorOriginComponent ||
+                        metaData.EntityPrototype.Components.ContainsKey(fac.GetComponentName(component.GetType())))
                         continue;
 
                     entityManager.RemoveComponent(entity, component);

@@ -27,6 +27,7 @@ public sealed partial class RevertPolymorph : EntityEffect
 
         // Make it into a prototype
         entityManager.EnsureComponent<PolymorphableComponent>(uid);
-        polySystem.Revert(uid);
+        var source = args is EntityEffectReagentArgs { Reagent: { } reagent } ? $"реагент {reagent.ID}" : "эффект";
+        polySystem.Revert(uid, source);
     }
 }

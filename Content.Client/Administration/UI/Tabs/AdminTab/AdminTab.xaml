@@ -18,6 +18,7 @@
             <cc:CommandButton Command="artmoderation" Text="{Loc dl-art-moderation-title}"/>
             <cc:CommandButton Command="faxui" Text="{Loc admin-player-actions-window-admin-fax}"/>
             <cc:CommandButton Command="timetransferpanel" Text="{Loc admin-player-actions-window-time-transfer}"/>
+            <cc:CommandButton Command="dlcleanupmanager" Text="{Loc dl-cleanup-manager-title}"/>
         </GridContainer>
     </BoxContainer>
 </Control>

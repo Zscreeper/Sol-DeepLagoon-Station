@@ -1,4 +1,5 @@
 using Content.Server.Power.Components;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Shared._Crescent.ShipShields;
 using Content.Shared._Mono.SpaceArtillery;
 using Content.Shared.Physics;
@@ -26,6 +27,7 @@ public sealed partial class ShipShieldsSystem : EntitySystem
     private const float EmitterUpdateRate = 1.5f;
 
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private CombatTraceSystem _combatTrace = default!;
     [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private PhysicsSystem _physicsSystem = default!;
     [Dependency] private PvsOverrideSystem _pvsSys = default!;
@@ -58,8 +60,10 @@ public sealed partial class ShipShieldsSystem : EntitySystem
             var previousShield = emitter.Shield;
             // Exodus-end
 
-            if (CalculateLoadDamage(emitter) >= emitter.MaxDraw)
+            // DeepLagoon start
+            if (CalculateLoadDamage(emitter) >= EffectiveMaxDraw(emitter))
                 emitter.Recharging = true;
+            // DeepLagoon end
             if (!power.Powered)
                 emitter.Recharging = true;
 
@@ -99,8 +103,10 @@ public sealed partial class ShipShieldsSystem : EntitySystem
             var filter = _station.GetInOwningStation(uid);
             var disabled = HasComp<ShipShieldDisabledGridComponent>(parent);
 
-            if (emitter.Damage > emitter.DamageLimit)
+            // DeepLagoon start
+            if (emitter.Damage > EffectiveDamageLimit(emitter))
                 emitter.OverloadAccumulator = emitter.DamageOverloadTimePunishment;
+            // DeepLagoon end
 
             if (!disabled && !emitter.Recharging && emitter.Shield is null && emitter.OverloadAccumulator < 1)
             {

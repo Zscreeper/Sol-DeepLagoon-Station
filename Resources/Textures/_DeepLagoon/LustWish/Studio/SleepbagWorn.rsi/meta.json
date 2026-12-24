@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. open: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_suit/sleepbag_normal.dmi (state 'sleepbag_pink_deflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inflated: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_suit/sleepbag_normal.dmi (state 'sleepbag_pink_inflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 64,
+    "y": 64
+  },
+  "states": [
+    {
+      "name": "open",
+      "directions": 4
+    },
+    {
+      "name": "inflated",
+      "directions": 4
+    }
+  ]
+}

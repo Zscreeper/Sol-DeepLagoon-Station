@@ -37,16 +37,18 @@ public sealed partial class UserDbDataManager : IPostInjectInit
 
         var cts = new CancellationTokenSource();
         var task = Load(session, cts.Token);
-        var data = new UserData(cts, task);
+        var data = new UserData(session, cts, task);
 
         _users.Add(session.UserId, data);
     }
 
     public void ClientDisconnected(ICommonSession session)
     {
-        _users.Remove(session.UserId, out var data);
-        if (data == null)
-            throw new InvalidOperationException("Did not have cached data in ClientDisconnect!");
+        // Disconnect can precede InGame, or arrive after a new session took the same ID.
+        if (!_users.TryGetValue(session.UserId, out var data) || !ReferenceEquals(data.Session, session))
+            return;
+
+        _users.Remove(session.UserId);
 
         data.Cancel.Cancel();
         data.Cancel.Dispose();
@@ -148,7 +150,7 @@ public sealed partial class UserDbDataManager : IPostInjectInit
         _sawmill = _logManager.GetSawmill("userdb");
     }
 
-    private sealed record UserData(CancellationTokenSource Cancel, Task Task);
+    private sealed record UserData(ICommonSession Session, CancellationTokenSource Cancel, Task Task);
 
     public delegate Task OnLoadPlayer(ICommonSession player, CancellationToken cancel);
 

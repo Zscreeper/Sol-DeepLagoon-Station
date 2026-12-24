@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared._DeepLagoon.Medical;
+using Content.Shared._Shitmed.CCVar;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Pain.Components;
@@ -518,7 +520,8 @@ public partial class PainSystem
     {
         if (!_screamsEnabled
             || !_random.Prob(_screamChance)
-            || _mobState.IsDead(body))
+            || _mobState.IsDead(body)
+            || GetPainMultiplier(body) == 0f)
             return null;
 
         CleanupSounds(nerveSys);
@@ -536,7 +539,8 @@ public partial class PainSystem
     public Entity<AudioComponent>? PlayPainSound(EntityUid body, SoundSpecifier specifier, AudioParams? audioParams = null, string? screamString = null)
     {
         if (!_screamsEnabled
-            || !_random.Prob(_screamChance))
+            || !_random.Prob(_screamChance)
+            || GetPainMultiplier(body) == 0f)
             return null;
 
         if (screamString != null)
@@ -554,7 +558,8 @@ public partial class PainSystem
         if (!_screamsEnabled
             || !_random.Prob(_screamChance)
             || !TryComp(body, out ConsciousnessComponent? consciousness)
-            || !consciousness.HasPainScreams)
+            || !consciousness.HasPainScreams
+            || GetPainMultiplier(body) == 0f)
             return null;
 
         var sound = _IHaveNoMouthAndIMustScream.PlayPvs(specifier, body, audioParams);
@@ -576,7 +581,8 @@ public partial class PainSystem
         string? screamString = null)
     {
         if (!_screamsEnabled
-            || !_random.Prob(_screamChance))
+            || !_random.Prob(_screamChance)
+            || GetPainMultiplier(body) == 0f)
             return;
 
         if (screamString != null)
@@ -659,6 +665,9 @@ public partial class PainSystem
             || _mobState.IsDead(body)
             || HasComp<GodmodeComponent>(body))
             return;
+
+        if (_net.IsServer && nerveSys.PainReliefMultiplier != GetPainMultiplier(body))
+            RefreshPainRelief(body);
 
         var shouldUpdate = false;
         if (nerveSys.LastPainThreshold != nerveSys.Pain)
@@ -749,6 +758,8 @@ public partial class PainSystem
         }
     }
 
+    public void RefreshReducedPainSensitivity(EntityUid body) => RefreshPainRelief(body);
+
     private void UpdateNerveSystemPain(EntityUid uid, NerveSystemComponent? nerveSys = null)
     {
         if (!Resolve(uid, ref nerveSys, false)
@@ -768,6 +779,17 @@ public partial class PainSystem
         }
 
         var newPain = FixedPoint2.Clamp(woundPain, 0, nerveSys.SoftPainCap) + totalPain - woundPain;
+        if (_cfg.GetCVar(SurgeryCVars.DeepLagoonPainEnabled)
+            && TryComp<PainDecayComponent>(uid, out var decay))
+        {
+            var elapsed = (_timing.CurTime - decay.StartTime).TotalSeconds;
+            var remaining = decay.DecayDuration.TotalSeconds > 0
+                ? Math.Clamp(1 - elapsed / decay.DecayDuration.TotalSeconds, 0, 1) : 0;
+            newPain = FixedPoint2.Min(newPain, decay.InitialPain * remaining);
+        }
+        nerveSys.UnmitigatedPain = newPain;
+        nerveSys.PainReliefMultiplier = GetPainMultiplier(organ.Body.Value);
+        newPain *= nerveSys.PainReliefMultiplier;
 
         nerveSys.UpdateTime = _timing.CurTime + nerveSys.ThresholdUpdateTime;
         if (nerveSys.Pain != newPain)
@@ -824,7 +846,7 @@ public partial class PainSystem
 
     private void ApplyPainReflexesEffects(EntityUid body, Entity<NerveSystemComponent> nerveSys, PainThresholdTypes reaction)
     {
-        if (!_net.IsServer)
+        if (!_net.IsServer || GetPainMultiplier(body) == 0f)
             return;
 
         var sex = Sex.Unsexed;

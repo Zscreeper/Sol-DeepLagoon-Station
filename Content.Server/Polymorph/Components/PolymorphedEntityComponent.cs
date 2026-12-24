@@ -20,6 +20,9 @@ public sealed partial class PolymorphedEntityComponent : Component
     [DataField(required: true)]
     public EntityUid Parent;
 
+    /// <summary>Origin of this transformation for the eventual return log.</summary>
+    public string LogSource = "полиморф";
+
     /// <summary>
     /// The amount of time that has passed since the entity was created
     /// used for tracking the duration

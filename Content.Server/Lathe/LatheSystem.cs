@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Server.Administration.Logs;
+using Content.Server._DeepLagoon.Reconstruction;
+using Content.Shared._DeepLagoon.Reconstruction;
+using Robust.Shared.Player;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Cargo.Systems;
 using Content.Server.Construction; // Frontier
@@ -50,6 +53,8 @@ namespace Content.Server.Lathe
     [UsedImplicitly]
     public sealed partial class LatheSystem : SharedLatheSystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
+        private readonly ItemCraftOrders _orders = new();
         [Dependency] private IGameTiming _timing = default!;
         [Dependency] private EntityLookupSystem _lookup = default!;
         [Dependency] private IPrototypeManager _proto = default!;
@@ -243,6 +248,10 @@ namespace Content.Server.Lathe
 
         public bool TryAddToQueue(EntityUid uid, LatheRecipePrototype recipe, int quantity, LatheComponent? component = null, // Frontier: add quantity
                                    EntityUid? actor = null, bool canDebt = false) // Mono
+            => QueueRecipe(uid, recipe, quantity, component, actor, canDebt, null);
+
+        private bool QueueRecipe(EntityUid uid, LatheRecipePrototype recipe, int quantity, LatheComponent? component,
+            EntityUid? actor, bool canDebt, ItemCraftOrder? repeat)
         {
             if (!Resolve(uid, ref component))
                 return false;
@@ -265,6 +274,15 @@ namespace Content.Server.Lathe
             // End Frontier
             // component.Queue.Add(recipe); // Frontier
 
+            if (_trace.Enabled)
+            {
+                var order = repeat ?? new ItemCraftOrder(actor,
+                    TryComp<ActorComponent>(actor, out var player) ? player.PlayerSession.UserId.UserId : null,
+                    _trace.NewLink());
+                _orders.Add(component.Queue[^1], quantity, order);
+                _trace.Record(TraceKind.Order, order.Actor, uid, detail: recipe.ID, count: quantity,
+                    link: order.Link, user: order.User);
+            }
             return true;
         }
 
@@ -297,6 +315,7 @@ namespace Content.Server.Lathe
                 return false;
             }
 
+            var order = _trace.Enabled ? _orders.Start(component, batch) : default;
             foreach (var (mat, amount) in recipe.Materials)
             {
                 var adjustedAmount = -GetMaterialCost(recipe, mat, amount, component.FinalMaterialUseMultiplier);
@@ -333,6 +352,9 @@ namespace Content.Server.Lathe
                         else
                             QueueDel(conEnt);
 
+                        if (_trace.Enabled)
+                            _trace.Record(TraceKind.Consume, order.Actor, conEnt, uid, detail: recipe.ID,
+                                count: Math.Min(count, remaining), link: order.Link, user: order.User);
                         remaining -= count;
                         if (remaining <= 0)
                             break;
@@ -386,6 +408,7 @@ namespace Content.Server.Lathe
 
             if (comp.CurrentRecipe != null)
             {
+                var order = _trace.Enabled ? _orders.Finish(comp) : default;
                 if (comp.CurrentRecipe.Result is { } resultProto)
                 {
                     var recipe = comp.CurrentRecipe;
@@ -476,6 +499,9 @@ namespace Content.Server.Lathe
                             _contraband.HandleContrabandValueByCompany(result, prodComp.Actor);
                         }
 
+                        if (_trace.Enabled)
+                            _trace.Record(TraceKind.Craft, order.Actor, result, source: uid, detail: recipe.ID,
+                                count: Math.Max(1, _stack.GetCount(result)), link: order.Link, user: order.User);
                         _stack.TryMergeToContacts(result);
                     }
                 }
@@ -506,7 +532,7 @@ namespace Content.Server.Lathe
                 // <Mono>
                 // Add the actor that previously queued to looped items
                 if (comp.Loop)
-                    TryAddToQueue(uid, comp.CurrentRecipe, 1, comp, prodComp.Actor, true);
+                    QueueRecipe(uid, comp.CurrentRecipe, 1, comp, prodComp.Actor, true, order);
 
                 _deviceLink.SendSignal(uid, comp.ProducedPort, true);
                 // </Mono>
@@ -662,6 +688,8 @@ namespace Content.Server.Lathe
                         LogImpact.Low,
                         $"{ToPrettyString(args.Actor):player} queued {args.Quantity} {GetRecipeName(recipe)} at {ToPrettyString(uid):lathe}");
                 }
+                else
+                    _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: recipe.ID, count: args.Quantity);
                 // End Frontier
             }
             TryStartProducing(uid, component);
@@ -690,7 +718,10 @@ namespace Content.Server.Lathe
         {
             var id = args.Index;
             if (ent.Comp.Queue.RemoveAll(recipe => recipe.Index == id) != 0)
+            {
+                _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: "отменён заказ", count: id);
                 UpdateUserInterfaceState(ent, ent.Comp);
+            }
         }
         // </Mono>
         #endregion

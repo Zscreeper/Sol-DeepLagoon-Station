@@ -71,6 +71,7 @@ namespace Content.Client.Entry
         [Dependency] private DocumentParsingManager _documentParsingManager = default!;
         [Dependency] private GhostKickManager _ghostKick = default!;
         [Dependency] private Content.Client._DeepLagoon.Music.MusicNetManager _musicNet = default!;
+        [Dependency] private Content.Client._DeepLagoon.DigitalCamera.CameraMediaNetManager _cameraMediaNet = default!;
         [Dependency] private ExtendedDisconnectInformationManager _extendedDisconnectInformation = default!;
         [Dependency] private JobRequirementsManager _jobRequirements = default!;
         [Dependency] private ContentLocalizationManager _contentLoc = default!;
@@ -147,6 +148,7 @@ namespace Content.Client.Entry
             _viewportManager.Initialize();
             _ghostKick.Initialize();
             _musicNet.Initialize();
+            _cameraMediaNet.Initialize();
             _extendedDisconnectInformation.Initialize();
             _jobRequirements.Initialize();
             _playbackMan.Initialize();

@@ -227,7 +227,7 @@ public sealed partial class BitrunSystem : EntitySystem
             return;
 
         foreach (var avatar in run.Avatars.ToArray())
-            Disconnect(avatar, false);
+            Disconnect(avatar, false, run.Completed ? "сеанс завершён" : "сеанс прерван");
 
         if (!run.Completed && Exists(run.Server))
             _results[run.Server] = Loc.GetString("bitrun-aborted");

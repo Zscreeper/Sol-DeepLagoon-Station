@@ -10,6 +10,7 @@
     - sprite: Structures/Machines/VendingMachines/random.rsi
       state: any
   - type: RandomSpawner
+    offset: 0
     prototypes:
       - VendingMachineCigs
       - VendingMachineCoffee
@@ -59,5 +60,6 @@
     - sprite: Structures/Machines/VendingMachines/random.rsi
       state: clothing
   - type: EntityTableSpawner
+    offset: 0
     table: !type:NestedSelector
       tableId: ClothingVendorTable

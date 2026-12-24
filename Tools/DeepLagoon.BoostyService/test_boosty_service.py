@@ -27,6 +27,7 @@ def source(**changes):
 class FakeAccounts:
     def __init__(self):
         self.uid, self.balance, self.receipts = UID, 0, {}
+        self.month_by_receipt = {}
         self.calls, self.drop, self.reply, self.failure = [], False, None, None
 
     def call(self, action, body):
@@ -43,13 +44,15 @@ class FakeAccounts:
         applied = existing is None
         gifts = {0: 0, 1: 0, 2: 100, 3: 250, 4: 1000}
         awarded = gifts[body["tier"]] - gifts[body.get("previous_tier", 0)] if applied else 0
+        month = self.month_by_receipt.get(body["receipt"], 1) if applied else 0
+        awarded = awarded * {2: 110, 3: 120}.get(month, 140 if month >= 4 else 100) // 100
         self.balance += awarded
         self.receipts[body["receipt"]] = canonical(body)
         if self.drop:
             self.drop = False
             raise ServiceError("transport_unavailable")
         return self.reply or dict(uid=self.uid, request_id=body["request_id"], balance=self.balance,
-                                  applied=applied, awarded=awarded)
+                                  applied=applied, awarded=awarded, boosty_month=month)
 
 
 class Tests(unittest.TestCase):
@@ -98,9 +101,12 @@ class Tests(unittest.TestCase):
 
     def test_next_month_is_a_separate_gift(self):
         next_time = NOW + 30 * 86400
-        self.store.ingest([self.event(), paid_event({**source(), "createdAt": next_time}, self.settings, next_time)])
+        renewal = paid_event({**source(), "createdAt": next_time}, self.settings, next_time)
+        self.accounts.month_by_receipt[f"boosty:event:{self.settings.owner_id}:{renewal.key}"] = 2
+        self.store.ingest([renewal, self.event()])
         deliver(self.store, self.settings, self.accounts, next_time)
-        self.assertEqual(self.accounts.balance, 500)
+        self.assertEqual(self.store.status(), {"confirmed": 2})
+        self.assertEqual(self.accounts.balance, 525)
         self.assertEqual(len(self.accounts.receipts), 2)
 
     def test_changed_source_rolls_back_entire_scan(self):
@@ -208,12 +214,40 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ServiceError, "account_upgrade_required"):
             Accounts(self.settings, Transport()).ready()
 
+    def test_worker_refuses_old_fixed_gift_account_api(self):
+        class Transport:
+            def request(self, *args):
+                return dict(ready=True, paid_subscription_api_version=1, paid_subscription_upgrade_api_version=1)
+        with self.assertRaisesRegex(ServiceError, "account_upgrade_required"):
+            Accounts(self.settings, Transport()).ready()
+
     def test_unknown_levels_dates_periods_stop_without_paying(self):
         for fields in [dict(levelId=9), dict(createdAt=NOW + 301), dict(period=13),
                        dict(period=True), dict(amount="NaN"), dict(user={}), dict(createdAt="123")]:
             with self.subTest(fields=fields), self.assertRaises(ServiceError):
                 self.event(**fields)
         self.assertEqual(self.accounts.balance, 0)
+
+    def test_renewal_ack_requires_exact_month_and_amount(self):
+        for month, previous, amount in [(1, 0, 250), (2, 0, 275), (3, 0, 300), (4, 0, 350),
+                                        (19, 0, 350), (2, 2, 165), (6, 2, 210)]:
+            payload = dict(expected_uid=UID, request_id="test", previous_tier=previous)
+            reply = dict(uid=UID, request_id="test", balance=1000, applied=True, awarded=amount, boosty_month=month)
+            self.assertEqual(acknowledgement(reply, payload, 3)["awarded"], amount)
+            for bad in (dict(awarded=amount+1), dict(boosty_month=True), dict(boosty_month=0)):
+                with self.assertRaisesRegex(ServiceError, "invalid_payment_acknowledgement"):
+                    acknowledgement({**reply, **bad}, payload, 3)
+
+    def test_earlier_payment_backoff_blocks_only_later_months_of_that_supporter(self):
+        first = self.event()
+        next_time = NOW + 30 * 86400
+        second = paid_event({**source(), "createdAt": next_time}, self.settings, next_time)
+        other = replace(first, key="other", user="9999")
+        self.store.ingest([second, first, other])
+        self.assertEqual([r["key"] for r in self.store.pending(next_time) if r["key"] != "other"],
+                         [first.key, second.key])
+        self.store.change(first.key, state="retry", due=next_time + 60)
+        self.assertEqual([r["key"] for r in self.store.pending(next_time)], ["other"])
 
     def test_calendar_month_and_all_gifts(self):
         jan31 = int(datetime(2027, 1, 31, 12, tzinfo=timezone.utc).timestamp())

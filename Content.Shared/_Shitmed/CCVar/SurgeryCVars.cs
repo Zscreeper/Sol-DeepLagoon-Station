@@ -15,6 +15,9 @@ public sealed class SurgeryCVars : CVars
     public static readonly CVarDef<bool> DeepLagoonSurgeryEnabled =
         CVarDef.Create("surgery.deeplagoon_enabled", true, CVar.SERVER | CVar.REPLICATED);
 
+    public static readonly CVarDef<bool> TraceIntegrity =
+        CVarDef.Create("surgery.trace_integrity", false, CVar.SERVER);
+
     /// <summary>
     /// Whether or not players can operate on themselves.
     /// </summary>
@@ -110,6 +113,10 @@ public sealed class SurgeryCVars : CVars
     #endregion
 
     #region Pain CVars
+
+    /// <summary>Enables the December 12 pain rework. Disable for the previous Woundmed pain behavior.</summary>
+    public static readonly CVarDef<bool> DeepLagoonPainEnabled =
+        CVarDef.Create("pain.deeplagoon_enabled", true, CVar.SERVER | CVar.REPLICATED);
 
     public static readonly CVarDef<bool> PainScreams =
         CVarDef.Create("pain.screams", true, CVar.SERVER | CVar.REPLICATED);

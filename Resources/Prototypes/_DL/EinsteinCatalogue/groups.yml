@@ -3,6 +3,10 @@
   canCustomizeName: false
   groups:
   - DLLoadoutPortableJukebox
+  - DLLoadoutCamera
+  - DLLoadoutCameraTripod
+  - DLLoadoutLagoonLaptop
+  - DLLoadoutCrimsonSun
   # DeepLagoon start - underwear loadout groups of the personal catalogue
   - DLUnderwearBottom
   - DLUnderwearTop

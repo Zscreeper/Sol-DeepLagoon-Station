@@ -18,8 +18,6 @@ public abstract partial class SharedEmpSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    private HashSet<EntityUid> _entSet = new();
-
     public override void Initialize()
     {
         base.Initialize();
@@ -66,16 +64,22 @@ public abstract partial class SharedEmpSystem : EntitySystem
     /// <param name="user">The player that caused the effect. Used for predicted audio.</param>
     public void EmpPulse(EntityCoordinates coordinates, float range, float energyConsumption, TimeSpan duration, EntityUid? user = null)
     {
+        if (TerminatingOrDeleted(coordinates.EntityId))
+            return;
+
         var pulse = new EmpPulseContext();
-        _entSet.Clear();
-        _lookup.GetEntitiesInRange(coordinates, range, _entSet);
-        foreach (var uid in _entSet)
+        // A handler can start another pulse before this one finishes.
+        foreach (var uid in _lookup.GetEntitiesInRange(coordinates, range))
         {
             TryEmpEffects(uid, energyConsumption, duration, user, pulse);
         }
+
+        if (!IsLiveTarget(coordinates.EntityId))
+            return;
+
         // TODO: replace with PredictedSpawn once it works with animated sprites
         if (_net.IsServer)
-            Spawn(EmpPulseEffectPrototype, coordinates);
+            SpawnAttachedTo(EmpPulseEffectPrototype, coordinates);
 
         _audio.PlayPredicted(EmpSound, coordinates, user);
     }
@@ -91,8 +95,15 @@ public abstract partial class SharedEmpSystem : EntitySystem
     public bool TryEmpEffects(EntityUid uid, float energyConsumption, TimeSpan duration, EntityUid? user = null)
         => TryEmpEffects(uid, energyConsumption, duration, user, new EmpPulseContext());
 
+    private bool IsLiveTarget(EntityUid uid)
+        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid);
+
     private bool TryEmpEffects(EntityUid uid, float energyConsumption, TimeSpan duration, EntityUid? user, EmpPulseContext pulse)
     {
+        // Another target in the same range query may already have removed this one.
+        if (!IsLiveTarget(uid) || !HasComp<TransformComponent>(uid))
+            return false;
+
         var attemptEv = new EmpAttemptEvent();
         RaiseLocalEvent(uid, ref attemptEv);
         if (attemptEv.Cancelled)
@@ -114,18 +125,22 @@ public abstract partial class SharedEmpSystem : EntitySystem
 
     private bool DoEmpEffects(EntityUid uid, float energyConsumption, TimeSpan duration, EntityUid? user, EmpPulseContext pulse)
     {
-        if (HasComp<Content.Shared._DeepLagoon.Apartments.ApartmentProtectedGridComponent>(Transform(uid).GridUid) ||
-            TryComp<ProtectedGridComponent>(Transform(uid).GridUid, out var protection) && protection.PreventEmpEvents)
+        // EmpAttemptEvent handlers can change the target or its grid.
+        if (!IsLiveTarget(uid) || !TryComp(uid, out TransformComponent? transform))
+            return false;
+
+        if (HasComp<Content.Shared._DeepLagoon.Apartments.ApartmentProtectedGridComponent>(transform.GridUid) ||
+            TryComp<ProtectedGridComponent>(transform.GridUid, out var protection) && protection.PreventEmpEvents)
             return false;
 
         var ev = new EmpPulseEvent(energyConsumption, false, false, duration, user, pulse);
         RaiseLocalEvent(uid, ref ev);
 
-        // TODO: replace with PredictedSpawn once it works with animated sprites
-        if (ev.Affected && _net.IsServer)
-            Spawn(EmpDisabledEffectPrototype, Transform(uid).Coordinates);
+        // Handlers can delete or move the target. Never reuse its pre-event transform.
+        if (ev.Affected && _net.IsServer && IsLiveTarget(uid) && TryComp(uid, out TransformComponent? current))
+            SpawnAttachedTo(EmpDisabledEffectPrototype, current.Coordinates);
 
-        if (!ev.Disabled)
+        if (!ev.Disabled || !IsLiveTarget(uid))
             return ev.Affected;
 
         var disabled = EnsureComp<EmpDisabledComponent>(uid);

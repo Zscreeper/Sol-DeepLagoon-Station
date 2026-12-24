@@ -8,6 +8,7 @@ using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
+using Robust.Shared.Timing;
 
 namespace Content.Shared.Pinpointer;
 
@@ -173,16 +174,21 @@ public abstract partial class SharedNavMapSystem : EntitySystem
             return;
         }
 
-        chunks = new();
+        args.State = GetDeltaState(component, args.FromTick);
+    }
+
+    protected virtual NavMapDeltaState GetDeltaState(NavMapComponent component, GameTick fromTick)
+    {
+        var chunks = new Dictionary<Vector2i, int[]>();
         foreach (var (origin, chunk) in component.Chunks)
         {
-            if (chunk.LastUpdate < args.FromTick)
+            if (chunk.LastUpdate < fromTick)
                 continue;
 
             chunks.Add(origin, chunk.TileData);
         }
 
-        args.State = new NavMapDeltaState(chunks, component.Beacons, component.RegionProperties, new(component.Chunks.Keys));
+        return new NavMapDeltaState(chunks, component.Beacons, component.RegionProperties, new(component.Chunks.Keys));
     }
 
     #endregion
@@ -245,19 +251,15 @@ public abstract partial class SharedNavMapSystem : EntitySystem
 
         public NavMapState CreateNewFullState(NavMapState state)
         {
-            var chunks = new Dictionary<Vector2i, int[]>(state.Chunks.Count);
-
-            foreach (var (index, data) in state.Chunks)
+            var chunks = new Dictionary<Vector2i, int[]>(AllChunks.Count);
+            foreach (var index in AllChunks)
             {
-                if (!AllChunks!.Contains(index))
+                if (!ModifiedChunks.TryGetValue(index, out var data) && !state.Chunks.TryGetValue(index, out data))
                     continue;
 
-                var newData = chunks[index] = new int[ArraySize];
-
-                if (ModifiedChunks.TryGetValue(index, out var updatedData))
-                    Array.Copy(newData, updatedData, ArraySize);
-                else
-                    Array.Copy(newData, data, ArraySize);
+                var copy = new int[data.Length];
+                Array.Copy(data, copy, data.Length);
+                chunks.Add(index, copy);
             }
 
             return new NavMapState(chunks, new(Beacons), new(Regions));

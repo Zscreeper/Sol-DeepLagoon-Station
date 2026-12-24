@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.Construction; //Mono
 using Content.Server.Power.Components;
@@ -34,6 +35,7 @@ namespace Content.Server.Xenoarchaeology.Equipment.Systems;
 /// </summary>
 public sealed partial class ArtifactAnalyzerSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
     [Dependency] private ArtifactSystem _artifact = default!;
@@ -299,19 +301,34 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
     private void OnScanButton(EntityUid uid, AnalysisConsoleComponent component, AnalysisConsoleScanButtonPressedMessage args)
     {
         if (component.AnalyzerEntity == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализатор не подключён");
             return;
+        }
 
         if (HasComp<ActiveArtifactAnalyzerComponent>(component.AnalyzerEntity))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализатор занят");
             return;
+        }
 
         var ent = GetArtifactForAnalysis(component.AnalyzerEntity);
         if (ent == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Сканирование · нет артефакта");
             return;
+        }
 
         var activeComp = EnsureComp<ActiveArtifactAnalyzerComponent>(component.AnalyzerEntity.Value);
         activeComp.StartTime = _timing.CurTime;
         activeComp.AccumulatedRunTime = TimeSpan.Zero;
         activeComp.Artifact = ent.Value;
+        if (_trace.Enabled)
+        {
+            activeComp.RequestedBy = args.Actor;
+            activeComp.TraceLink = _trace.NewLink();
+            _trace.Record(TraceKind.Order, args.Actor, uid, ent, component.AnalyzerEntity, "Анализ артефакта начат", link: activeComp.TraceLink);
+        }
 
         if (TryComp<ApcPowerReceiverComponent>(component.AnalyzerEntity.Value, out var powa))
             activeComp.AnalysisPaused = !powa.Powered;
@@ -324,18 +341,23 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
     private void OnPrintButton(EntityUid uid, AnalysisConsoleComponent component, AnalysisConsolePrintButtonPressedMessage args)
     {
         if (component.AnalyzerEntity == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализатор не подключён");
             return;
+        }
 
         if (!TryComp<ArtifactAnalyzerComponent>(component.AnalyzerEntity, out var analyzer) ||
             analyzer.LastAnalyzedNode == null ||
             analyzer.LastAnalyzerPointValue == null ||
             !analyzer.ReadyToPrint)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, component.AnalyzerEntity, detail: "Отчёт ещё не готов");
             return;
         }
         analyzer.ReadyToPrint = false;
 
         var report = Spawn(component.ReportEntityId, Transform(uid).Coordinates);
+        _trace.Record(TraceKind.Dispense, args.Actor, report, component.AnalyzerEntity, uid, "Распечатка анализа");
         _metaSystem.SetEntityName(report, Loc.GetString("analysis-report-title", ("id", analyzer.LastAnalyzedNode.Id)));
 
         var msg = GetArtifactScanMessage(analyzer);
@@ -344,7 +366,11 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
 
         _popup.PopupEntity(Loc.GetString("analysis-console-print-popup"), uid);
         if (TryComp<PaperComponent>(report, out var paperComp))
-            _paper.SetContent((report, paperComp), msg.ToMarkup());
+        {
+            var text = msg.ToMarkup();
+            _paper.SetContent((report, paperComp), text);
+            _trace.Record(TraceKind.Document, args.Actor, report, component.AnalyzerEntity, uid, text);
+        }
         UpdateUserInterface(uid, component);
     }
 
@@ -407,23 +433,36 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
     private void OnExtractButton(EntityUid uid, AnalysisConsoleComponent component, AnalysisConsoleExtractButtonPressedMessage args)
     {
         if (component.AnalyzerEntity == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализатор не подключён");
             return;
+        }
 
         if (!_research.TryGetClientServer(uid, out var server, out var serverComponent))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализ · сервер исследований недоступен");
             return;
+        }
 
         var artifact = GetArtifactForAnalysis(component.AnalyzerEntity);
         if (artifact == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Извлечение · нет артефакта");
             return;
+        }
 
         var pointValue = _artifact.GetResearchPointValue(artifact.Value);
 
         // no new nodes triggered so nothing to add
         if (pointValue == 0)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Извлечение · нет новых данных");
             return;
+        }
 
         _research.ModifyServerPoints(server.Value, pointValue, serverComponent);
         _artifact.AdjustConsumedPoints(artifact.Value, pointValue);
+        _trace.Record(TraceKind.Action, args.Actor, uid, artifact, component.AnalyzerEntity, "Извлечены очки исследования", count: pointValue);
 
         _audio.PlayPvs(component.ExtractSound, component.AnalyzerEntity.Value, AudioParams.Default.WithVolume(2f));
 
@@ -436,13 +475,24 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
     private void OnBiasButton(EntityUid uid, AnalysisConsoleComponent component, AnalysisConsoleBiasButtonPressedMessage args)
     {
         if (component.AnalyzerEntity == null)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Анализатор не подключён");
             return;
+        }
 
         if (!TryComp<TraversalDistorterComponent>(component.AnalyzerEntity, out var trav))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Искажатель недоступен");
             return;
+        }
 
         if (!_traversalDistorter.SetState(component.AnalyzerEntity.Value, trav, args.IsDown))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Искажатель · изменение заблокировано");
             return;
+        }
+        _trace.Record(TraceKind.Action, args.Actor, uid, component.AnalyzerEntity,
+            detail: args.IsDown ? "Искажатель · вниз" : "Искажатель · вверх");
 
         UpdateUserInterface(uid, component);
     }
@@ -469,6 +519,8 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
 
         _audio.PlayPvs(component.ScanFailureSound, component.Scanner, AudioParams.Default.WithVolume(3f));
 
+        if (_trace.Enabled && TryComp<ActiveArtifactAnalyzerComponent>(component.Scanner, out var scan) && scan.RequestedBy is { } actor)
+            _trace.Record(TraceKind.Refusal, actor, analyzer.Console ?? component.Scanner, artifact, component.Scanner, "Анализ артефакта прерван", link: scan.TraceLink);
         RemComp<ActiveArtifactAnalyzerComponent>(component.Scanner);
         if (analyzer.Console != null)
             UpdateUserInterface(analyzer.Console.Value);
@@ -488,6 +540,8 @@ public sealed partial class ArtifactAnalyzerSystem : EntitySystem
         component.ReadyToPrint = true;
         _audio.PlayPvs(component.ScanFinishedSound, uid);
         component.LastAnalyzedArtifact = active.Artifact;
+        if (active.RequestedBy is { } actor)
+            _trace.Record(TraceKind.Action, actor, component.Console ?? uid, active.Artifact, uid, "Анализ артефакта завершён", link: active.TraceLink);
         UpdateAnalyzerInformation(uid, component);
 
         RemComp<ActiveScannedArtifactComponent>(active.Artifact);

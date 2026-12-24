@@ -122,6 +122,7 @@ public sealed class ParkingOriginTests
 
     [TestCase(ShipyardConsoleUiKey.Shipyard, true)]
     [TestCase(ShipyardConsoleUiKey.Expedition, true)]
+    [TestCase(ShipyardConsoleUiKey.Scrap, true)]
     [TestCase(ShipyardConsoleUiKey.Security, false)]
     [TestCase(ShipyardConsoleUiKey.Custom, false)]
     public async Task PublicVesselsFollowTheirCharacterButFactionVesselsKeepTheirOrigin(

@@ -7,6 +7,7 @@ using Content.Shared.Eye.Blinding;
 using Content.Shared.Eye.Blinding.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Bed.Sleep;
 
 namespace Content.Client.Eye.Blinding
 {
@@ -48,7 +49,8 @@ namespace Content.Client.Eye.Blinding
 
             _blindableComponent = blindComp;
 
-            var blind = _blindableComponent.IsBlind;
+            var blind = _blindableComponent.IsBlind ||
+                _entityManager.HasComponent<SleepingComponent>(playerEntity.Value);
 
             if (!blind && _blindableComponent.LightSetup) // Turn FOV back on if we can see again
             {
@@ -71,11 +73,25 @@ namespace Content.Client.Eye.Blinding
             if (playerEntity == null)
                 return;
 
-            if (!_blindableComponent.GraceFrame)
+            var sleeping =
+                _entityManager.HasComponent<SleepingComponent>(playerEntity.Value);
+
+            // DeepLagoon: Preserve lighting and wall occlusion
+            // while the character is sleeping.
+            if (sleeping)
             {
-                _blindableComponent.LightSetup = true; // Ok we touched the lights
+                if (_blindableComponent.LightSetup)
+                    _lightManager.Enabled = true;
+
+                _blindableComponent.LightSetup = false;
+                _blindableComponent.GraceFrame = false;
+            }
+            else if (!_blindableComponent.GraceFrame)
+            {
+    _blindableComponent.LightSetup = true;
                 _lightManager.Enabled = false;
-            } else
+            }
+            else
             {
                 _blindableComponent.GraceFrame = false;
             }

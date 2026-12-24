@@ -62,7 +62,6 @@
     baseState: ripleymkii
     openState: ripleymkii-open
     brokenState: ripleymkii-broken
-    mechToPilotDamageMultiplier: 0.25 # Mono
     airtight: true
     pilotWhitelist:
       components:
@@ -129,7 +128,6 @@
     baseState: clarke
     openState: clarke-open
     brokenState: clarke-broken
-    mechToPilotDamageMultiplier: 0.25 # Mono
     airtight: true
     pilotWhitelist:
       components:
@@ -251,7 +249,6 @@
     baseState: gygax
     openState: gygax-open
     brokenState: gygax-broken
-    mechToPilotDamageMultiplier: 0.1 # Mono
     criticalPowerStateSpeedPenalty: 0.5 # Mono
     maxIntegrity: 500 # Mono
     airtight: true
@@ -341,7 +338,6 @@
     baseState: durand
     openState: durand-open
     brokenState: durand-broken
-    mechToPilotDamageMultiplier: 0.25
     airtight: true
     maxIntegrity: 1350
     maxEquipmentAmount: 3
@@ -435,7 +431,6 @@
     baseState: marauder
     openState: marauder-open
     brokenState: marauder-broken
-    mechToPilotDamageMultiplier: 0.1
     airtight: true
     maxIntegrity: 1200
     maxEquipmentAmount: 4
@@ -538,7 +533,6 @@
     baseState: seraph
     openState: seraph-open
     brokenState: seraph-broken
-    mechToPilotDamageMultiplier: 0.05
     airtight: true
     maxIntegrity: 1200
     maxEquipmentAmount: 5
@@ -644,7 +638,6 @@
     baseState: darkgygax
     openState: darkgygax-open
     brokenState: darkgygax-broken
-    mechToPilotDamageMultiplier: 0.15
     airtight: true
     maxIntegrity: 900
     maxEquipmentAmount: 4
@@ -747,7 +740,6 @@
     baseState: mauler
     openState: mauler-open
     brokenState: mauler-broken
-    mechToPilotDamageMultiplier: 0.1
     airtight: true
     maxIntegrity: 1300
     maxEquipmentAmount: 5

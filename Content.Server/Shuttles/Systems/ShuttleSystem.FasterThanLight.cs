@@ -275,7 +275,8 @@ public sealed partial class ShuttleSystem
         // Check if the shuttle is in an expedition
         if (TryComp(shuttleUid, out TransformComponent? xform) &&
             xform.MapUid != null &&
-            HasComp<SalvageExpeditionComponent>(xform.MapUid))
+            HasComp<SalvageExpeditionComponent>(xform.MapUid) &&
+            !TryGetOutpostExpeditionReturn(shuttleUid, out _, out _))
         {
             reason = Loc.GetString("shuttle-console-in-expedition");
             return false;
@@ -307,6 +308,12 @@ public sealed partial class ShuttleSystem
         string? priorityTag = null,
         bool safeExpeditionReturn = false)
     {
+        if (TerminatingOrDeleted(coordinates.EntityId) ||
+            EntityManager.System<Content.Server._DeepLagoon.Performance.StagedMapDeletionSystem>().IsPendingAt(coordinates))
+        {
+            Log.Warning($"FTL destination is retiring or unavailable; departure refused for {shuttleUid}.");
+            return;
+        }
         // Check if destination is an expedition map
         bool isExpedition = IsTargetExpedition(coordinates);
 
@@ -384,7 +391,9 @@ public sealed partial class ShuttleSystem
             return;
         }
 
-        if (!dest.Enabled)
+        if (!dest.Enabled ||
+            EntityManager.System<Content.Server._DeepLagoon.Performance.StagedMapDeletionSystem>()
+                .IsPendingAt(new EntityCoordinates(target, Vector2.Zero)))
             return;
 
         // Check if destination is in an expedition map
@@ -1175,15 +1184,21 @@ public sealed partial class ShuttleSystem
             return false;
         }
 
+        var diagnostic = EntityManager.DiagnosticWorkTiming;
+        var started = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         config = _dockSystem.GetDockingConfig(shuttleUid, targetUid, priorityTag, dockType); // Frontier: add dockType
+        diagnostic?.Invoke("shuttle.instant_dock.find_config", System.Diagnostics.Stopwatch.GetTimestamp() - started, 1);
+        started = diagnostic != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
 
         if (config != null)
         {
             FTLDock((shuttleUid, shuttleXform), config);
+            diagnostic?.Invoke("shuttle.instant_dock.adopt_and_connect", System.Diagnostics.Stopwatch.GetTimestamp() - started, 1);
             return true;
         }
 
         TryFTLProximity(shuttleUid, targetUid, shuttleXform, targetXform);
+        diagnostic?.Invoke("shuttle.instant_dock.proximity", System.Diagnostics.Stopwatch.GetTimestamp() - started, 1);
         return false;
     }
 
@@ -1640,10 +1655,9 @@ public sealed partial class ShuttleSystem
         var fromRotation = _transform.GetWorldRotation(xform);
 
         var grid = Comp<MapGridComponent>(uid);
-        var width = grid.LocalAABB.Width;
+        var transitBounds = grid.LocalAABB;
         var ftlMap = EnsureFTLMap();
         var body = _physicsQuery.GetComponent(entity);
-        var shuttleCenter = grid.LocalAABB.Center;
 
         // Get all docked shuttles
         var dockedShuttles = new HashSet<EntityUid>();
@@ -1667,6 +1681,10 @@ public sealed partial class ShuttleSystem
             relativePos = (-mainRot).RotateVec(relativePos);
             var relativeRot = dockedRot - mainRot;
             relativeTransforms[dockedUid] = (relativePos, relativeRot);
+
+            // The leader enters transit at zero rotation. Reserve the entire convoy in that frame.
+            var pose = Matrix3Helpers.CreateTransform(relativePos, relativeRot);
+            transitBounds = transitBounds.Union(pose.TransformBox(Comp<MapGridComponent>(dockedUid).LocalAABB));
         }
 
         // Leave audio at the old spot
@@ -1681,9 +1699,7 @@ public sealed partial class ShuttleSystem
                 clippedAudio.Value.Component.Flags |= AudioFlags.NoOcclusion;
         }
 
-        // Offset the start by buffer range just to avoid overlap.
-        // Move main shuttle to FTL
-        var ftlStart = new EntityCoordinates(ftlMap, new Vector2(_index + width / 2f, 0f) - shuttleCenter);
+        var ftlStart = new EntityCoordinates(ftlMap, new Vector2(_index - transitBounds.Left, -grid.LocalAABB.Center.Y));
         // Store the matrix for the grid prior to movement. This means any entities we need to leave behind we can make sure their positions are updated.
         // Setting the entity to map directly may run grid traversal (at least at time of writing this).
         var oldMapUid = xform.MapUid;
@@ -1703,7 +1719,7 @@ public sealed partial class ShuttleSystem
 
         // Reset rotation so they always face the same direction.
         xform.LocalRotation = Angle.Zero;
-        _index += width + Buffer;
+        _index += transitBounds.Width + Buffer;
 
         // Frontier: rollover coordinates
         if (_index > MaxCoord)

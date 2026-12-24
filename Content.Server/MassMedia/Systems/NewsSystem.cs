@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.Administration.Logs;
 using Content.Server.CartridgeLoader;
@@ -25,6 +26,7 @@ namespace Content.Server.MassMedia.Systems;
 
 public sealed partial class NewsSystem : SharedNewsSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _accessReaderSystem = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IAdminLogManager _adminLogger = default!;
@@ -118,6 +120,8 @@ public sealed partial class NewsSystem : SharedNewsSystem
                 );
 
             articles.RemoveAt(msg.ArticleNum);
+            if (_trace.Enabled)
+                _trace.Record(TraceKind.Document, msg.Actor, ent.Owner, detail: $"Новость удалена · {article.Title} · {article.Content}");
             _audio.PlayPvs(ent.Comp.ConfirmSound, ent);
         }
         else
@@ -181,6 +185,8 @@ public sealed partial class NewsSystem : SharedNewsSystem
             $"{ToPrettyString(msg.Actor):actor} created news article {article.Title} by {article.Author}: {article.Content}"
             );
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Document, msg.Actor, ent.Owner, detail: $"Новость опубликована · {article.Title} · {article.Content}");
         _chatManager.SendAdminAnnouncement(Loc.GetString("news-publish-admin-announcement",
             ("actor", msg.Actor),
             ("title", article.Title),

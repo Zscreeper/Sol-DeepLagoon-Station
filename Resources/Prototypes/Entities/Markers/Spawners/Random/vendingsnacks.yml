@@ -10,6 +10,7 @@
       - sprite: Structures/Machines/VendingMachines/random.rsi
         state: snack
   - type: RandomSpawner
+    offset: 0
     prototypes:
       - VendingMachineDiscount
       - VendingMachineSnack

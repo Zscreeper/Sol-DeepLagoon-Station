@@ -1,0 +1,17 @@
+dl-reserved-department = Отель «Лагуна»
+dl-reserved-department-description = Принимайте гостей, обслуживайте номера и поддерживайте порядок в отеле.
+job-name-dl-reserved-manager = Управляющий отелем
+job-description-dl-reserved-manager = Организуйте работу отеля, следите за выручкой и выдавайте сотрудникам зарплату через терминал управляющего.
+job-name-dl-reserved-guard = Охранник отеля
+job-description-dl-reserved-guard = Следите за порядком в отеле, разбирайте жалобы постояльцев и отвечайте за бриг.
+job-name-dl-reserved-worker = Работник отеля
+job-description-dl-reserved-worker = Встречайте гостей, обслуживайте бар и номера, следите за исправностью оборудования.
+job-name-dl-reserved-doctor = Врач отеля
+job-description-dl-reserved-doctor = Оказывайте медицинскую помощь гостям и сотрудникам отеля.
+dl-reserved-supervisors-owners = владельцам отеля «Лагуна»
+dl-reserved-supervisors-manager = управляющему отелем «Лагуна»
+dl-reserved-access-staff = Лагуна • персонал
+dl-reserved-access-service = Лагуна • обслуживание и техзоны
+dl-reserved-access-medical = Лагуна • медицина
+dl-reserved-access-security = Лагуна • охрана и бриг
+dl-reserved-access-management = Лагуна • управляющий

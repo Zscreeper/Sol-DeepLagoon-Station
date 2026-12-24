@@ -1,0 +1,61 @@
+- type: entity
+  id: DLLagoonVesselPlaque
+  parent: BaseSign
+  name: vessel plaque
+  description: Identifies a vessel and its page in LagoonNet.
+  components:
+  - type: LagoonVesselPlaque
+  - type: Transform
+    anchored: true
+  - type: StaticPrice
+    price: 0
+  - type: Sprite
+    sprite: Structures/Wallmounts/signs.rsi
+    state: medium_blank
+
+- type: entity
+  id: DLLagoonNeonSign
+  parent: BaseSign
+  name: neon sign
+  description: A decorative neon sign with a customizable inscription.
+  components:
+  - type: LagoonPropertySign
+  - type: Transform
+    anchored: true
+  - type: StaticPrice
+    price: 0
+  - type: PointLight
+    radius: 1.25
+    energy: 0.6
+    color: "#d06dfa"
+    castShadows: false
+  - type: Sprite
+    sprite: Structures/Wallmounts/signs.rsi
+    state: medium_blank
+
+- type: entity
+  id: DLLagoonOrganizationCrest
+  parent: BaseSign
+  name: organization crest
+  description: An insignia showing the vessel's affiliation in LagoonNet.
+  components:
+  - type: LagoonPropertySign
+    crest: true
+  - type: Transform
+    anchored: true
+  - type: StaticPrice
+    price: 0
+  - type: Sprite
+    sprite: Structures/Wallmounts/signs.rsi
+    state: medium_blank
+
+- type: entity
+  id: DLLagoonFurnitureGlow
+  name: furniture accent light
+  hideSpawnMenu: true
+  components:
+  - type: LagoonPropertyFurnitureGlow
+  - type: PointLight
+    radius: 1.45
+    energy: 0.4
+    castShadows: false

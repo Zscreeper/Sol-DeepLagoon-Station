@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Popups;
 using Content.Server.Power.Components;
 using Content.Server.Power.Pow3r;
@@ -20,6 +21,7 @@ namespace Content.Server.Power.EntitySystems;
 public sealed partial class ApcSystem : EntitySystem
 {
     private static readonly Enum ApcUiKeyBoxed = ApcUiKey.Key;
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EmagSystem _emag = default!;
@@ -91,6 +93,7 @@ public sealed partial class ApcSystem : EntitySystem
         RaiseLocalEvent(uid, ref attemptEv);
         if (attemptEv.Cancelled)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "АПК · переключение отменено");
             _popup.PopupCursor(Loc.GetString("apc-component-on-toggle-cancel"),
                 args.Actor, PopupType.Medium);
             return;
@@ -98,10 +101,16 @@ public sealed partial class ApcSystem : EntitySystem
 
         if (_accessReader.IsAllowed(args.Actor, uid))
         {
+            var wasOn = component.MainBreakerEnabled;
             ApcToggleBreaker(uid, component);
+            if (component.MainBreakerEnabled != wasOn)
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: wasOn ? "АПК выключен" : "АПК включён");
+            else
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "АПК · переключатель недоступен");
         }
         else
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "АПК · нет доступа");
             _popup.PopupCursor(Loc.GetString("apc-component-insufficient-access"),
                 args.Actor, PopupType.Medium);
         }

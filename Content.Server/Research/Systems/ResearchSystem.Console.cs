@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Robust.Shared.Prototypes;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Research.Components;
@@ -13,6 +14,7 @@ namespace Content.Server.Research.Systems;
 
 public sealed partial class ResearchSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private EmagSystem _emag = default!;
 
     private void InitializeConsole()
@@ -32,20 +34,32 @@ public sealed partial class ResearchSystem
         var act = args.Actor;
 
         if (!this.IsPowered(uid, EntityManager))
+        {
+            _trace.Record(TraceKind.Refusal, act, uid, detail: "Научная консоль · отсутствует питание");
             return;
+        }
 
         if (!PrototypeManager.TryIndex<TechnologyPrototype>(args.Id, out var technologyPrototype))
+        {
+            _trace.Record(TraceKind.Refusal, act, uid, detail: "Научная консоль · технология не найдена");
             return;
+        }
 
         if (TryComp<AccessReaderComponent>(uid, out var access) && !_accessReader.IsAllowed(act, uid, access))
         {
+            _trace.Record(TraceKind.Refusal, act, uid, detail: "Научная консоль · нет доступа");
             _popup.PopupEntity(Loc.GetString("research-console-no-access-popup"), act);
             return;
         }
 
         if (!UnlockTechnology(uid, args.Id, act))
+        {
+            _trace.Record(TraceKind.Refusal, act, uid, detail: "Научная консоль · исследование недоступно");
             return;
+        }
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, act, uid, detail: $"Изучена технология · {technologyPrototype.ID}", count: technologyPrototype.Cost);
         SyncClientWithServer(uid);
         UpdateConsoleInterface(uid, component);
     }

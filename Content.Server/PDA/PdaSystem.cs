@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server._Mono.AlertLevel;
 using Content.Server.Access.Systems;
 using Content.Server.AlertLevel;
@@ -13,6 +14,7 @@ using Content.Shared.Access.Components;
 using Content.Shared.CartridgeLoader;
 using Content.Shared.Chat;
 using Content.Shared.Light;
+using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.PDA;
 using Robust.Server.Containers;
@@ -33,6 +35,7 @@ namespace Content.Server.PDA
 {
     public sealed partial class PdaSystem : SharedPdaSystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private CartridgeLoaderSystem _cartridgeLoader = default!;
         [Dependency] private InstrumentSystem _instrument = default!;
         [Dependency] private RingerSystem _ringer = default!;
@@ -309,7 +312,13 @@ namespace Content.Server.PDA
 
             // TODO PREDICTION
             // When moving this to shared, fill in the user field
+            var light = _trace.Enabled ? CompOrNull<UnpoweredFlashlightComponent>(uid) : null;
+            var wasOn = light?.LightOn;
             _unpoweredFlashlight.TryToggleLight(uid, user: null);
+            if (light != null && wasOn != light.LightOn)
+                _trace.Record(TraceKind.Action, msg.Actor, uid, detail: light.LightOn ? "КПК · фонарик включён" : "КПК · фонарик выключен");
+            else
+                _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "КПК · фонарик недоступен");
         }
 
         private void OnUiMessage(EntityUid uid, PdaComponent pda, PdaShowRingtoneMessage msg)
@@ -337,7 +346,9 @@ namespace Content.Server.PDA
 
             // check if its locked again to prevent malicious clients opening locked uplinks
             if (HasComp<UplinkComponent>(uid) && IsUnlocked(uid))
-                _store.ToggleUi(msg.Actor, uid);
+                _store.ToggleUi(msg.Actor, uid); // Successful changes are captured by the BUI lifecycle.
+            else
+                _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "КПК · магазин недоступен");
         }
 
         private void OnUiMessage(EntityUid uid, PdaComponent pda, PdaLockUplinkMessage msg)
@@ -347,9 +358,14 @@ namespace Content.Server.PDA
 
             if (TryComp<RingerUplinkComponent>(uid, out var uplink))
             {
+                var unlocked = uplink.Unlocked;
                 _ringer.LockUplink(uid, uplink);
+                if (unlocked && !uplink.Unlocked)
+                    _trace.Record(TraceKind.Action, msg.Actor, uid, detail: "КПК · магазин заблокирован");
                 UpdatePdaUi(uid, pda);
             }
+            else
+                _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "КПК · магазин недоступен");
         }
 
         private bool IsUnlocked(EntityUid uid)

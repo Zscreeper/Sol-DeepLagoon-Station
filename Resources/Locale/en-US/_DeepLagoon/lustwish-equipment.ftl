@@ -1,13 +1,14 @@
 
 dl-interaction-panel-tab-gear = Accessories
-dl-interaction-panel-gear-help = Hold an accessory, key or remote in your active hand. Panel actions execute regardless of participants' preferences. Follow the server rules. You can escape or release your own equipment.
+dl-interaction-panel-gear-help = Hold an item in your active hand. LustWish items work without confirmation. Escape takes 10 seconds, or 2 minutes without moving for the straitjacket. Emergency release is immediate.
 dl-interaction-panel-gear-held = In hand
 dl-interaction-panel-gear-empty = No attached accessories.
 dl-interaction-panel-gear-attach = Attach
 dl-lustwish-op-attach = Attach
 dl-interaction-panel-gear-remove = Remove
 dl-lustwish-op-remove = Remove
-dl-interaction-panel-gear-escape = Escape (10 s)
+dl-lustwish-shock-refusal = You cannot remove this collar on your own. Ask for help or use OOC escape.
+dl-interaction-panel-gear-escape = Escape
 dl-lustwish-op-escape = Escape (10 s)
 dl-interaction-panel-gear-release-all = Release all immediately
 dl-lustwish-op-release-all = Release all immediately
@@ -45,6 +46,10 @@ dl-lustwish-wipe-used = dirty serviette
 dl-lustwish-wipe-used-description = Eww... Throw it in the trash!
 
 dl-lustwish-color-action = Change color
+dl-lustwish-color-fabric = Fabric
+dl-lustwish-color-trim = Trim
+dl-lustwish-color-fur = Outer ears and tail
+dl-lustwish-color-inner-ears = Inner ears
 dl-lustwish-color-apply = Apply
 ent-ActionLustWishChooseColor = Change color
     .desc = Open the color wheel for this item.
@@ -52,3 +57,6 @@ ent-ActionLustWishChooseColor = Change color
 dl-lustwish-slot-gloves = Hands
 dl-lustwish-slot-neck2 = Neck 2
 dl-lustwish-slot-neck3 = Neck 3
+
+dl-lustwish-pole-busy = The pole is already in use.
+dl-lustwish-pole-dance = { CAPITALIZE($user) } dances on the pole!

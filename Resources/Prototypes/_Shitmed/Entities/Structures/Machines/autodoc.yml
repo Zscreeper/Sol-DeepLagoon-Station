@@ -14,6 +14,21 @@
   - type: Machine
     board: AutodocCircuitboard
   - type: DeepLagoonAutodoc
+  - type: ContainerContainer
+    containers:
+      surgical_access: !type:ContainerSlot {}
+      machine_board: !type:Container {}
+      machine_parts: !type:Container {}
+      storagebase: !type:Container {}
+  - type: ItemSlots
+    slots:
+      surgical_access:
+        name: dl-autodoc-surgical-access-slot
+        ejectVerbText: dl-autodoc-surgical-access-eject
+        swap: false
+        whitelist:
+          tags:
+          - DeepLagoonAutodocSurgicalAccessBoard
   - type: UserInterface
     interfaces:
       enum.DeepLagoonAutodocUiKey.Key:

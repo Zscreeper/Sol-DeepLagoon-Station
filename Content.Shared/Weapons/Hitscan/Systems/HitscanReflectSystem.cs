@@ -64,6 +64,8 @@ public sealed partial class HitscanReflectSystem : EntitySystem
             Shooter = args.HitEntities.First(), // Mono
         };
 
+        var reflection = new HitscanReflectedEvent(args.HitEntities.First(), fromEffect, ev.Direction);
+        RaiseLocalEvent(hitscan, ref reflection);
         RaiseLocalEvent(hitscan, ref hitFiredEvent);
     }
 }

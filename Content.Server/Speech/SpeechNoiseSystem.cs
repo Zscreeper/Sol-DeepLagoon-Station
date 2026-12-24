@@ -1,4 +1,5 @@
 using Robust.Shared.Audio;
+using Content.Server._DeepLagoon.DigitalCamera;
 using Content.Server.Chat;
 using Content.Server.Chat.Systems;
 using Content.Shared.Speech;
@@ -16,6 +17,7 @@ namespace Content.Server.Speech
         [Dependency] private IPrototypeManager _protoManager = default!;
         [Dependency] private IRobustRandom _random = default!;
         [Dependency] private SharedAudioSystem _audio = default!;
+        [Dependency] private CameraCaptureSystem _cameraCapture = default!;
 
         public override void Initialize()
         {
@@ -74,7 +76,10 @@ namespace Content.Server.Speech
             if (sound == null)
                 return;
             component.LastTimeSoundPlayed = currentTime;
-            _audio.PlayPvs(sound, uid);
+            var source = _audio.PlayPvs(sound, uid);
+            if (source is { } playback)
+                _cameraCapture.CaptureSpeech(playback.Entity, playback.Component,
+                    args.IsWhisper ? null : args.CameraListeners);
         }
     }
 }

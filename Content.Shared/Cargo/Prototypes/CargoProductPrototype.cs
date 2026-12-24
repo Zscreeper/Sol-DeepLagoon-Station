@@ -7,6 +7,9 @@ namespace Content.Shared.Cargo.Prototypes
     [Prototype]
     public sealed partial class CargoProductPrototype : IPrototype, IInheritingPrototype
     {
+        /// <summary>Local hotel stock is offered explicitly by the server, independently of market groups.</summary>
+        public const string ReservedGroup = "DLReserved";
+
         /// <inheritdoc />
         [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<CargoProductPrototype>))]
         public string[]? Parents { get; private set; }

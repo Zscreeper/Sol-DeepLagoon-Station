@@ -112,6 +112,20 @@ class EngineCompatibilityTests(unittest.TestCase):
         self.assertEqual(self.contract["official_engine_version"],
                          gate.check(self.root, development_engine=self.engine)["engine_version"])
 
+    def test_console_guard_requires_content_review(self):
+        for path in (
+            "Robust.Server/Console/ConGroupController.cs",
+            "Robust.Server/Console/IConGroupControllerImplementation.cs",
+            "Robust.Shared/Network/Messages/MsgConCmd.cs",
+            "Robust.Shared/Network/Messages/MsgConCompletion.cs",
+            "Robust.Shared/Toolshed/Syntax/Expression.cs",
+            "Robust.Shared/Toolshed/Syntax/ParserContext.cs",
+            "Robust.Shared/Toolshed/ToolshedManager.cs",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, gate.REVIEWED_SOURCE_SHA256)
+                self.assertNotIn(path, gate.REVIEWED_DEVELOPMENT_ENGINE_PATHS)
+
     def test_reviewed_contact_and_pvs_pool_experiments_are_accepted(self):
         self.changed = [
             "Robust.Server/GameStates/PvsComponentChangePool.cs",
@@ -279,6 +293,7 @@ class EngineCompatibilityTests(unittest.TestCase):
         self.changed = reviewed
         self.assertEqual(self.contract["official_engine_version"], gate.check(self.root)["engine_version"])
         for forbidden in ("Robust.Shared/Network/Messages/MsgState.cs",
+                          "Robust.Shared/Network/Messages/MsgEntity.cs",
                           "Robust.LoaderApi/Loader.cs", "Robust.Shared/Physics/UnsafeShapeReader.cs"):
             with self.subTest(path=forbidden):
                 self.changed = reviewed + [forbidden]
@@ -323,6 +338,19 @@ class EngineCompatibilityTests(unittest.TestCase):
         ]
         self.assertEqual(self.contract["official_engine_version"], gate.check(self.root)["engine_version"])
 
+    def test_protected_edits_require_the_reviewed_contents(self):
+        for path in gate.REVIEWED_SOURCE_SHA256:
+            with self.subTest(path=path):
+                self.assertNotIn(path, gate.REVIEWED_ENGINE_PATHS)
+                self.changed = [path]
+                source = self.engine / path
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text("changed after review")
+                with self.assertRaisesRegex(gate.CompatibilityError, "Unreviewed"):
+                    gate.check(self.root)
+                with self.assertRaisesRegex(gate.CompatibilityError, "Unreviewed"):
+                    gate.check(self.root, development_engine=self.engine)
+
     def test_protected_sources_cannot_be_changed(self):
         for path in ("Robust.Client/Entry.cs", "Robust.Shared/Network/NetManager.ServerAuth.cs", "Robust.LoaderApi",
                      "Robust.Shared/Network/NetManager.ClientConnect.cs", "Robust.Shared/Network/Messages/Handshake/MsgLoginStart.cs",
@@ -356,6 +384,7 @@ class EngineCompatibilityTests(unittest.TestCase):
             "Robust.Server.IntegrationTests/GameStates/PvsReliableAckTest.cs",
             "Robust.Shared/Physics/Systems/SharedPhysicsSystem.Island.cs",
             "Robust.Shared.IntegrationTests/Physics/IslandAllocationTests.cs",
+            "Robust.Server.IntegrationTests/Upload/NetworkResourceDistributionTest.cs",
         ]
         self.assertEqual(self.contract["official_engine_version"], gate.check(self.root)["engine_version"])
 

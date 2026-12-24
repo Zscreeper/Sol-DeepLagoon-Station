@@ -70,11 +70,14 @@ public sealed partial class LagoonEconomySystem : EntitySystem
     public int PurchasedTier(ICommonSession? session) => PurchasedStatus(session).Tier;
     public string? OocColor(ICommonSession session) => _supporters.HasOocColorAccess(session) && _cache.TryGetValue(session.UserId, out var cached) ? cached.Snapshot.State.OocColor : null;
     public bool OwnsFurniture(NetUserId user, string furniture) => _cache.TryGetValue(user, out var cached) && cached.Snapshot.State.Furniture.Contains(furniture);
+    internal event Action<ICommonSession>? EconomyRefreshed;
+
     public void Remember(ICommonSession session, LagoonEconomySnapshot snapshot)
     {
         if (!session.Channel.IsConnected) return;
         if (_cache.TryGetValue(session.UserId, out var previous) && previous.Snapshot.State.Revision > snapshot.State.Revision) return;
         _cache[session.UserId] = (snapshot, DateTime.UtcNow);
+        EconomyRefreshed?.Invoke(session);
         RaiseNetworkEvent(new LagoonCoinBalanceEvent(snapshot.Balance), session);
     }
     public async Task<LagoonEconomySnapshot> Current(ICommonSession session)
@@ -149,7 +152,7 @@ public sealed partial class LagoonEconomySystem : EntitySystem
             referrals = referrals.Select(friend => new { name = friend.Name, stage = friend.Stage, reward = friend.Reward }),
             passTier = state.PassTier, passDays = state.PassTicks / (double) TimeSpan.TicksPerDay,
             paused = state.ExternalTier >= state.PassTier && state.PassTier > 0,
-            subscriptions = Enumerable.Range(1, 4).Select(t => new { id = t, name = LagoonEconomyRules.Name(t), price = LagoonEconomyRules.PassPrice(t), rate = LagoonEconomyRules.HourlyRate(t) }) });
+            benefits = LagoonShopCatalog.Benefits(state, DateTime.UtcNow), subscriptions = LagoonShopCatalog.For(state) });
         RaiseNetworkEvent(new LagoonEconomyStateEvent(token, data, _menuRequests.GetValueOrDefault(session.UserId)), session);
     }
     private async void Action(LagoonEconomyAction ev, EntitySessionEventArgs args)
@@ -161,7 +164,8 @@ public sealed partial class LagoonEconomySystem : EntitySystem
             switch (ev.Action)
             {
                 case "pass":
-                    var purchase = await _database.PurchaseEconomyAsync(session.UserId, new LagoonEconomyPurchase("game:" + ev.Order.ToString("N"), "pass", ev.Product, 0, ExternalTier(session)));
+                case "bundle":
+                    var purchase = await _database.PurchaseEconomyAsync(session.UserId, new LagoonEconomyPurchase("game:" + ev.Order.ToString("N"), ev.Action, ev.Product, 0, ExternalTier(session)));
                     Remember(session, purchase);
                     EntityManager.System<LagoonCoinSystem>().NotifyEconomyOperation(session.UserId, purchase, "Покупка игрового доступа");
                     break;

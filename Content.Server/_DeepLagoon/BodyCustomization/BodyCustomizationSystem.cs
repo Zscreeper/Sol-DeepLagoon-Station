@@ -3,6 +3,7 @@ using Content.Shared._DeepLagoon.BodyCustomization;
 using Content.Shared.Humanoid;
 using Content.Shared.FixedPoint;
 using Content.Shared.Mind;
+using Content.Shared._DeepLagoon.InteractionPanel;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
 using Robust.Shared.Player;
@@ -37,7 +38,7 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
         while (query.MoveNext(out var uid, out var progress)) SyncPreference(uid, progress);
     }
 
-    private bool SyncPreference(EntityUid uid, BodySizeDoseComponent? progress = null)
+    private bool SyncPreference(EntityUid uid, BodySizeDoseComponent? progress = null, bool sizeSettings = true)
     {
         progress ??= EnsureComp<BodySizeDoseComponent>(uid);
         ICommonSession? session = null;
@@ -45,9 +46,14 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
             && _players.TryGetSessionById(user, out var owner)) session = owner;
         else if (_players.TryGetSessionByEntity(uid, out var attached)) session = attached;
         if (session != null && session.Status != SessionStatus.Disconnected)
-            progress.ChemicalChangesAllowed = _cfg.GetClientCVar(session.Channel, BodyCustomizationCVars.ChemicalChanges);
-        if (!progress.ChemicalChangesAllowed) progress.Doses.Clear();
-        return progress.ChemicalChangesAllowed;
+            progress.AccountChemicalChangesAllowed = _cfg.GetClientCVar(session.Channel, BodyCustomizationCVars.ChemicalChanges);
+        var allowed = progress.AccountChemicalChangesAllowed;
+        if (!sizeSettings) return allowed;
+        if (TryComp<InteractionPanelPreferencesComponent>(uid, out var preferences))
+            allowed &= preferences.Profile.ArousalPreferences.ChemicalSizeChanges;
+        progress.ChemicalChangesAllowed = allowed;
+        if (!allowed) progress.Doses.Clear();
+        return allowed;
     }
 
     public bool ApplyDose(EntityUid uid, string part, int direction, FixedPoint2 units, bool allowCreation = true)
@@ -58,6 +64,7 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
         var features = BodyCustomizationCatalog.Sanitize(humanoid.BodyFeatures);
         var progress = EnsureComp<BodySizeDoseComponent>(uid);
         if (!SyncPreference(uid, progress)) return false;
+        CopySizeBounds(uid, features);
         if (!features.Any(f => f.Part == part && f.Enabled) && (direction < 0 || !allowCreation))
         {
             progress.Doses.Remove(part);
@@ -71,6 +78,8 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
             if (feature == null) { feature = BodyCustomizationCatalog.Default(part); features.Add(feature); }
             feature.Enabled = true;
             feature.Size = BodyCustomizationCatalog.Sizes(part, feature.Shape).First();
+            CopySizeBounds(uid, features);
+            BodyCustomizationCatalog.ClampSize(feature);
             changed = true;
         }
         while (Math.Abs(dose) >= DosePerStep)
@@ -86,6 +95,8 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
                 }
                 feature.Enabled = true;
                 feature.Size = BodyCustomizationCatalog.Sizes(part, feature.Shape).First();
+                CopySizeBounds(uid, features);
+                BodyCustomizationCatalog.ClampSize(feature);
             }
             else if (!BodyCustomizationCatalog.Resize(features, part, step))
             {
@@ -116,6 +127,37 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
         return true;
     }
 
+    private void CopySizeBounds(EntityUid uid, List<BodyFeature> features)
+    {
+        if (!TryComp<InteractionPanelPreferencesComponent>(uid, out var preferences)) return;
+        foreach (var feature in features)
+        {
+            var saved = preferences.Profile.Appearance.BodyFeatures.FirstOrDefault(f => f.Part == feature.Part);
+            feature.MinimumSize = saved?.MinimumSize ?? 1;
+            feature.MaximumSize = saved?.MaximumSize ?? int.MaxValue;
+        }
+    }
+
+    public bool ApplySizeSettings(EntityUid uid, string? part = null, int? size = null)
+    {
+        if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid)) return false;
+        var features = BodyCustomizationCatalog.Sanitize(humanoid.BodyFeatures);
+        CopySizeBounds(uid, features);
+        if (part != null && size is { } requested)
+        {
+            var feature = features.FirstOrDefault(f => f.Part == part && f.Enabled);
+            if (feature == null || !BodyCustomizationCatalog.CanResize(part)) return false;
+            var sizes = BodyCustomizationCatalog.Sizes(part, feature.Shape);
+            var (minimum, maximum) = BodyCustomizationCatalog.SizeBounds(feature);
+            feature.Size = sizes[Math.Clamp(requested, minimum, maximum) - 1];
+        }
+        foreach (var feature in features) BodyCustomizationCatalog.ClampSize(feature);
+        if (TryComp<BodySizeDoseComponent>(uid, out var dose)) dose.Doses.Clear();
+        humanoid.BodyFeatures = features;
+        Changed(uid, humanoid);
+        return true;
+    }
+
     public bool SetGenitalArousal(EntityUid uid, bool? aroused = null)
     {
         if (!TryComp<HumanoidAppearanceComponent>(uid, out var humanoid) ||
@@ -135,7 +177,7 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
         RaiseLocalEvent(uid, ref ev);
     }
 
-    public bool AllowsPhysiologyChanges(EntityUid uid) => SyncPreference(uid);
+    public bool AllowsPhysiologyChanges(EntityUid uid) => SyncPreference(uid, sizeSettings: false);
 
     public bool SetPhysiologyFeature(EntityUid uid, string part, BodyFeature? feature)
     {
@@ -143,6 +185,8 @@ public sealed partial class BodyCustomizationSystem : EntitySystem
         var features = BodyCustomizationCatalog.Sanitize(humanoid.BodyFeatures);
         features.RemoveAll(f => f.Part == part);
         if (feature != null && feature.Part == part) features.Add(feature.Clone());
+        CopySizeBounds(uid, features);
+        foreach (var item in features) BodyCustomizationCatalog.ClampSize(item);
         humanoid.BodyFeatures = BodyCustomizationCatalog.Sanitize(features);
         Changed(uid, humanoid);
         return true;

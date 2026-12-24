@@ -14,7 +14,7 @@ public sealed partial class WoundSystem
         // Removal events can mutate the containers, so take snapshots.
         foreach (var wound in woundable.Wounds.ContainedEntities.ToArray())
         {
-            if (TerminatingOrDeleted(wound) || EntityManager.IsQueuedForDeletion(wound))
+            if (TerminatingOrDeleted(wound))
                 continue;
             foreach (var trauma in _trauma.GetAllWoundTraumas(wound).ToArray())
             {
@@ -26,7 +26,8 @@ public sealed partial class WoundSystem
             // Normal surgery and medicine still use RemoveWound and its blockers.
             if (!TerminatingOrDeleted(wound) && woundable.Wounds.Contains(wound))
             {
-                if (_container.Remove(wound, woundable.Wounds, reparent: false, force: true))
+                if (_container.Remove(wound, woundable.Wounds, reparent: false, force: true)
+                    && !EntityManager.IsQueuedForDeletion(wound))
                     QueueDel(wound);
             }
         }

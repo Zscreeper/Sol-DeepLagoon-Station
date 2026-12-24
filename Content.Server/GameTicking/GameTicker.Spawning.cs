@@ -64,6 +64,7 @@ namespace Content.Server.GameTicking
 
         public void RespawnToCharacterLobby(ICommonSession player)
         {
+            _startingEquipmentReviews.Remove(player.UserId);
             _mind.WipeMind(player);
             _respawn.Respawn(player);
 

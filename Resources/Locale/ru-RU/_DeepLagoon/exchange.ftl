@@ -27,7 +27,7 @@ dl-exchange-history-empty = История накапливается · нуж�
 dl-exchange-processing = Сделка обрабатывается…
 dl-exchange-updated = Обновлено
 dl-exchange-deposited = Монеты зачислены в криптокошелёк.
-dl-exchange-error-quantity = Укажите от 0.001 до 1000 монет, не более трёх знаков после запятой.
+dl-exchange-error-quantity = Укажите от 0,1 до 100 000 монет с шагом 0,1.
 dl-exchange-error-disabled = Биржа временно закрыта.
 dl-exchange-error-unavailable = Не удалось получить подтверждение. Обновите данные перед следующей сделкой.
 dl-exchange-error-invalid_order = Проверьте валюту и количество монет.
@@ -121,3 +121,10 @@ dl-exchange-new-password = Новый пароль (6–128 символов)
 dl-exchange-password_changed = Пароль изменён. Войдите в кошелёк с новым паролем.
 
 dl-exchange-available = Доступно
+
+
+dl-crypto-farm-repair-exit = Выход
+dl-crypto-farm-repair-status = Статус
+dl-crypto-farm-repair-step = Этап
+dl-crypto-farm-repair-active = Активно
+dl-crypto-farm-repair-failure = Сбой

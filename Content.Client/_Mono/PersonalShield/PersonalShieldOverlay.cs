@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared._Mono.PersonalShield;
 using Content.Shared.Inventory;
+using Content.Shared.Silicons.Borgs.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -70,7 +71,10 @@ public sealed partial class PersonalShieldOverlay : Overlay
             if (shield.Runtime.Form <= 0f && shield.Runtime.Shatter <= 0f)
                 continue;
 
-            if (!_inventory.TryGetContainingEntity(uid, out var wearer))
+            EntityUid? wearer;
+            if (shield.Shield.RequiredSlot == SlotFlags.NONE && _entManager.HasComponent<BorgChassisComponent>(uid))
+                wearer = uid;
+            else if (!_inventory.TryGetContainingEntity(uid, out wearer))
                 continue;
 
             if (!_entManager.TryGetComponent(wearer, out SpriteComponent? sprite) || !sprite.Visible)
@@ -108,7 +112,7 @@ public sealed partial class PersonalShieldOverlay : Overlay
 
             handle.UseShader(shader);
 
-            var worldPos = _transform.GetRenderWorldPosition((xform.Owner, xform));
+            var worldPos = _transform.GetWorldPosition(xform);
             handle.SetTransform(Matrix3x2.Multiply(counterRot, Matrix3Helpers.CreateTranslation(worldPos)));
             handle.DrawTextureRect(Texture.White, Box2.CenteredAround(Vector2.Zero, size));
         }

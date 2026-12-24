@@ -183,14 +183,41 @@ const data = JSON.parse(fs.readFileSync(process.env.APARTMENT_EDITOR_SNAPSHOT ||
     await page.locator(`[data-place="${chair.id}"]`).click();
     await page.locator(`[data-cell="${free[1].x},${free[1].y}"]`).click();
     assert.equal(await page.locator('.ApartmentEditor__ghost:not(.hover)').count(), data.layout.length + 1);
-    const obstacle = data.scene.occupied.find(cell => !reserved.has(`${cell.x},${cell.y}`) && (cell.x !== data.arrivalX || cell.y !== data.arrivalY));
+    // A non-blocking chair may overlap a fixture. The arrival cell must always stay clear.
+    const restricted = new Set(data.scene.restricted.map(cell => `${cell.x},${cell.y}`));
+    const obstacle = data.scene.occupied.find(cell => !reserved.has(`${cell.x},${cell.y}`) &&
+      !restricted.has(`${cell.x},${cell.y}`) && (cell.x !== data.arrivalX || cell.y !== data.arrivalY) &&
+      data.scene.tiles.some(tile => tile.x === cell.x && tile.y === cell.y));
+    assert.ok(obstacle);
+    assert.ok(!chair.blocksMovement);
     await page.locator(`[data-cell="${obstacle.x},${obstacle.y}"]`).click();
+    assert.equal(await page.locator('.ApartmentEditor__ghost.invalid').count(), 0);
+    assert.equal(await page.locator('.ApartmentEditor footer .primary').isEnabled(), true);
+    await page.locator(`[data-cell="${data.arrivalX},${data.arrivalY}"]`).click();
     assert.equal(await page.locator('.ApartmentEditor__ghost.invalid').count(), 1);
     assert.equal(await page.locator('.ApartmentEditor footer .primary').isDisabled(), true);
     await page.getByRole('button', { name: 'Сбросить изменения', exact: true }).click();
     await page.getByRole('button', { name: 'Уместить', exact: true }).click();
     await checkFit();
     await page.screenshot({ path: path.join(screenshots, 'apartment-editor.png') });
+    // The last purchased chair is in shared storage. Its product card must restore the
+    // actual placement ID, and cancelling the draft must return it to storage.
+    await search.fill('');
+    const sameModel = data.layout.filter(item => item.furniture === chair.id).length;
+    const stock = sameModel + 1;
+    const saved = { id: 'stored_from_another_room', furniture: chair.id, rotation: 0 };
+    const shared = { ...data, token: 'shared-storage', stored: [saved],
+      products: [{ ...chair, id: chair.product || chair.id, stock, price: 1, packSize: 1, variants: [{ id: chair.id }] }] };
+    await page.evaluate(data => window.update(JSON.stringify({ type: 'update', payload: {
+      replaceData: true, config: { interface: 'ApartmentEditor', status: 2, title: 'Квартира', window: { key: 'apartment-room', fancy: false } }, data,
+    } })), shared);
+    await page.getByRole('button', { name: 'Из хранилища', exact: true }).click();
+    await cell.click();
+    assert.equal(await page.locator(`[data-placement="${saved.id}"]`).count(), 1);
+    await page.getByRole('button', { name: 'Сбросить изменения', exact: true }).click();
+    await page.getByRole('button', { name: /^Хранилище/ }).click();
+    assert.equal(await page.locator(`[data-stored="${saved.id}"]`).count(), 1);
+    assert.equal(await page.locator(`[data-placement="${saved.id}"]`).count(), 0);
     assert.deepEqual(errors, []);
     console.log(`PASS: real apartment snapshot, ${data.scene.tiles.length} tiles, ${data.scene.objects.length} fixtures, responsive square grid at 620x440 through 1920x1080, resize/zoom/pan, original furniture movement, undo and protected fixtures`);
   } finally {

@@ -1,0 +1,128 @@
+/* Gallery controls and photo workspace share the camera palette. */
+#stream { border-top: 1px solid var(--line); padding: 9px 11px; }
+#stream summary { color: var(--mint); font-weight: 650; cursor: pointer; }
+#stream-state { margin: 8px 0; color: var(--dim); }
+#stream-form, #edit-sidebar { display: flex; flex-direction: column; gap: 7px; }
+#stream-form input, #edit-photos {
+  width: 100%; min-width: 0; padding: 6px; border: 1px solid #405461; border-radius: 4px;
+  background: #101820; color: inherit; font: inherit;
+}
+.stream-actions, .edit-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.stream-actions button { padding: 5px 8px; }
+
+#editor { width: min(1120px, calc(100vw - 20px)); height: min(760px, calc(100vh - 20px));
+  max-width: none; max-height: none; padding: 0; overflow: hidden; background: #101820; }
+#editor[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+#editor header { min-height: 48px; height: auto; padding: 8px 12px; flex-wrap: wrap; gap: 6px; }
+#edit-file { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1 1 80px; min-width: 0; }
+#edit-history { display: flex; gap: 4px; }
+#edit-history button { gap: 5px; }
+#edit-history button:enabled { color: var(--mint); border-color: #488c87; }
+#edit-undo::before { content: '↶'; }
+#edit-redo::before { content: '↷'; }
+#edit-history button::before { font: bold 18px/1 sans-serif; }
+#editor h2, #editor h3 { margin: 0; font-size: 15px; }
+#edit-file, #edit-status { font-size: 12px; color: var(--dim); }
+#edit-status.warn { color: var(--alarm); }
+#edit-tools, #edit-bottom {
+  display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px;
+  padding: 7px 10px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+#edit-bottom { border: 0; border-top: 1px solid var(--line); }
+#editor button { padding: 5px 8px; min-height: 30px; }
+#edit-tools button[aria-pressed=true], #edit-layers button[aria-pressed=true] {
+  background: #203d40; border-color: #3a786e; color: var(--mint);
+}
+#edit-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(164px, 24%, 236px); grid-template-rows: minmax(0, 1fr); min-height: 0; gap: 0; }
+#edit-stage { display: grid; place-items: center; padding: 12px; min-width: 0; min-height: 0;
+  container-type: size; background: #0a1118; }
+#edit-board {
+  position: relative; width: min(100cqw, calc(100cqh * var(--edit-ratio, 1.7778)));
+  aspect-ratio: var(--edit-ratio, 1.7778); min-width: 0; min-height: 0;
+}
+#edit-canvas {
+  display: block; width: 100%; height: 100%;
+  outline: 1px solid #485766; touch-action: none; cursor: crosshair;
+}
+#edit-canvas.move { cursor: move; }
+#edit-sidebar { padding: 8px; overflow: auto; scrollbar-color: #405461 #131e27; }
+#edit-credits { margin: 0 0 6px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; white-space: pre-line; }
+#edit-sidebar h3 { margin-bottom: 2px; }
+#edit-sidebar label { color: var(--dim); font-size: 12px; }
+#edit-sidebar > :not(#edit-layers) { flex-shrink: 0; }
+#edit-layers { display: grid !important; justify-content: stretch; gap: 3px; min-height: 32px; overflow: auto; }
+#edit-layers > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px; align-items: center; }
+#edit-layers button { min-width: 0; justify-content: flex-start; overflow: hidden; }
+#edit-layers button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-row { flex-wrap: nowrap; }
+#edit-opacity-label { display: grid; grid-template-columns: 1fr auto; gap: 3px; align-items: center; }
+#edit-opacity-label span { grid-column: span 2; }
+#edit-opacity { min-width: 0; width: 100%; }
+#editor :is(input[type=checkbox], input[type=range]) { accent-color: var(--mint); }
+.edit-size, #edit-shapes, #edit-shapes label { display: flex; align-items: center; gap: 4px; }
+#editor .edit-swatch, #edit-samples button { background: var(--swatch, #78ebcd); width: 33px; border: 2px solid #628190; box-shadow: inset 0 0 0 2px #122532; }
+#editor .edit-swatch:hover, #edit-samples button:hover { border-color: white; }
+#edit-palette {
+  display: block;
+  position: absolute; z-index: 4; width: min(250px, 96%); padding: 12px; max-height: 96%; overflow: auto;
+  background: #122734; border: 1px solid #497184; border-radius: 9px; box-shadow: 0 6px 24px #0009;
+}
+#edit-spectrum { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+#edit-hue { display: block; width: 100%; height: 13px; margin: 12px 0; appearance: none; border-radius: 4px;
+  background: linear-gradient(90deg, red, yellow, lime, cyan, blue, magenta, red); }
+#edit-samples { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-bottom: 10px; }
+#edit-samples button { width: 100%; padding: 0; min-height: 23px; }
+#edit-hex, #edit-figure, #edit-scale { background: #0c1922; border: 1px solid #405461; color: white; border-radius: 4px; padding: 5px; }
+#edit-hex { width: 76px; flex: 1; font: 14px monospace; }
+#edit-hex[aria-invalid=true] { border-color: var(--alarm); }
+#edit-caption:placeholder-shown { pointer-events: none; }
+#editor.picking #edit-board * { cursor: crosshair; }
+#editor.picking #edit-frame { pointer-events: none; }
+.edit-size input { width: 57px; }
+.edit-size output { min-width: 25px; }
+@media (max-width: 700px) {
+  #editor header { flex-wrap: wrap; }
+  #edit-tools { gap: 4px; }
+  #edit-tools button { font-size: 12px; padding-inline: 5px; }
+  #edit-tools .edit-size input { width: 43px; }
+  #edit-sidebar { gap: 5px; }
+  #edit-stage { padding: 6px; }
+}
+#edit-extended { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: 0 .7rem .45rem; }
+#edit-extended label { display: inline-flex; gap: .35rem; align-items: center; }
+#edit-canvas.square { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.edit-operation-preview { display: block; justify-self: center; max-width: 100%; max-height: 28vh; background: #101820; border: 1px solid #485766; }
+#edit-inspector { padding: 10px; min-height: 0; overflow: auto; background: #12212c; }
+#edit-inspector .edit-row { position: sticky; top: -10px; padding: 9px 0; flex-wrap: wrap; background: #12212c; z-index: 1; }
+#edit-inspector .edit-row button { flex: 1; justify-content: center; }
+#edit-tip { margin: 0 0 12px; color: #b1c7d4; font-size: 12px; }
+#edit-geometry, #edit-type-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+#edit-inspector label { display: grid; gap: 4px; color: var(--dim); font-size: 12px; }
+#edit-inspector input { width: 100%; min-width: 0; height: 30px; padding: 3px 4px; background: #0c1922; color: white; border: 1px solid #405461; border-radius: 4px; }
+#edit-frame { position: absolute; outline: 1px solid var(--mint); touch-action: none; cursor: move; }
+#edit-board { isolation: isolate; }
+#edit-frame.crop::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(100% - 1px), #fff6 0) 0 0 / 33.333% 100%,
+              linear-gradient(transparent calc(100% - 1px), #fff6 0) 0 0 / 100% 33.333%;
+}
+#edit-frame [data-grab] { position: absolute; display: grid; place-items: center; width: 17px; height: 17px; transform: translate(-50%, -50%); }
+#edit-frame [data-grab]:not(#edit-grip)::after { content: ''; width: 8px; height: 8px; background: white; border: 1px solid #132935; border-radius: 2px; }
+#edit-frame [data-grab]:hover::after { background: var(--mint); }
+#edit-frame #edit-grip { top: 0; left: 25%; width: 25px; height: 21px; color: #10232c; border-radius: 4px; background: var(--mint); cursor: move; font: bold 17px/1 sans-serif; }
+#edit-writing { position: absolute; inset: 0; overflow: hidden; }
+#edit-caption {
+  display: block; margin: 0; background: transparent; padding: 0; border: none; outline: none;
+  resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-all; caret-color: white;
+  transform-origin: top left; font-kerning: none; user-select: text; text-align: left;
+}
+#edit-caption::placeholder { color: #fff; text-shadow: 0 1px 3px black; }
+#edit-caption::selection { color: white; background: #006f94; }
+#edit-frame.crop #edit-writing { display: none; }
+#edit-stage { overflow: hidden; }
+#editor.framing :is(#edit-tools, #edit-extended, #edit-sidebar) { display: none; }
+#editor.framing { grid-template-rows: auto minmax(0, 1fr) auto; }
+#editor.framing #edit-canvas { cursor: crosshair; }
+#editor.framing #edit-bottom button { display: none; }
+#editor.framing #edit-bottom { min-height: 32px; }

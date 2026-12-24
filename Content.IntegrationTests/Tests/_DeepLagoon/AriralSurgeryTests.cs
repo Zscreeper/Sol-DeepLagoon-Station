@@ -21,6 +21,7 @@ public sealed class AriralSurgeryTests
     [TestCase("Heart", "heart")]
     [TestCase("Liver", "liver")]
     [TestCase("Heart", "heart", "BasicCyberneticHeart")]
+    [TestCase("Heart", "heart", null, "MobArachnid", "OrganArachnid")]
     [TestCase("Liver", "liver", "BasicCyberneticLiver")]
     [TestCase("Lungs", "lungs", null, "MobFeroxi", "OrganFeroxi")]
     [TestCase("Lungs", "lungs", null, "MobHarpy", "OrganHarpy")]

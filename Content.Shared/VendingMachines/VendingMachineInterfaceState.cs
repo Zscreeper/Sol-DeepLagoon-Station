@@ -7,10 +7,16 @@ namespace Content.Shared.VendingMachines
     {
         public readonly InventoryType Type;
         public readonly string ID;
-        public VendingMachineEjectMessage(InventoryType type, string id)
+        public readonly int Variant;
+        public readonly string Tint;
+        public readonly string Inscription;
+        public VendingMachineEjectMessage(InventoryType type, string id, int variant = -1, string tint = "", string inscription = "")
         {
             Type = type;
             ID = id;
+            Variant = variant;
+            Tint = tint;
+            Inscription = inscription;
         }
     }
 

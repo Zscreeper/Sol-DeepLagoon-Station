@@ -27,6 +27,7 @@ public sealed partial class Polymorph : EntityEffect
 
         // Make it into a prototype
         entityManager.EnsureComponent<PolymorphableComponent>(uid);
-        polySystem.PolymorphEntity(uid, PolymorphPrototype);
+        var source = args is EntityEffectReagentArgs { Reagent: { } reagent } ? $"реагент {reagent.ID}" : "эффект";
+        polySystem.PolymorphEntity(uid, PolymorphPrototype, source);
     }
 }

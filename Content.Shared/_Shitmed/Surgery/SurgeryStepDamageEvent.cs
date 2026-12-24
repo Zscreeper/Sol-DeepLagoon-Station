@@ -6,4 +6,5 @@ namespace Content.Shared._Shitmed.Medical.Surgery;
 ///     Raised on the target entity.
 /// </summary>
 [ByRefEvent]
-public record struct SurgeryStepDamageEvent(EntityUid User, EntityUid Body, EntityUid Part, EntityUid Surgery, DamageSpecifier Damage, float PartMultiplier);
+public record struct SurgeryStepDamageEvent(EntityUid User, EntityUid Body, EntityUid Part, EntityUid Surgery,
+    DamageSpecifier Damage, float PartMultiplier, bool PartOnly = false, bool RepairTissue = false);

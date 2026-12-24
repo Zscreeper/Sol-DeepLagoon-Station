@@ -11,19 +11,23 @@ type Action = { id: string; name: string; body: string; category: number; availa
 type Custom = { id: string; title: string; template: string; body: string; category: number; flags: number; color: string; sound: string };
 type Data = {
   producingParts?: { id: string; name: string }[];
-  name: string; self: boolean; humanoid: boolean; debug: boolean; interval: number; status: string;
+  name: string; self: boolean; humanoid: boolean; debug: boolean; interval: number; status: string; settingsStatus?: string;
   labels: Record<string, string>; regions: Option[]; categories: { id: number; name: string }[];
   actions: Action[]; custom: Custom[]; sounds: (Option & { category: string })[];
   libraryLoaded: boolean; waiting: boolean; libraryStatus: string;
   libraryRevision: number; librarySaved: boolean;
   targetDoll: { base: string; parts: Record<string, string> };
   bodyFeatures: { part: string; name: string; visibility: number }[];
+  chemicalSizeChanges: boolean;
+  settingsSaving: boolean;
+  consents: { id: string; name: string; value: number }[];
+  bodySizes: { part: string; name: string; enabled: boolean; minimum: number; maximum: number; current: number; count: number; sizes: { id: number; name: string }[] }[];
   arousalCurrent: number; arousalMaximum: number;
   automaticMoans: boolean; moanChance: number; arousalMultiplier: number;
   customMoanChance: boolean; neutralArousal: boolean; recoverySeconds: number; orgasms: number;
-  heldName: string; heldSlot: string; gearColors: Option[];
+  heldName: string; heldSlot: string; studioHeld: boolean; gearColors: Option[];
   gear: { slot: string; slotName: string; name: string; locked: boolean; active: boolean; electronic: boolean;
-    shock: boolean; hypnosis: boolean; intensity: number; colorable: boolean; leashed: boolean }[];
+    shock: boolean; hypnosis: boolean; intensity: number; colorable: boolean; leashed: boolean; canUsePortal: boolean }[];
 };
 const categoryIcons = ['heart', 'bolt', 'utensils', 'hand'];
 
@@ -32,6 +36,7 @@ export const InteractionPanel = () => {
   const t = (key: string) => data.labels?.[key] || key;
   const actions = data.actions || [];
   const [tab, setTab] = useState('actions');
+  const [settingsPage, setSettingsPage] = useState('');
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -81,7 +86,7 @@ export const InteractionPanel = () => {
       <nav className="InteractionPanel__tabs" aria-label={t('open')}>
         <button aria-pressed={tab === 'actions'} onClick={() => setTab('actions')}><Icon aria-hidden="true" name="hand" /> {t('tab-actions')}</button>
         <button aria-pressed={tab === 'custom'} onClick={() => setTab('custom')}><Icon aria-hidden="true" name="pen" /> {t('tab-custom')}</button>
-        <button aria-pressed={tab === 'body'} onClick={() => setTab('body')}><Icon aria-hidden="true" name="person" /> {t('tab-body')}</button>
+        <button aria-pressed={tab === 'settings'} onClick={() => { setTab('settings'); setSettingsPage(''); }}><Icon aria-hidden="true" name="gear" /> {t('tab-settings')}</button>
         <button aria-pressed={tab === 'gear'} onClick={() => setTab('gear')}><Icon aria-hidden="true" name="link" /> {t('tab-gear')}</button>
       </nav>
       {tab === 'actions' ? <>
@@ -156,7 +161,14 @@ export const InteractionPanel = () => {
       <div className="InteractionPanel__customPage" hidden={tab !== 'custom'}>
         <CustomEditor data={data} act={act} t={t} focus={focus} />
       </div>
-      {tab === 'body' && <main className="InteractionPanel__bodySettings">
+      {tab === 'settings' && <main className="InteractionPanel__bodySettings">
+        {!settingsPage ? <div className="InteractionPanel__settingsMenu">
+          {['body', 'visibility', 'consent', 'sizes'].map(page => <button key={page} onClick={() => setSettingsPage(page)}>{t('settings-' + page)}</button>)}
+        </div> : <button onClick={() => setSettingsPage('')}><Icon aria-hidden="true" name="arrow-left" /> {t('back')}</button>}
+        {data.settingsStatus && <div className="InteractionPanel__settingsStatus" role="status">{data.settingsStatus}</div>}
+        <fieldset disabled={data.settingsSaving}>
+        {settingsPage === 'body' && <>
+        <h3>{t('settings-body')}</h3>
         <section className="InteractionPanel__arousalSettings" aria-label={t('arousal-settings')}>
           <strong>{t('arousal-settings')}</strong>
           <small>{t('recovery')}: {Math.ceil(data.recoverySeconds || 0)} {t('compact-seconds')}</small>
@@ -180,6 +192,9 @@ export const InteractionPanel = () => {
           <button disabled={!climaxPart} onClick={() => act('climax', { part: climaxPart, destination: 'surface', container: '1' })}>{t('climax-container')}</button>
           <button onClick={() => act('climax', { clearPregnancy: '1' })}>{t('pregnancy-clear')}</button>
         </section>
+        </>}
+        {settingsPage === 'visibility' && <>
+        <h3>{t('settings-visibility')}</h3>
         {!(data.bodyFeatures || []).length && <p className="InteractionPanel__empty">{t('body-empty')}</p>}
         {(data.bodyFeatures || []).map(feature => <label key={feature.part}>
           <span>{feature.name}</span>
@@ -190,10 +205,38 @@ export const InteractionPanel = () => {
             <option value={2}>{t('body-over')}</option>
           </EmbeddedSelect>
         </label>)}
+        </>}
+        {settingsPage === 'consent' && <>
+          <h3>{t('settings-consent')}</h3>
+          {(data.consents || []).map(consent => <label key={consent.id}><span>{consent.name}</span>
+            <EmbeddedSelect aria-label={consent.name} value={consent.value}
+              onChange={event => act('setting', { operation: 'consent', id: consent.id, value: Number(event.target.value) })}>
+              <option value={2}>Yes</option><option value={0}>No</option><option value={1}>Ask</option>
+            </EmbeddedSelect>
+          </label>)}
+        </>}
+        {settingsPage === 'sizes' && <>
+          <h3>{t('settings-sizes')}</h3>
+          <label><span>{t('settings-chemicals')}</span><input type="checkbox" checked={!!data.chemicalSizeChanges}
+            onChange={event => act('setting', { operation: 'chemical', value: event.target.checked ? 1 : 0 })} /></label>
+          <p className="InteractionPanel__settingsHint">{t('size-help')}</p>
+          {(data.bodySizes || []).map(part => <section key={part.part} className="InteractionPanel__sizePart">
+            <strong>{part.name}</strong>
+            {!part.enabled && <small>{t('size-absent')}</small>}
+            {(['minimum', 'maximum', 'current'] as const).map(field => <SizeInput key={field}
+              label={t('size-' + field)} name={part.name} value={part[field]} min={field === 'current' ? part.minimum : 1}
+              max={field === 'current' ? part.maximum : part.count} sizes={part.sizes}
+              disabled={field === 'current' && !part.enabled} focus={focus}
+              onCommit={value => act('setting', { operation: field === 'current' ? 'size' : field, id: part.part, value })} />)}
+          </section>)}
+        </>}
+        </fieldset>
       </main>}
       {tab === 'gear' && <main className="InteractionPanel__gear">
         <div className="InteractionPanel__gearControls"><span>{t('gear-held')}: {data.heldName || '—'}</span>
           <button disabled={!data.heldSlot} onClick={() => act('gear', { operation: 'attach' })}>{t('gear-attach')}</button>
+          {data.studioHeld && <button onClick={() => act('gear', { operation: 'studio-held' })}>{t('gear-studio')}</button>}
+          {data.self && <button onClick={() => act('gear', { operation: 'studio-stop' })}>{t('gear-stop')}</button>}
           {data.self && <button onClick={() => act('gear', { operation: 'release-all' })}>{t('gear-release-all')}</button>}
         </div>
         {!(data.gear || []).length && <p>{t('gear-empty')}</p>}
@@ -202,6 +245,7 @@ export const InteractionPanel = () => {
           return <section key={item.slot} className="InteractionPanel__gearItem">
             <strong>{item.name}</strong><span>{item.slotName || item.slot} {item.locked ? '🔒' : ''}</span>
             <div className="InteractionPanel__gearControls">
+              {item.canUsePortal && <button onClick={() => send('studio-portal')}>{t('gear-portal')}</button>}
               <button disabled={item.locked} onClick={() => send('remove')}>{t('gear-remove')}</button>
               <button onClick={() => send(item.locked ? 'unlock' : 'lock')}>{t(item.locked ? 'gear-unlock' : 'gear-lock')}</button>
               {data.self && <button onClick={() => send('escape')}>{t('gear-escape')}</button>}
@@ -221,6 +265,25 @@ export const InteractionPanel = () => {
     </div>
   );
 };
+
+function SizeInput({ label, name, value, min, max, sizes, disabled, focus, onCommit }: {
+  label: string; name: string; value: number; min: number; max: number; sizes: { id: number; name: string }[];
+  disabled?: boolean; focus: () => void; onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const commit = () => {
+    const parsed = Number(draft);
+    const next = draft.trim() && Number.isFinite(parsed) ? Math.max(min, Math.min(max, Math.trunc(parsed))) : value;
+    setDraft(String(next));
+    if (next !== value) onCommit(next);
+  };
+  return <label><span>{label}</span><input type="number" step={1} min={min} max={max} value={draft}
+    aria-label={`${name}: ${label}`} disabled={disabled} onFocus={focus}
+    onChange={event => setDraft(event.target.value)} onBlur={commit}
+    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+    <output>{sizes.find(size => size.id === Number(draft))?.name || '—'}</output></label>;
+}
 
 const ArousalSlider = ({ label, value, max, disabled = false, onCommit }: {
   label: string; value: number; max: number; disabled?: boolean; onCommit: (value: number) => void;

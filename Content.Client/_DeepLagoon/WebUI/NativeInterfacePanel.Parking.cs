@@ -96,14 +96,18 @@ public sealed partial class NativeInterfacePanel
                         });
                     }
                     var fits = selected && mapData.Array("ports").Any(port => port.String("id") == _parkingStorageRecallDock && port.String("status") == "fits");
-                    var enabled = usable && !data.Bool("hasShip") && !waiting && fits;
+                    var enabled = usable && !data.Bool("hasShip") && fits;
                     if (freeReturn || place.Bool("recovering"))
                     {
                         Text(_body, place.Bool("preserveUpgrades") ? "С сохранением улучшений и щита" : "Со сбросом улучшений машин и щита");
                         var label = place.Bool("paid") ? "Получить оплаченный шаттл…" : freeReturn ? "Вернуть бесплатно…" : "Завершить выкуп…";
                         var question = place.Bool("paid") ? "Завершить оплаченный выкуп?"
                             : freeReturn ? "Вернуть шаттл бесплатно со сбросом улучшений и щита?" : "Выкупить за " + place.String("price") + " кр.?";
-                        ConfirmParking(label, question, () => Act("redeem", Fields().Bool("preserveUpgrades", place.Bool("preserveUpgrades"))), enabled);
+                        ConfirmParking(label, question, () => Act("redeem", Fields().Bool("preserveUpgrades", place.Bool("preserveUpgrades"))), enabled && !waiting);
+                        if (freeReturn && place.Bool("upgradesAvailable") && long.TryParse(place.String("fullPrice"), out var fullPrice) && fullPrice > 0)
+                            ConfirmParking("Полный выкуп · " + place.String("fullPrice") + " кр.",
+                                "Выкупить за " + place.String("fullPrice") + " кр. с сохранением улучшений и щита?",
+                                () => Act("redeem", Fields().Bool("preserveUpgrades", true)), enabled);
                     }
                     else
                     {

@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -34,6 +35,7 @@ namespace Content.Server._DeepLagoon.PdaMessenger;
 
 public sealed partial class PdaMessengerSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
@@ -294,6 +296,7 @@ public sealed partial class PdaMessengerSystem : EntitySystem
                 return;
             }
 
+            _trace.Record(TraceKind.Open, actor, device, detail: "Мессенджер КПК");
             var opened = new View(device, address);
             _views[session.UserId] = opened;
             _uploads.Remove(session.UserId);
@@ -308,6 +311,7 @@ public sealed partial class PdaMessengerSystem : EntitySystem
         var sender = view.Address;
         if (request.Action == PdaMessengerAction.Close)
         {
+            _trace.Record(TraceKind.Close, actor, device, detail: "Мессенджер КПК");
             OnDetach(session.UserId);
             return;
         }
@@ -408,6 +412,9 @@ public sealed partial class PdaMessengerSystem : EntitySystem
             if (view.Peer == peer)
                 view.Peer = 0;
         }
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Action, session.AttachedEntity, view.Pda,
+                detail: adding ? "Добавлен контакт КПК" : "Удалён контакт КПК");
         var status = adding
             ? temporary ? "dl-messenger-temporary-contact-added" : "dl-messenger-contact-added"
             : "dl-messenger-contact-removed";
@@ -424,6 +431,7 @@ public sealed partial class PdaMessengerSystem : EntitySystem
             !_roundNumbers.TryGetValue(view.Peer, out var recipient) ||
             !TryGetOnline(recipient, out _))
         {
+            _trace.Record(TraceKind.Refusal, session.AttachedEntity, view.Pda, detail: "КПК · контакт недоступен");
             Publish(session, sender, view, "dl-messenger-offline");
             return;
         }
@@ -543,13 +551,18 @@ public sealed partial class PdaMessengerSystem : EntitySystem
         }
 
         var attachment = image != null ? " [image]" : "";
+        var online = TryGetOnline(recipient, out var listener);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Chat, session.AttachedEntity, _views.GetValueOrDefault(session.UserId)?.Pda,
+                target: online ? listener?.AttachedEntity : null,
+                detail: $"КПК · {text}{attachment}", user: session.UserId.UserId);
         _logs.Add(LogType.PdaInteract, LogImpact.Low,
             $"PDA message from {ToPrettyString(sender.Mind):user} to {ToPrettyString(recipient.Mind):target}: {text}{attachment}");
 
         if (_views.TryGetValue(session.UserId, out var senderView))
             Publish(session, sender, senderView, "dl-messenger-sent");
 
-        if (!TryGetOnline(recipient, out var listener) || listener?.AttachedEntity is not { } target)
+        if (!online || listener?.AttachedEntity is not { } target)
             return;
 
         recipient.Unread.Add(sender.Id);

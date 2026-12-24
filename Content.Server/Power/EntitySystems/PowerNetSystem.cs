@@ -1,4 +1,5 @@
 using System; // Mono
+using System.Diagnostics;
 using System.Linq;
 using Content.Server._DeepLagoon.Power;
 using Content.Server.NodeContainer.EntitySystems;
@@ -303,18 +304,25 @@ namespace Content.Server.Power.EntitySystems
                 return;
             _updateAccumulator -= _updateInterval;
 
+            var diagnostic = EntityManager.DiagnosticWorkTiming;
+            var started = diagnostic != null ? Stopwatch.GetTimestamp() : 0;
             ReconnectNetworks();
+            ReportPhase("power.network.reconnect");
 
             // Synchronize batteries
             RaiseLocalEvent(new NetworkBatteryPreSync());
+            ReportPhase("power.network.battery_pre_sync");
 
             // Mono - replace frameTime with update interval
             // Run power solver.
             _poiPowerRestriction.UpdateSuppliers();
+            ReportPhase("power.network.update_suppliers");
             _solver.Tick((float)_updateInterval.TotalSeconds, _powerState, _parMan);
+            ReportPhase("power.network.solve");
 
             // Synchronize batteries, the other way around.
             RaiseLocalEvent(new NetworkBatteryPostSync());
+            ReportPhase("power.network.battery_post_sync");
 
             // Send events where necessary.
             // TODO: Instead of querying ALL power components every tick, and then checking if an event needs to be
@@ -322,6 +330,17 @@ namespace Content.Server.Power.EntitySystems
             UpdateApcPowerReceiver((float)_updateInterval.TotalSeconds); // Mono
             UpdatePowerConsumer();
             UpdateNetworkBattery();
+            ReportPhase("power.network.publish_changes");
+
+            void ReportPhase(string name)
+            {
+                if (diagnostic == null)
+                    return;
+
+                var now = Stopwatch.GetTimestamp();
+                diagnostic(name, now - started, 1);
+                started = Stopwatch.GetTimestamp();
+            }
         }
 
         private void ReconnectNetworks()
@@ -373,6 +392,12 @@ namespace Content.Server.Power.EntitySystems
                 // Check if the entity has an internal battery
                 if (_apcBatteryQuery.TryComp(uid, out var apcBattery) && _batteryQuery.TryComp(uid, out var battery))
                 {
+                    // A suspended grid must not drain or recharge batteries, or dirty
+                    // their state while an idle expedition is being saved.
+                    metadata = MetaData(uid);
+                    if (Paused(uid, metadata))
+                        continue;
+
                     apcReceiver.Load = apcBattery.IdleLoad;
 
                     // Try to draw power from the battery if there isn't sufficient external power
@@ -395,7 +420,6 @@ namespace Content.Server.Power.EntitySystems
                     if (apcBattery.Enabled != enableBattery)
                     {
                         apcBattery.Enabled = enableBattery;
-                        metadata = MetaData(uid);
                         Dirty(uid, apcBattery, metadata);
 
                         var apcBatteryEv = new ApcPowerReceiverBatteryChangedEvent(enableBattery);

@@ -5,6 +5,7 @@ namespace Content.Shared._DeepLagoon.LustWish;
 [RegisterComponent]
 public sealed partial class LustWishVendorComponent : Component
 {
+    [ViewVariables] public (int Variant, string Tint, string Inscription)? Selection;
     [DataField] public bool FreeVending;
     [DataField] public bool OriginalRequiresCash = true;
 }

@@ -54,6 +54,7 @@ public sealed partial class GunSystem
         component.MaxShots = maxShots;
         DirtyField(uid, component, nameof(SolutionAmmoProviderComponent.MaxShots));
 
+        UpdateAmmoCount(uid);
         UpdateSolutionAppearance(uid, component);
     }
 

@@ -42,7 +42,8 @@ public sealed partial class ApartmentSystem
         var paintings = new List<ApartmentPainting>();
         foreach (var uid in ApartmentEntities(home.Grid))
         {
-            if (!TryComp<ArtCanvasComponent>(uid, out var canvas)) continue;
+            if (!TryComp<ArtCanvasComponent>(uid, out var canvas) ||
+                !EntityManager.System<Content.Server._DeepLagoon.Art.ArtSystem>().PrintVisible(uid)) continue;
             var preview = canvas.DraftDocument.Length > 0 ? canvas.DraftPreview : canvas.SavedPreview;
             if (preview.Length == 0) continue;
             var title = canvas.Title;

@@ -1,3 +1,5 @@
+using Content.Shared.Botany.Components;
+using Content.Shared.Examine;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Botany.Events;
@@ -19,6 +21,23 @@ public record struct PlantHarvestAttemptEvent(EntityUid User, EntityUid Target, 
 /// </summary>
 [ByRefEvent]
 public readonly record struct PlantHarvestedEvent(EntityUid User, EntityUid Target);
+
+/// <summary>Server decides how much of this crop fits. A partial batch does not finish a cycle.</summary>
+[ByRefEvent]
+public record struct PlantHarvestBatchEvent(EntityUid User, int Amount, HarvestType Repeat)
+{
+    public int Issued;
+    public int Remaining;
+}
+
+[ByRefEvent]
+public readonly record struct ProduceGrownEvent;
+
+[ByRefEvent]
+public readonly record struct PlantDiedEvent;
+
+[ByRefEvent]
+public readonly record struct ExamineHarvestEvent(ExaminedEvent Examine);
 
 /// <summary>
 /// Raised after processing a plant's random mutations.

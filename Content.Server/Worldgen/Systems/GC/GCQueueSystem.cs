@@ -4,6 +4,7 @@ using Content.Server.Worldgen.Prototypes;
 using Content.Shared.CCVar;
 using JetBrains.Annotations;
 using Robust.Shared.Configuration;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -60,7 +61,7 @@ public sealed partial class GCQueueSystem : EntitySystem
                    overallWatch.Elapsed < _maximumProcessTime)
             {
                 var e = queue.Dequeue();
-                if (!Deleted(e))
+                if (!Deleted(e) && !HasComp<MapGridComponent>(e))
                 {
                     var ev = new TryCancelGC();
                     RaiseLocalEvent(e, ref ev);
@@ -78,6 +79,11 @@ public sealed partial class GCQueueSystem : EntitySystem
     /// <param name="e">Entity to GC.</param>
     public void TryGCEntity(EntityUid e)
     {
+        // Grid retirement has its own live ownership, cargo and flight checks.
+        // This legacy collector has unconditional QueueDel fallbacks and cannot
+        // make that decision, including for old grids without provenance.
+        if (HasComp<MapGridComponent>(e)) return;
+
         if (!TryComp<GCAbleObjectComponent>(e, out var comp))
         {
             QueueDel(e); // not our problem :)

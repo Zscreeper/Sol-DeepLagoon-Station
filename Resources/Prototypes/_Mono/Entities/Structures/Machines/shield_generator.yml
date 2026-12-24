@@ -80,6 +80,9 @@
   - type: PowerSwitch
   - type: ApcPowerReceiver
     powerLoad: 60000
+  # DeepLagoon start
+  - type: ShipShieldGridPower
+  # DeepLagoon end
   - type: Appearance
   - type: ShipShieldEmitter
     damageLimit: 60000

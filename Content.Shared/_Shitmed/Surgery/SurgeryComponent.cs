@@ -13,6 +13,9 @@ public sealed partial class SurgeryComponent : Component
     [DataField, AutoNetworkedField]
     public EntProtoId? Requirement;
 
+    [DataField]
+    public bool Complex;
+
     [DataField(required: true), AutoNetworkedField]
     public List<EntProtoId> Steps = new();
 }

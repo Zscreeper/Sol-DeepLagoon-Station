@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -49,7 +50,11 @@ public sealed partial class ShipyardSystem
             !TryComp<ActorComponent>(message.Actor, out var actor) || identity.Account != body.User ||
             !TryComp<ParkingShuttleComponent>(grid, out var parked) || parked.Parked ||
             TrySellShuttle(station, grid, console, out _, validateOnly: true).Error != ShipyardSaleError.Success)
-        { ConsolePopup(message.Actor, Loc.GetString("shipyard-console-sale-invalid-ship")); return; }
+        {
+            _trace.Record(TraceKind.Refusal, message.Actor, console, grid, card, "Верфь · корабль недоступен для продажи");
+            ConsolePopup(message.Actor, Loc.GetString("shipyard-console-sale-invalid-ship"));
+            return;
+        }
         var work = new CrashSale(grid, Transform(grid).Coordinates, _crashRecovery.RunIdentity);
         identity.InFlight = true;
         work.Steps = CrashSaleSteps(work, console, terminal, message.Actor, actor.PlayerSession, body, card, identity, parked,
@@ -123,6 +128,9 @@ public sealed partial class ShipyardSystem
                 while (PreparationClock.GetElapsedTime(work.RetryAt).TotalSeconds < 2) yield return true;
             }
         }
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Market, player, console, work.Grid, card,
+                $"Верфь · продажа подтверждена · {bill} кр.", user: body.User);
         // Taxes retain the existing secondary-sector accounting. Main payout and voucher revocation
         // already committed together, so replay cannot pay the owner twice.
         foreach (var tax in taxes)
@@ -130,7 +138,7 @@ public sealed partial class ShipyardSystem
         foreach (var step in ReturnSalePreserved(work)) yield return step;
         if (!TerminatingOrDeleted(card)) RemComp<ShuttleDeedComponent>(card);
         if (_station.GetOwningStation(work.Grid) is { } ownStation) _station.DeleteStation(ownStation);
-        EntityManager.System<StagedMapDeletionSystem>().Queue(privateMap); work.Map = null;
+        RetireSaleMap(work);
         if (!HasComp<IronmanComponent>(player))
         {
             var refresh = _prefManager.RefreshPreferencesAsync(session, default); work.Waiting = refresh; yield return true;
@@ -197,7 +205,21 @@ public sealed partial class ShipyardSystem
             _transform.SetCoordinates(work.Grid, work.Original);
             Comp<RecoveryShipIdentityComponent>(work.Grid).InFlight = false;
         }
-        if (work.Map is { } map && !TerminatingOrDeleted(map)) EntityManager.System<StagedMapDeletionSystem>().Queue(map);
+        RetireSaleMap(work);
+    }
+
+    private void RetireSaleMap(CrashSale work)
+    {
+        if (work.Map is not { } map || TerminatingOrDeleted(map)) return;
+        // The bank has acknowledged the sale and preserved items have left the hull.
+        // A failed sale still belongs to the player. Never release a different grid
+        // or a ship which has since been moved out of this transaction's private map.
+        if (work.Committed && !TerminatingOrDeleted(work.Grid) && Transform(work.Grid).MapUid == map)
+        {
+            DetachShuttleFragments(work.Grid);
+            RemComp<ShipOwnershipComponent>(work.Grid);
+        }
+        EntityManager.System<StagedMapDeletionSystem>().Queue(map);
         work.Map = null;
     }
 }

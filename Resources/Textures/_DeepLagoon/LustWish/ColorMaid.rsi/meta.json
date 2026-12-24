@@ -11,7 +11,14 @@
       "name": "icon"
     },
     {
+      "name": "trim-icon"
+    },
+    {
       "name": "equipped-INNERCLOTHING",
+      "directions": 4
+    },
+    {
+      "name": "trim-equipped-INNERCLOTHING",
       "directions": 4
     }
   ]

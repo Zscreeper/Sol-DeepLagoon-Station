@@ -36,7 +36,7 @@ public sealed partial class PolyOthersArtifactSystem : EntitySystem
             var target = comp.Owner;
             if (_mob.IsAlive(target))
             {
-                _poly.PolymorphEntity(target, ent.Comp.PolymorphPrototypeName);
+                _poly.PolymorphEntity(target, ent.Comp.PolymorphPrototypeName, $"артефакт {ToPrettyString(ent.Owner)}", args.Activator);
                 _audio.PlayPvs(ent.Comp.PolySound, ent);
             }
         }

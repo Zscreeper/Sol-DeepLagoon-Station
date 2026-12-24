@@ -76,7 +76,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
             !TryComp<InventorySlotsComponent>(uid, out var slots)) return;
         var items = _inventory.GetSlotEnumerator((uid, inventory));
         while (items.NextItem(out var item, out var slot))
-            if ((!underwearOnly || slot.Name is "underwearbottom" or "underweartop") &&
+            if ((!underwearOnly || slot.Name is "underwearbottom" or "underweartop" or "socks") &&
                 TryComp<ClothingComponent>(item, out var clothing) &&
                 slots.VisualLayerKeys.TryGetValue(slot.Name, out var keys))
                 Apply(uid, item, slot.Name, sprite, clothing, keys, humanoid);
@@ -86,7 +86,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
         ClothingComponent clothing, HashSet<string> keys, HumanoidAppearanceComponent? humanoid = null)
     {
         ClearSlot(uid, slot);
-        if (!Resolve(uid, ref humanoid, false)) return;
+        if (!clothing.AdaptationEnabled || !Resolve(uid, ref humanoid, false)) return;
         if (slot == "head") ApplyHair(uid, sprite, clothing, keys, humanoid);
         if (slot is "head" or "mask" or "balaclava" or "neck" or "neck2" or "neck3")
             ApplyFace(uid, item, slot, sprite, clothing, keys, humanoid);
@@ -94,10 +94,17 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
             !IsSoft(item, slot, clothing)) return;
 
         var parts = new List<Part>();
-        var underwear = slot is "underwearbottom" or "underweartop";
+        var underwear = slot is "underwearbottom" or "underweartop" or "socks";
         var exposedUnderwear = underwear && !EntityManager.System<BodyCustomizationVisualizerSystem>().HasTorsoClothing(uid);
         foreach (var original in BodyCustomizationCatalog.Sanitize(humanoid.BodyFeatures))
         {
+            if (clothing.BodyFit is ClothingBodyFit.Stockings or ClothingBodyFit.Tights or ClothingBodyFit.Briefs &&
+                original.Part is not ("butt" or "belly")) continue;
+
+            // A corset ends below the bust. Fitting the cut-out to breast volume pulls its
+            // straps across the shoulders and the top edge up over the exposed skin.
+            if (original.Part == "breasts" && clothing.BodyFit == ClothingBodyFit.OpenChest) continue;
+
             // Underwear leaves the surrounding skin visible even when the feature
             // opts out of showing through a covering outfit. Fit that visible skin.
             var feature = exposedUnderwear
@@ -131,18 +138,19 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
                 anchors.Add(anchor);
             }
             if (layers.Count > 0) parts.Add(new Part(feature.Part, layers, shapes, anchors,
-                PartialCoverage: underwear, AnatomyMap: AnatomyDisplacement(uid, humanoid.Sex, shapes[0].Size.X)));
+                PartialCoverage: underwear || clothing.BodyFit.IsPartial(), AnatomyMap: AnatomyDisplacement(uid, humanoid.Sex, shapes[0].Size.X)));
         }
         if (parts.Count == 0) return;
         var body = BodyLayers(humanoid, sprite, HumanoidVisualLayers.Chest, HumanoidVisualLayers.LLeg, HumanoidVisualLayers.RLeg);
         if (body.Count == 0) return;
         var hands = BodyLayers(humanoid, sprite, HumanoidVisualLayers.LHand, HumanoidVisualLayers.RHand);
 
-        ApplyParts(uid, slot, sprite, keys, body, parts, hands);
+        ApplyParts(uid, slot, sprite, keys, body, parts, hands, clothing.BodyFit);
     }
 
     private void ApplyParts(EntityUid uid, string slot, SpriteComponent sprite, HashSet<string> keys,
-        List<SpriteComponent.Layer> body, List<Part> parts, List<SpriteComponent.Layer> hands)
+        List<SpriteComponent.Layer> body, List<Part> parts, List<SpriteComponent.Layer> hands,
+        ClothingBodyFit cut = ClothingBodyFit.Auto)
     {
         var equipment = new List<(string Key, SpriteComponent.Layer Layer, SpriteComponent.Layer? Displacement)>();
         foreach (var key in keys.ToArray())
@@ -152,6 +160,8 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
                 layer.CopyToShaderParameters != null ||
                 state.RsiDirections is not (RsiDirectionType.Dir4 or RsiDirectionType.Dir8) ||
                 state.Size.X > 64 || state.Size.Y > 64 || state.DelayCount * state.Icons.Length > 64)
+                continue;
+            if (slot == "socks" && state.StateId.ToString()?.StartsWith("foot-equipped-", StringComparison.Ordinal) == true)
                 continue;
             var shaderName = layer.ShaderPrototype?.Id;
             if (shaderName is not (null or "StencilDraw" or "DisplacedStencilDraw")) continue;
@@ -170,7 +180,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
         {
             try
             {
-                FitLayer(uid, slot, key, sprite, layer, displacement, body, parts, fabric, hands, keys);
+                FitLayer(uid, slot, key, sprite, layer, displacement, body, parts, fabric, hands, keys, cut);
             }
             catch (Exception exception)
             {
@@ -202,11 +212,13 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
 
     private bool IsSoft(EntityUid item, string slot, ClothingComponent clothing)
     {
+        if (slot == "socks") return clothing.BodyFit is ClothingBodyFit.Stockings or ClothingBodyFit.Tights;
         if (slot is not ("underwearbottom" or "underweartop" or "jumpsuit" or "outerClothing" or "neck" or "neck2" or "neck3")) return false;
         return clothing.BodyFit switch
         {
             ClothingBodyFit.Soft => true,
-            ClothingBodyFit.Rigid => false,
+            var fit when fit.IsPartial() => true,
+            ClothingBodyFit.Rigid or ClothingBodyFit.Transparent => false,
             // Lab coats, winter coats and ordinary thick fabric also use Armor for minor protection.
             // Substantial physical protection is treated as rigid unless the prototype explicitly opts in.
             _ => !TryComp<ArmorComponent>(item, out var armor) ||
@@ -217,9 +229,9 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
 
     private void FitLayer(EntityUid uid, string slot, string key, SpriteComponent sprite,
         SpriteComponent.Layer layer, SpriteComponent.Layer? displacement, List<SpriteComponent.Layer> body,
-        List<Part> parts, List<SpriteComponent.Layer> fabric, List<SpriteComponent.Layer> hands, HashSet<string> keys)
+        List<Part> parts, List<SpriteComponent.Layer> fabric, List<SpriteComponent.Layer> hands, HashSet<string> keys, ClothingBodyFit cut)
     {
-        var signature = new StringBuilder().Append(sprite.NoRotation);
+        var signature = new StringBuilder().Append(sprite.NoRotation).Append((int) cut);
         AppendKey(signature, layer);
         if (displacement != null) AppendKey(signature, displacement);
         signature.Append("|fabric|");
@@ -241,7 +253,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
         var mapKey = signature.ToString();
         if (!_maps.TryGetValue(mapKey, out var map))
         {
-            map = BuildMap(layer, displacement, body, parts, fabric, hands);
+            map = BuildMap(layer, displacement, body, parts, fabric, hands, cut);
             _maps.Add(mapKey, map);
         }
         map.LastUse = ++_lastUse;
@@ -309,7 +321,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
 
     private static Map BuildMap(SpriteComponent.Layer garment, SpriteComponent.Layer? displacement,
         List<SpriteComponent.Layer> body, List<Part> parts, List<SpriteComponent.Layer> fabric,
-        List<SpriteComponent.Layer> hands)
+        List<SpriteComponent.Layer> hands, ClothingBodyFit cut)
     {
         var state = garment.ActualState!;
         var width = state.Size.X;
@@ -353,7 +365,7 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
                         var anchor = new Image<Rgba32>(width, height);
                         // Rear volume widens the existing trousers. Its small side attachment can
                         // lie under a long shirt, which must not be pulled down over the trouser legs.
-                        shapes.Add(new(shape, anchor, StretchVertically: part.Kind != "butt", PartialCoverage: part.PartialCoverage));
+                        shapes.Add(new(shape, anchor, StretchVertically: part.Kind != "butt", PartialCoverage: part.PartialCoverage, Kind: part.Kind));
                         if (part.Kind == "breasts" && worldDirection == (int) RsiDirection.South ||
                             part.Kind == "butt" && worldDirection == (int) RsiDirection.North)
                             contours.Add(new ClothingBodyFitMap.Contour(shape, BelowWaist: part.Kind == "butt"));
@@ -365,9 +377,26 @@ public sealed partial class ClothingBodyFitSystem : EntitySystem
                     }
                     var displaced = displacement?.ActualState is { } displacementState
                         ? Read(displacementState, DirectionFor(displacement!, displacementState, worldDirection), 0) : null;
+                    // The rear string and the front cups need different maps. Profiles
+                    // continue to use the standard cloth warp.
+                    var frontal = worldDirection is (int) RsiDirection.South or (int) RsiDirection.North;
+                    var narrowFrom = cut switch
+                    {
+                        // Only the belt follows the rear volume in profile. The cuff
+                        // and suspenders stay aligned on the straight leg.
+                        ClothingBodyFit.Stockings when !frontal => ClothingBodyFitMap.StockingStrapStart * height / 32,
+                        ClothingBodyFit.Briefs when !frontal => ClothingBodyFitMap.FirstShinRow * height / 32,
+                        ClothingBodyFit.Loincloth when frontal => 0,
+                        ClothingBodyFit.HighCut when worldDirection == (int) RsiDirection.North => 17 * height / 32,
+                        _ => height,
+                    };
+                    var swimsuit = cut is ClothingBodyFit.Sleeveless or ClothingBodyFit.HighCut
+                        or ClothingBodyFit.TwoPiece or ClothingBodyFit.Performer;
                     using var fitted = face != null
                         ? ClothingFaceFitMap.Build(skin, shapes[0].Shape, coverage, displaced, padding, face.CoversMouth)
-                        : ClothingBodyFitMap.Build(skin, shapes, coverage, displaced, padding, hands: handMask, contours: contours);
+                        : ClothingBodyFitMap.Build(skin, shapes, coverage, displaced, padding, hands: handMask, contours: contours,
+                            lowerCut: cut, narrowFrom: narrowFrom, sleeveless: swimsuit && worldDirection == (int) RsiDirection.North,
+                            frontCut: swimsuit && worldDirection == (int) RsiDirection.South ? cut : ClothingBodyFit.Auto);
                     changed |= fitted != null;
                     using var identity = fitted == null ? ClothingBodyFitMap.Build(skin, [], coverage, displaced, padding, true) : null;
                     var map = fitted ?? identity;

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Numerics;
 using Content.Server.Administration.Managers;
+using Content.Server._DeepLagoon.Administration;
 using Content.Server.Decals;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.Piping.Components;
@@ -45,12 +46,14 @@ public sealed partial class GridEditorSystem : EntitySystem
     [Dependency] private MapLoaderSystem _loader = default!;
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private CableSystem _cables = default!;
+    [Dependency] private AdminProvenanceSystem _adminProvenance = default!;
     private readonly Dictionary<(ICommonSession Player, Guid Token), Draft> _drafts = new();
     private sealed class Draft(EntityUid grid, int x, int y, int width, int height)
     {
         public readonly EntityUid Grid = grid;
         public int X = x, Y = y, Width = width, Height = height;
         public readonly Guid Token = Guid.NewGuid();
+        public SessionDiff? Changes;
         public List<GridEditorItem> Items = new();
         public readonly Dictionary<string, GridEditorItem> KnownItems = new();
         public readonly Dictionary<string, GridEditorItem> Preview = new();
@@ -251,11 +254,7 @@ public sealed partial class GridEditorSystem : EntitySystem
             var id = "e:" + GetNetEntity(uid);
             draft.Entities[id] = uid;
             draft.KnownEntities[id] = uid;
-            items.Add(new GridEditorItem { Id = id, Kind = "entity", Prototype = meta.EntityPrototype.ID,
-                X = transform.LocalPosition.X, Y = transform.LocalPosition.Y, Rotation = (float) transform.LocalRotation.Degrees,
-                Anchored = transform.Anchored, Color = TryComp<AtmosPipeColorComponent>(uid, out var pipeColor) ? pipeColor.Color.ToHex() : Color.White.ToHex(),
-                PipeLayer = TryComp<Content.Shared.Atmos.Components.AtmosPipeLayersComponent>(uid, out var layers) ? (int) layers.CurrentPipeLayer : -1,
-                GasPorts = CaptureGasPorts(uid) });
+            items.Add(ReadEditorEntity(uid, id, meta.EntityPrototype.ID, transform));
         }
         if (TryComp<DecalGridComponent>(draft.Grid, out var decals))
             foreach (var chunk in decals.ChunkCollection.ChunkCollection.Values)
@@ -271,19 +270,47 @@ public sealed partial class GridEditorSystem : EntitySystem
     private void Apply(GridEditorApplyEvent ev, EntitySessionEventArgs args)
     {
         var player = args.SenderSession;
+        if (!_admins.HasAdminFlag(player, AdminFlags.Mapping) || !_drafts.TryGetValue((player, ev.Token), out var draft) ||
+            ev.Token != draft.Token || !Exists(draft.Grid))
+        {
+            RaiseNetworkEvent(new GridEditorResultEvent("Сессия редактора недействительна или права Mapping отозваны. Черновик остаётся в окне редактора.", false, ev.Token), player);
+            return;
+        }
+
+        SynchronizeGrid(draft.Grid);
+        var audit = new GridEditAudit(draft.Items.ToDictionary(item => item.Id), ToPrettyString(draft.Grid), player);
+        var contained = LiveClipboardContents(draft);
+        try
+        {
+            ApplyDraft(ev, player, draft, audit);
+        }
+        finally
+        {
+            if (contained != null)
+                foreach (var (id, uid) in contained)
+                    if (TerminatingOrDeleted(uid))
+                        draft.Changes!.Items.Remove(id);
+            LogGridEdit(draft, audit);
+        }
+    }
+
+    private void ApplyDraft(GridEditorApplyEvent ev, ICommonSession player, Draft draft, GridEditAudit audit)
+    {
         var errors = new List<string>();
         var failed = new Dictionary<string, GridEditorItem>();
         void Failed(GridEditorItem item, Exception e)
         {
             failed[item.Id] = item;
+            audit.Failures[item.Id] = new("failed", null, null, DescribeAuditItem(item), AuditText(e.GetBaseException().Message, 320));
             errors.Add($"{item.Prototype} ({item.X:0.##}, {item.Y:0.##}): {e.GetBaseException().Message}");
             Log.Warning($"Grid editor could not place {item.Prototype} at ({item.X}, {item.Y}): {e.GetBaseException().Message}");
         }
         void Result(string message, bool success = false) => RaiseNetworkEvent(new GridEditorResultEvent(message, success, ev.Token), player);
-        if (!_admins.HasAdminFlag(player, AdminFlags.Mapping) || !_drafts.TryGetValue((player, ev.Token), out var draft) ||
-            ev.Token != draft.Token || !Exists(draft.Grid))
-        { Result("Сессия редактора недействительна или права Mapping отозваны. Черновик остаётся в окне редактора."); return; }
-        SynchronizeGrid(draft.Grid);
+        void Reject(string reason)
+        {
+            audit.Error = reason;
+            Result(reason);
+        }
         var left = draft.X; var bottom = draft.Y;
         var right = (long) draft.X + draft.Width; var top = (long) draft.Y + draft.Height;
         if (ev.Expansion is { } expansion)
@@ -293,11 +320,11 @@ public sealed partial class GridEditorSystem : EntitySystem
             if (newLeft < int.MinValue || newBottom < int.MinValue || right > int.MaxValue || top > int.MaxValue ||
                 right <= newLeft || top <= newBottom ||
                 right - newLeft > int.MaxValue || top - newBottom > int.MaxValue)
-            { Result("Координаты области выходят за допустимый диапазон."); return; }
+            { Reject("Координаты области выходят за допустимый диапазон."); return; }
             left = (int) newLeft; bottom = (int) newBottom;
         }
         bool Contains(float x, float y) => x >= left && y >= bottom && x < right && y < top;
-        var original = draft.Items.ToDictionary(i => i.Id);
+        var original = audit.Before;
         var final = new Dictionary<string, GridEditorItem>();
         var submitted = ev.Items;
         if (ev.Patch)
@@ -306,7 +333,7 @@ public sealed partial class GridEditorSystem : EntitySystem
             var seen = new HashSet<string>();
             foreach (var item in ev.Items)
             {
-                if (!seen.Add(item.Id)) { Result("Повторяющийся ID элемента."); return; }
+                if (!seen.Add(item.Id)) { Reject("Повторяющийся ID элемента."); return; }
                 if (item.Kind == "remove") merged.Remove(item.Id);
                 else merged[item.Id] = item;
             }
@@ -316,7 +343,7 @@ public sealed partial class GridEditorSystem : EntitySystem
         {
             if (original.TryGetValue(item.Id, out var live) && item.Same(live))
             {
-                if (!final.TryAdd(item.Id, item)) { Result("Повторяющийся ID элемента."); return; }
+                if (!final.TryAdd(item.Id, item)) { Reject("Повторяющийся ID элемента."); return; }
                 continue;
             }
             if (item.Id.Length > 80 || item.Prototype.Length > 200 || !float.IsFinite(item.X) || !float.IsFinite(item.Y) ||
@@ -326,7 +353,7 @@ public sealed partial class GridEditorSystem : EntitySystem
                 Failed(item, new InvalidOperationException("Недопустимые параметры или координаты вне редактируемой области."));
                 continue;
             }
-            if (!final.TryAdd(item.Id, item)) { Result("Повторяющийся ID элемента."); return; }
+            if (!final.TryAdd(item.Id, item)) { Reject("Повторяющийся ID элемента."); return; }
             var existing = original.TryGetValue(item.Id, out var old) || draft.KnownItems.TryGetValue(item.Id, out old);
             if (existing && (old!.Kind != item.Kind || old.Prototype != item.Prototype && item.Kind != "tile") ||
                 !existing && !item.Id.StartsWith("new_", StringComparison.Ordinal) && item.Kind != "tile")
@@ -395,7 +422,7 @@ public sealed partial class GridEditorSystem : EntitySystem
             var mirror = prototype == GridEditorPlacement.DiagonalFloor ? unchecked((byte) ((((int) MathF.Round(wall.Rotation / 90) + 2) % 4 + 4) % 4)) :
                 existing != null && existing.Prototype == prototype ? existing.Mirror : (byte) 0;
             if (!_tiles.TryGetDefinition(prototype, out var support) || support is not ContentTileDefinition floor || floor.Abstract || floor.TileId == 0)
-            { Result($"Не удалось поставить пол под стеной: отсутствует прототип {prototype}."); return; }
+            { Reject($"Не удалось поставить пол под стеной: отсутствует прототип {prototype}."); return; }
             if (existing != null && existing.Prototype == prototype && existing.Mirror == mirror) { final[id] = existing; continue; }
             final[id] = new GridEditorItem { Id = id, Kind = "tile", Prototype = prototype, X = x, Y = y,
                 Flags = existing?.Flags ?? 0, Variant = existing != null && existing.Prototype == prototype ? existing.Variant : (byte) 0, Mirror = mirror };
@@ -420,11 +447,12 @@ public sealed partial class GridEditorSystem : EntitySystem
         var gridComp = Comp<MapGridComponent>(draft.Grid);
         var remaining = _map.GetAllTiles(draft.Grid, gridComp).Count() - removed.Count(i => i.Kind == "tile") +
             changed.Count(i => i.Kind == "tile" && !original.ContainsKey(i.Id));
-        if (remaining <= 0) { Result("Нельзя удалить последний тайл grid."); return; }
+        if (remaining <= 0) { Reject("Нельзя удалить последний тайл grid."); return; }
         var tileChanges = removed.Where(i => i.Kind == "tile").Select(i => (new Vector2i((int) i.X, (int) i.Y), Tile.Empty)).ToList();
         tileChanges.AddRange(changed.Where(i => i.Kind == "tile").Select(i =>
             (new Vector2i((int) i.X, (int) i.Y), new Tile(_tiles[i.Prototype].TileId, i.Flags, i.Variant, i.Mirror))));
         using var atmosSettings = EntityManager.System<AtmosDeviceSystem>().PreserveSettings();
+        audit.Status = "interrupted";
         try
         {
             if (tileChanges.Count > 0)
@@ -460,8 +488,17 @@ public sealed partial class GridEditorSystem : EntitySystem
                 }
                 catch (Exception e) { Failed(item, e); }
             }
+            void RecordPlacement(EntityUid uid)
+            {
+                if (TerminatingOrDeleted(uid) || !audit.Installed.Add(uid))
+                    return;
+
+                _adminProvenance.RecordGridEditorPlacement(uid, player, audit.Time, audit.Id);
+            }
+
             var restored = RestoreEntityData(draft.Grid, changed.Where(item => item.Kind == "entity" &&
-                !failed.ContainsKey(item.Id) && (!draft.KnownEntities.TryGetValue(item.Id, out var known) || !Exists(known))), Failed);
+                !failed.ContainsKey(item.Id) && (!draft.KnownEntities.TryGetValue(item.Id, out var known) || !Exists(known))),
+                Failed, RecordPlacement);
             foreach (var item in changed.Where(i => i.Kind == "entity"))
             {
                 if (failed.ContainsKey(item.Id)) continue;
@@ -474,6 +511,8 @@ public sealed partial class GridEditorSystem : EntitySystem
                     // draft was authored. Recreate it rather than dropping mapper intent.
                     var uid = wasExisting ? existingEntity : restored.TryGetValue(item.Id, out var native) ? native : Spawn(item.Prototype, coords);
                     placed = uid;
+                    if (!wasExisting)
+                        RecordPlacement(uid);
                     if (item.PipeLayer >= 0 && TryComp<Content.Shared.Atmos.Components.AtmosPipeLayersComponent>(uid, out var pipeLayers))
                         EntityManager.System<Content.Server.Atmos.EntitySystems.AtmosPipeLayersSystem>().SetPipeLayer((uid, pipeLayers), (Content.Shared.Atmos.Components.AtmosPipeLayer) item.PipeLayer);
                     if (TryComp<AtmosPipeColorComponent>(uid, out var pipeColor))
@@ -516,11 +555,16 @@ public sealed partial class GridEditorSystem : EntitySystem
             {
                 try
                 {
-                    if (draft.KnownDecals.TryGetValue(item.Id, out var knownDecal)) _decals.RemoveDecal(draft.Grid, knownDecal);
-                    else if (item.Id.StartsWith("d:", StringComparison.Ordinal)) _decals.RemoveDecal(draft.Grid, uint.Parse(item.Id[2..]));
+                    uint? replacedDecal = null;
+                    if ((draft.KnownDecals.TryGetValue(item.Id, out var previousDecal) ||
+                        item.Id.StartsWith("d:", StringComparison.Ordinal) && uint.TryParse(item.Id.AsSpan(2), out previousDecal)) &&
+                        _decals.RemoveDecal(draft.Grid, previousDecal))
+                        replacedDecal = previousDecal;
                     if (!_decals.TryAddDecal(item.Prototype, new EntityCoordinates(draft.Grid, new Vector2(item.X, item.Y)), out var decalId,
                             Color.FromHex(item.Color), Angle.FromDegrees(item.Rotation), item.Z, item.Cleanable))
                         throw new InvalidOperationException("Decal placement failed");
+                    if (replacedDecal is { } oldDecal)
+                        audit.DecalReplacements["d:" + oldDecal] = "d:" + decalId;
                     foreach (var viewer in _drafts.Values.Where(viewer => viewer.Grid == draft.Grid)) viewer.KnownDecals[item.Id] = decalId;
                 }
                 catch (Exception e) { Failed(item, e); }
@@ -534,15 +578,15 @@ public sealed partial class GridEditorSystem : EntitySystem
                 finally { gridComp.CanSplit = canSplit; }
             }
             SupersedePreviews(draft.Grid, player, ev.Items.Select(item => item.Id).ToHashSet());
-            _logs.Add(LogType.AdminMessage, LogImpact.High,
-                $"{player.Name} applied grid editor draft to {ToPrettyString(draft.Grid)}: {changed.Count} changed, {removed.Count} removed");
             PublishPatch(player, draft, left, bottom, right, top, failed.Values.ToList());
+            audit.Status = errors.Count == 0 ? "applied" : "partial";
             Result(errors.Count > 0 ? "Остальные объекты установлены. Не удалось установить:\n" + string.Join("\n", errors) :
                 "Изменения применены к grid. Сохраните карту штатной командой savemap / savegrid.", errors.Count == 0);
         }
         catch (Exception e)
         {
             Log.Error($"Grid editor apply failed: {e}");
+            audit.Error = AuditText(e.GetBaseException().Message, 320);
             // Keep absolute draft intent on unexpected runtime failure. Remembered
             // identities above make retry update already-created items in place.
             draft.X = left; draft.Y = bottom; draft.Width = (int) (right - left); draft.Height = (int) (top - bottom);

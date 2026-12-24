@@ -16,6 +16,10 @@ public sealed class PaymentTerminalWindow : FancyWindow
     public readonly Button Pay = new() { Text = Loc.GetString("dl-terminal-pay") };
     public readonly Button Cancel = new() { Text = Loc.GetString("dl-terminal-cancel") };
     public readonly Button Unbind = new() { Text = Loc.GetString("dl-terminal-unbind") };
+    public readonly Label Treasury = new() { Visible = false };
+    public readonly LineEdit Withdrawal = new() { PlaceHolder = Loc.GetString("dl-terminal-hotel-amount"), HorizontalExpand = true };
+    public readonly Button Withdraw = new() { Text = Loc.GetString("dl-terminal-hotel-withdraw") };
+    public readonly BoxContainer CashRow = new() { Visible = false, SeparationOverride = 8 };
     public static readonly string[] Currencies = ["spessos", "contrib", "ideas", "goida", "LC"];
     public static readonly string[] Purposes = ["service", "contract", "medical", "trade"];
 
@@ -31,6 +35,10 @@ public sealed class PaymentTerminalWindow : FancyWindow
         content.AddChild(new Label { Text = Loc.GetString("dl-terminal-currency") });
         content.AddChild(Currency); content.AddChild(Amount); content.AddChild(Create);
         content.AddChild(Pay); content.AddChild(Cancel); content.AddChild(Unbind);
+        CashRow.AddChild(Withdrawal);
+        CashRow.AddChild(Withdraw);
+        content.AddChild(Treasury);
+        content.AddChild(CashRow);
         content.AddChild(Paper); content.AddChild(Status);
         for (var i = 0; i < Currencies.Length; i++) Currency.AddItem(Loc.GetString("dl-terminal-currency-" + Currencies[i]), i);
         for (var i = 0; i < Purposes.Length; i++) Purpose.AddItem(Loc.GetString("dl-terminal-purpose-" + Purposes[i]), i);
@@ -43,6 +51,7 @@ public sealed class PaymentTerminalBoundUserInterface(EntityUid owner, Enum uiKe
 {
     private PaymentTerminalWindow? _window;
     private Guid _invoice;
+    private Guid _withdrawalToken;
     protected override void Open()
     {
         base.Open();
@@ -52,6 +61,15 @@ public sealed class PaymentTerminalBoundUserInterface(EntityUid owner, Enum uiKe
         _window.Pay.OnPressed += _ => SendMessage(new PaymentTerminalAction("pay", _invoice));
         _window.Cancel.OnPressed += _ => SendMessage(new PaymentTerminalAction("cancel", _invoice));
         _window.Unbind.OnPressed += _ => SendMessage(new PaymentTerminalAction("unbind"));
+        _window.Withdraw.OnPressed += _ =>
+        {
+            if (_withdrawalToken == Guid.Empty)
+                return;
+            SendMessage(new PaymentTerminalAction("withdraw", _withdrawalToken, _window.Withdrawal.Text));
+            _withdrawalToken = Guid.Empty;
+            _window.Withdraw.Disabled = true;
+            _window.Withdrawal.Text = "";
+        };
         SendMessage(new PaymentTerminalAction("refresh"));
     }
 
@@ -61,6 +79,17 @@ public sealed class PaymentTerminalBoundUserInterface(EntityUid owner, Enum uiKe
         if (message is not PaymentTerminalState state || _window == null) return;
         var previousInvoice = _invoice;
         _invoice = state.Invoice;
+        _withdrawalToken = state.WithdrawalToken;
+        var management = state.TreasuryBalance >= 0 || _withdrawalToken != Guid.Empty;
+        _window.Treasury.Visible = management;
+        _window.CashRow.Visible = management;
+        _window.Treasury.Text = !management ? "" : state.TreasuryBalance < 0
+            ? Loc.GetString("dl-terminal-hotel-loading")
+            : Loc.GetString("dl-terminal-hotel-balance", ("balance", state.TreasuryBalance.ToString("N0")));
+        _window.Withdraw.Disabled = state.Busy || _withdrawalToken == Guid.Empty || state.TreasuryBalance <= 0;
+        _window.Withdrawal.Editable = !_window.Withdraw.Disabled;
+        if (!management)
+            _window.Withdrawal.Text = "";
         if (state.Invoice != Guid.Empty)
         {
             for (var i = 0; i < PaymentTerminalWindow.Currencies.Length; i++)

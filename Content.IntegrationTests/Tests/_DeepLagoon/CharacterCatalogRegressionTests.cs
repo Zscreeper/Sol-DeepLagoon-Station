@@ -3,10 +3,12 @@ using System.Reflection;
 using System.Text.Json;
 using Content.Client.Lobby;
 using Content.Client.Lobby.UI;
+using Content.Client.Lobby.UI.Loadouts;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Inventory;
 using Content.Shared.Preferences;
+using Content.Shared.Preferences.Loadouts;
 using Content.Shared._DeepLagoon.Loadouts;
 using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
@@ -22,6 +24,63 @@ namespace Content.IntegrationTests.Tests._DeepLagoon;
 [TestFixture, NonParallelizable]
 public sealed class CharacterCatalogRegressionTests
 {
+    [Test]
+    public async Task EquipmentCatalogueSkipsMissingEntitiesUntilReload()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, InLobby = true });
+        await pair.Client.WaitAssertion(() =>
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
+            var lobby = ui.GetUIController<LobbyUIController>();
+            lobby.OpenCharacterEditor();
+            var editor = (HumanoidProfileEditor) typeof(LobbyUIController).GetField("_profileEditor", flags)!.GetValue(lobby)!;
+            var personal = (PersonalLoadoutEditor) typeof(HumanoidProfileEditor).GetField("_personalLoadoutEditor", flags)!.GetValue(editor)!;
+            var build = typeof(HumanoidProfileEditor).GetMethod("BuildProfileState", flags)!;
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
+            editor.SetProfile(profile, editor.CharacterSlot);
+            var prototypes = pair.Client.ResolveDependency<IPrototypeManager>();
+            var system = pair.Client.EntMan.System<PersonalLoadoutSystem>();
+            var laptop = prototypes.Index<LoadoutPrototype>("DLLoadoutLagoonLaptop");
+            var original = laptop.PersonalItems;
+            Assert.That(prototypes.HasIndex<EntityPrototype>("DLLagoonLaptop"), Is.True);
+
+            void CheckCatalogue(bool visible)
+            {
+                personal.ResetTguiCache();
+                using var modern = JsonDocument.Parse(build.Invoke(editor, ["equipment", true, null, true])!.ToString()!);
+                using var classic = JsonDocument.Parse(editor.CreateTguiProfileState("equipment").ToString());
+                var pages = modern.RootElement.EnumerateObject().Where(p => p.Name.StartsWith("equipmentItems"));
+                var ids = pages.SelectMany(p => p.Value.EnumerateArray()).Select(row => row.GetProperty("id").GetString()).ToArray();
+                Assert.That(ids, Is.Not.Empty);
+                Assert.That(ids.Contains(laptop.ID), Is.EqualTo(visible));
+                var items = classic.RootElement.GetProperty("equipment").GetProperty("items").EnumerateArray();
+                Assert.That(items.Select(row => row.GetProperty("id").GetString()), Is.EqualTo(ids));
+                Assert.That(classic.RootElement.GetProperty("previewSlots").GetArrayLength(), Is.Positive);
+            }
+
+            try
+            {
+                // Simulate a resource reload where a loadout exists but its entity failed to load.
+                laptop.PersonalItems = ["MissingEquipmentEntity"];
+                Assert.That(system.PersonalSlot(profile, laptop), Is.Null);
+                Assert.That(system.HasCompatibleSlots(profile, laptop), Is.False);
+                Assert.That(pair.Client.EntMan.System<PersonalLoadoutEquipSystem>().IsBackpackItem(laptop, 0), Is.False);
+                CheckCatalogue(false);
+                laptop.PersonalItems = [.. original, "MissingEquipmentEntity"];
+                Assert.That(system.CatalogueItems(null), Does.Not.Contain(laptop));
+            }
+            finally
+            {
+                laptop.PersonalItems = original;
+                personal.ResetTguiCache();
+            }
+            CheckCatalogue(true);
+            ui.WindowRoot.Children.OfType<CharacterEditorWindow>().Single().Close();
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task PerColorGlowSurvivesEditorDatabaseAndReplication()
     {
@@ -235,7 +294,7 @@ public sealed class CharacterCatalogRegressionTests
         var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human");
         await pair.Client.WaitAssertion(() =>
         {
-            pair.Client.ResolveDependency<IConfigurationManager>().SetCVar(CCVars.PersonalLoadoutsEnabled, true);
+            Assert.That(pair.Client.ResolveDependency<IConfigurationManager>().GetCVar(CCVars.PersonalLoadoutsEnabled), Is.True);
             var entities = pair.Client.EntMan;
             var dummy = entities.SpawnEntity("MobHumanDummy", MapCoordinates.Nullspace);
             using var editor = new Content.Client.Lobby.UI.Loadouts.PersonalLoadoutEditor { TguiMode = true };

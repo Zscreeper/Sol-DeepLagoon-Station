@@ -1,0 +1,257 @@
+.lb-admin { position: absolute; inset: 0 }
+.lagoon-browser {
+  --lb-bg: #f3f8f8;
+  --lb-surface: #fff;
+  --lb-soft: #e7f2f2;
+  --lb-line: #cbdcde;
+  --lb-text: #173543;
+  --lb-muted: #526a76;
+  --lb-link: #095e6d;
+  --lb-accent: #087c79;
+  --lb-primary: #09686a;
+  --lb-primary-text: #fff;
+  --lb-halo: #b7eeea;
+  --lb-shadow: #16414c1a;
+  --lb-warning: #9c3d26;
+  --lb-warning-bg: #fff3e4;
+  --lb-mark: #c5eeea;
+  --lb-chrome: #12282f;
+  --lb-tab: #234048;
+  --lb-toolbar: #1a333d;
+  --lb-chrome-text: #e4f2f2;
+  --lb-chrome-dim: #aac3c9;
+  --lb-chrome-line: #41606a;
+  --lb-chrome-hover: #ffffff19;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--lb-bg);
+  color: var(--lb-text);
+  color-scheme: light;
+  font: 14px/1.45 "Segoe UI", Arial, sans-serif;
+  container-type: inline-size;
+}
+.lagoon-browser[data-theme=dark] {
+  --lb-bg: #10232c;
+  --lb-surface: #162f38;
+  --lb-soft: #203d46;
+  --lb-line: #34545d;
+  --lb-text: #e7f5f4;
+  --lb-muted: #a9c2c7;
+  --lb-link: #91e2d7;
+  --lb-accent: #77dfcc;
+  --lb-primary: #8be6d6;
+  --lb-primary-text: #10363d;
+  --lb-halo: #336e75;
+  --lb-shadow: #020d154d;
+  --lb-warning: #ffbaaa;
+  --lb-warning-bg: #442e30;
+  --lb-mark: #3a6e68;
+  color-scheme: dark;
+}
+.lagoon-browser button { filter: none; font-weight: 500 }
+.lagoon-browser button:hover:enabled { filter: none }
+.lagoon-browser button:focus-visible, .lagoon-browser input:focus-visible {
+  outline: 2px solid var(--lb-accent);
+  outline-offset: 2px;
+}
+.lb-chrome { position: relative; z-index: 1; flex: none; color: var(--lb-chrome-text); color-scheme: dark }
+.lb-tabbar { display: flex; align-items: center; gap: 5px; background: var(--lb-chrome); padding: 5px 8px 0 }
+.lb-tabs {
+  display: flex; position: relative; align-items: flex-end; gap: 3px; min-width: 0;
+  overflow: auto hidden; scrollbar-width: none;
+}
+.lb-tabs::-webkit-scrollbar { display: none }
+.lb-tab {
+  display: flex; align-items: center; flex: 0 0 min(150px, 30cqw); position: relative;
+  height: 32px; border-radius: 7px 7px 0 0; color: var(--lb-chrome-dim);
+}
+.lb-tab[data-active=true] { background: var(--lb-toolbar); color: var(--lb-chrome-text) }
+.lb-tab[data-active=true]::before {
+  content: ''; pointer-events: none; position: absolute; inset: 0 8px auto; height: 1px; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, #77dfccbd, transparent);
+}
+.lagoon-browser .lb-tab-select {
+  width: 100%; min-width: 0; height: 100%; justify-content: flex-start;
+  padding: 0 25px 0 9px; gap: 6px; border: 0; background: transparent; border-radius: 7px 7px 0 0; font-size: 12px;
+}
+.lagoon-browser .lb-tab-select:hover, .lb-chrome .lb-icon:hover:enabled { background: var(--lb-chrome-hover) }
+.lb-tab-select svg { flex: none; width: 15px; height: 15px; color: #8bd1c7 }
+.lb-tab-select span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.lagoon-browser .lb-icon {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; flex: none;
+  border: 0; background: transparent; border-radius: 6px;
+}
+.lb-icon svg { width: 17px; height: 17px; stroke-width: 1.65 }
+.lagoon-browser .lb-tab-close { position: absolute; right: 3px; width: 21px; height: 21px; color: var(--lb-chrome-dim) }
+.lb-tab-close svg { width: 12px; height: 12px }
+.lagoon-browser .lb-add-tab { align-self: flex-start; margin: 1px 0 3px; width: 26px; height: 27px; color: var(--lb-chrome-dim) }
+.lb-toolbar { display: flex; align-items: center; gap: 3px; background: var(--lb-toolbar); padding: 5px 8px; border-bottom: 1px solid #071c23 }
+.lb-toolbar > .lb-icon { color: var(--lb-chrome-dim) }
+.lb-toolbar > .lb-icon[aria-expanded=true] { background: var(--lb-chrome-hover); color: var(--lb-chrome-text) }
+.lb-address {
+  display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; height: 30px;
+  padding: 0 5px 0 8px; margin: 0 3px; border-radius: 6px; border: 1px solid var(--lb-chrome-line); background: #10262f;
+}
+.lb-address:focus-within { border-color: #87cfc4 }
+.lb-address > svg { width: 14px; height: 14px; flex: none; color: #93c9c6 }
+.lb-address input, .lb-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit;
+}
+.lb-address input { font: 12px/1 Consolas, monospace }
+.lagoon-browser :is(.lb-address, .lb-search) input:focus-visible { outline: 0 }
+.lagoon-browser .lb-star { width: 23px; height: 23px; color: var(--lb-chrome-dim) }
+.lb-star[aria-pressed=true] svg { color: #ffca7e; fill: #ffca7e }
+.lb-alert { padding: 6px 12px; border-bottom: 1px solid var(--lb-line); background: var(--lb-warning-bg); color: var(--lb-warning); font-size: 12px }
+.lb-popover {
+  z-index: 2; position: absolute; right: 8px; top: 100%; width: 178px; max-height: 60vh; overflow: auto; padding: 5px;
+  border: 1px solid var(--lb-line); border-radius: 9px; color: var(--lb-text); background: var(--lb-surface);
+  box-shadow: 0 9px 24px var(--lb-shadow); scrollbar-width: thin;
+}
+.lb-bookmarks { width: min(292px, 90cqw); right: 39px }
+.lb-panel-title { display: block; padding: 7px 9px; font-size: 12px; color: var(--lb-muted) }
+.lagoon-browser .lb-panel-button {
+  justify-content: flex-start; width: 100%; min-width: 0; gap: 8px; padding: 7px 8px; text-align: left;
+  border: 1px solid transparent; background: transparent; font-size: 13px;
+}
+.lagoon-browser .lb-panel-button:hover, .lagoon-browser .lb-panel-button[aria-pressed=true] {
+  border-color: var(--lb-line); background: var(--lb-soft); color: var(--lb-link);
+}
+.lb-panel-button svg { width: 16px; height: 16px; flex: none; color: var(--lb-accent) }
+.lb-bookmark-row { display: flex; align-items: center; gap: 3px }
+.lb-bookmark-row .lb-icon { color: var(--lb-muted) }
+.lb-bookmark-row .lb-icon:hover { background: var(--lb-soft) }
+.lb-bookmark-empty { margin: 4px 8px 10px; color: var(--lb-muted); font-size: 13px }
+.lb-page {
+  min-height: 0; flex: 1; overflow: auto; user-select: text;
+  scrollbar-color: var(--lb-line) var(--lb-bg); scrollbar-width: thin;
+}
+.lb-page p { margin: 0; color: var(--lb-muted) }
+.lb-page h1, .lb-page h2 { margin: 0; color: var(--lb-text); letter-spacing: -.025em; line-height: 1.2 }
+.lb-offline { display: grid; align-content: center; justify-items: center; min-height: 100%; gap: 12px; padding: 24px; text-align: center }
+.lb-offline svg { width: 34px; height: 34px; color: var(--lb-accent) }
+.lb-offline h1 { font-size: 24px }
+.lb-home { padding: 18px clamp(14px, 5cqw, 43px) 25px; max-width: 910px; margin: 0 auto }
+.lb-hero {
+  display: grid; justify-items: center; position: relative; isolation: isolate; overflow: hidden;
+  padding: 32px clamp(12px, 5cqw, 44px) 31px; border: 1px solid var(--lb-line); border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 5%, var(--lb-halo), transparent 66%),
+    linear-gradient(160deg, var(--lb-soft), var(--lb-surface) 70%);
+}
+.lb-hero::before, .lb-hero::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none; inset: auto -72% -104%; height: 151%;
+  opacity: .43; border-radius: 50%; transform: rotate(-7deg);
+  border: 1px solid var(--lb-line); box-shadow: 0 0 0 12px var(--lb-soft), 0 0 0 13px var(--lb-line),
+    0 0 0 26px var(--lb-soft), 0 0 0 27px var(--lb-line), 0 0 0 40px var(--lb-soft), 0 0 0 41px var(--lb-line);
+}
+.lb-hero::after { transform: rotate(12deg); opacity: .35 }
+.lb-brand { display: flex; align-items: center; gap: clamp(9px, 2cqw, 15px); color: var(--lb-text) }
+.lb-brand h1 {
+  font-size: clamp(29px, 6cqw, 54px); font-weight: 730; letter-spacing: -.065em; line-height: 1.04; white-space: nowrap;
+}
+.lb-brand h1 span { color: var(--lb-link); font-weight: 540 }
+.lb-emblem {
+  display: block; position: relative; isolation: isolate; overflow: hidden; flex: none;
+  width: clamp(44px, 8.5cqw, 68px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 54% 36%, #125567, #163448 65%, #102734);
+  border: 1px solid #3c7885; box-shadow: 0 6px 14px #05495838, inset 0 0 0 4px #a5e5ee15;
+}
+.lb-sun {
+  position: absolute; left: 39%; top: 20%; width: 25%; height: 25%; border-radius: 50%;
+  background: #ffd495; box-shadow: 0 0 0 5px #ffd6aa18, 0 0 16px #f4a16e9d;
+}
+.lb-wave { position: absolute; width: 118%; height: 55%; left: -9%; top: 44% }
+.lb-wave-back {
+  background: linear-gradient(165deg, #acf7df 12%, #62beac 45%, #0c8b93 81%);
+  clip-path: polygon(0 26%, 17% 28%, 31% 17%, 45% 7%, 56% 9%, 65% 19%, 76% 21%, 92% 10%, 100% 11%, 100% 100%, 0 100%);
+}
+.lb-wave-front {
+  top: 59%;
+  background: linear-gradient(167deg, #85e7d8 10%, #1a9ba4 41%, #073847 82%);
+  clip-path: polygon(0 20%, 17% 11%, 30% 11%, 45% 22%, 58% 27%, 74% 14%, 89% 3%, 100% 8%, 100% 100%, 0 100%);
+}
+.lb-page .lb-subtitle { margin: 11px 0 19px; text-align: center; font-size: clamp(12px, 2cqw, 15px) }
+.lb-search {
+  display: flex; align-items: center; gap: 10px; width: min(100%, 530px); height: 47px; min-width: 0; padding: 5px 6px 5px 13px;
+  border: 1px solid var(--lb-line); border-radius: 10px; background: var(--lb-surface); color: var(--lb-text); box-shadow: 0 5px 15px var(--lb-shadow);
+}
+.lb-search:focus-within { border-color: var(--lb-accent) }
+.lb-search > svg { width: 18px; height: 18px; flex: none; color: var(--lb-accent) }
+.lb-search input::placeholder { color: var(--lb-muted); opacity: 1 }
+.lb-search > .lb-primary { height: 100% }
+.lagoon-browser .lb-primary {
+  padding: 0 14px; border: 1px solid transparent; border-radius: 6px;
+  font-size: 13px; font-weight: 650; color: var(--lb-primary-text); background: var(--lb-primary);
+}
+.lagoon-browser .lb-primary:hover { box-shadow: inset 0 0 0 20px #0001 }
+.lb-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 12px }
+.lagoon-browser :is(.lb-quick-link, .lb-card) {
+  justify-content: flex-start; min-width: 0; text-align: left; padding: 10px; border: 1px solid var(--lb-line);
+  border-radius: 9px; background: var(--lb-surface); color: var(--lb-text); gap: 8px;
+}
+.lagoon-browser :is(.lb-quick-link, .lb-card):hover { background: var(--lb-soft); border-color: var(--lb-accent) }
+.lagoon-browser .lb-quick-link { min-height: 52px; font-size: 12px; line-height: 1.25 }
+.lb-quick-link span, .lb-card span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.lb-quick-link svg, .lb-card svg { flex: none; width: 17px; height: 17px; color: var(--lb-accent) }
+.lb-quick-link svg:last-child, .lb-card svg:last-child { width: 13px; height: 13px; color: var(--lb-muted) }
+.lb-results, .lb-help, .lb-article { max-width: 860px; padding: 22px clamp(18px, 6cqw, 50px) 30px; margin: 0 auto }
+.lb-results .lb-search { margin-bottom: 20px; box-shadow: none }
+.lb-page .lb-results-title { margin-bottom: 7px; font-size: 22px }
+.lb-results-title:focus { outline: none }
+.lb-result { display: grid; align-items: start; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--lb-line) }
+.lb-result:last-child { border-bottom: 0 }
+.lb-result-url { color: var(--lb-muted); font: 12px/1.3 Consolas, monospace }
+.lagoon-browser :is(.lb-result-title, .lb-inline) {
+  justify-content: flex-start; justify-self: start; width: fit-content; max-width: 100%; padding: 0; border: 0;
+  background: transparent; color: var(--lb-link); text-align: left;
+}
+.lagoon-browser .lb-result-title { font-size: 18px; font-weight: 650 }
+.lagoon-browser :is(.lb-result-title, .lb-inline):hover { text-decoration: underline }
+.lb-result mark { padding: 0 1px; border-radius: 2px; color: var(--lb-text); background: var(--lb-mark) }
+.lb-empty { display: grid; justify-items: start; gap: 8px; margin-top: 12px; padding: 17px; border: 1px solid var(--lb-line); border-radius: 10px; background: var(--lb-surface) }
+.lb-empty svg { width: 26px; height: 26px; color: var(--lb-accent) }
+.lb-empty h2 { font-size: 18px }
+.lb-help-header, .lb-article-header { display: flex; align-items: center; gap: 13px; margin: 1px 0 17px; padding: 0 0 17px; border-bottom: 1px solid var(--lb-line) }
+.lb-help-header h1, .lb-article-header h1 { font-size: clamp(23px, 4.5cqw, 38px) }
+.lb-help-header p, .lb-article-header p { margin-top: 5px; font-size: 14px }
+.lb-help-icon {
+  display: grid; place-items: center; flex: none; width: 47px; height: 47px; border: 1px solid var(--lb-line);
+  border-radius: 12px; background: var(--lb-soft); color: var(--lb-accent);
+}
+.lb-help-icon svg { width: 28px; height: 28px; stroke-width: 1.55 }
+.lb-page .lb-group { margin: 14px 0 7px; font-size: 16px }
+.lb-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px }
+.lagoon-browser .lb-card { min-height: 58px; font-weight: 650; padding: 8px 10px }
+.lb-card small { display: block; margin-top: 3px; color: var(--lb-muted); font-size: 12px; font-weight: 400; line-height: 1.3 }
+.lb-breadcrumb { display: flex; align-items: center; gap: 5px; margin-bottom: 14px; color: var(--lb-muted); font-size: 12px }
+.lb-breadcrumb svg { width: 13px; height: 13px }
+.lb-article-columns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(135px, 24cqw, 205px); gap: 20px; align-items: start }
+.lb-article article h2 { font-size: 17px; margin: 0 0 5px; scroll-margin-top: 10px }
+.lb-article article p { margin: 0 0 15px; color: var(--lb-text); line-height: 1.58 }
+.lb-toc { display: grid; gap: 8px; align-content: start; padding: 10px; border: 1px solid var(--lb-line); border-radius: 8px; background: var(--lb-surface); font-size: 12px }
+.lb-toc strong { color: var(--lb-muted) }
+.lb-related { padding-top: 9px; border-top: 1px solid var(--lb-line) }
+.lb-related h2 { margin: 0 0 6px; font-size: 15px }
+.lb-related .lb-inline { display: inline-flex; margin: 0 11px 5px 0; font-size: 13px }
+@container (max-width: 675px) {
+  .lb-quick { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .lagoon-browser .lb-quick-link { min-height: 43px }
+}
+@container (max-width: 515px) {
+  .lb-home { padding-top: 12px }
+  .lb-hero { padding: 23px 10px 19px; border-radius: 11px }
+  .lb-article-columns { grid-template-columns: minmax(0, 1fr) }
+  .lb-toc { display: none }
+  .lb-results, .lb-help, .lb-article { padding-top: 14px }
+}
+@container (max-width: 400px) {
+  .lb-toolbar { gap: 1px; padding-inline: 3px }
+  .lagoon-browser .lb-toolbar > .lb-icon { width: 24px }
+  .lb-address { gap: 3px; margin: 0 1px; padding-left: 4px }
+  .lb-address > svg { display: none }
+  .lb-cards { grid-template-columns: minmax(0, 1fr) }
+  .lb-quick-link svg:last-child { display: none }
+  .lb-help-icon { width: 38px; height: 38px }
+  .lb-help-icon svg { width: 23px; height: 23px }
+}

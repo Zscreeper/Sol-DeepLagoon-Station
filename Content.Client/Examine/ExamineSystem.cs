@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Content.Client.Verbs;
+using Content.Shared._DeepLagoon.LustWish;
 using Content.Shared.Examine;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Input;
@@ -238,6 +239,14 @@ namespace Content.Client.Examine
             {
                 var itemName = FormattedMessage.EscapeText(Identity.Name(target, EntityManager, player));
                 var labelMessage = FormattedMessage.FromMarkupPermissive($"[bold]{itemName}[/bold]");
+                if (TryComp<LustWishWornEffectsComponent>(target, out var gear))
+                {
+                    labelMessage.PushColor(Color.FromHex("#FF4848"));
+                    foreach (var engraving in gear.Engravings)
+                        labelMessage.AddText($" [{engraving}]");
+                    labelMessage.Pop();
+                }
+
                 var label = new RichTextLabel();
                 label.SetMessage(labelMessage);
                 hBox.AddChild(label);

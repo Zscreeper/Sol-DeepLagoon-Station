@@ -48,6 +48,7 @@ public sealed class RecoveryEquipmentIntegrityTests
             var asset = new RecoveryAsset(Guid.NewGuid(), 1, Guid.NewGuid(), 123, 1, "JawsOfLifeLeftArm", RecoveryLocation.Carried, null,
                 ["body_root_part", "body_part_slot_left arm"], "uid: 1\ncomponents: []\n");
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            pair.Server.CfgMan.SetCVar(RecoveryCVars.Enabled, true);
             var recovery = em.System<CrashRecoverySystem>();
             var bundles = (Array) typeof(CrashRecoverySystem).GetMethod("BuildIncidentBundles", BindingFlags.Static | BindingFlags.NonPublic)!
                 .Invoke(null, new object[] { new RecoveryBoot([new(new(Guid.NewGuid(), "crashed", DateTime.UtcNow), [asset], [])]), new HashSet<Guid>() })!;
@@ -165,8 +166,13 @@ public sealed class RecoveryEquipmentIntegrityTests
                     Assert.That(em.GetComponent<ModModuleComponent>(module).Host, Is.EqualTo(restored));
                 var newWearer = em.SpawnEntity("MobHuman", map.GridCoords);
                 Assert.That(inventory.TryEquip(newWearer, restored, slot, force: true), Is.True);
-                Assert.That(em.EntityExists(em.GetComponent<ModControlComponent>(restored).DeployAction), Is.True);
-                Assert.That(em.EntityExists(em.GetComponent<ModControlComponent>(restored).ActivateAction), Is.True);
+                var restoredMod = em.GetComponent<ModControlComponent>(restored);
+                Assert.That(em.EntityExists(restoredMod.DeployAction), Is.True);
+                Assert.That(em.EntityExists(restoredMod.ActivateAction), Is.True);
+                Assert.That(em.EntityExists(restoredMod.QuickEquipAction), Is.True);
+                var button = em.GetComponent<InstantActionComponent>(restoredMod.QuickEquipAction!.Value);
+                Assert.That(button.EntityIcon, Is.EqualTo(restored));
+                Assert.That(button.Toggled, Is.False);
             }
             var count = result.Entities.Count;
             recovery.RepairRecoveredEquipment(restored);

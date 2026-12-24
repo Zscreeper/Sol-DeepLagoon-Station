@@ -5,10 +5,38 @@
     "y": 32
   },
   "license": "CC-BY-SA-3.0",
-  "copyright": "WhiteMoon / SPLURT / Bubber / Skyrat / tgstation contributors. Converted DMI to RSI; states renamed. Sources: https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state magicwand_off)",
+  "copyright": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors. Converted DMI to RSI; states renamed. Sources: https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/lewd_items/lewd_items.dmi (state magicwand); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear.dmi (state magicwand); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/lewd_items/lewd_items.dmi (state magicwand_1); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/clothing/underwear.dmi (state magicwand_1); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/inhands/items/items_lefthand.dmi (state magicwand); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/mob/inhands/items/items_righthand.dmi (state magicwand)",
   "states": [
     {
       "name": "icon"
+    },
+    {
+      "name": "worn",
+      "directions": 4
+    },
+    {
+      "name": "active",
+      "delays": [
+        [
+          0.02,
+          0.02,
+          0.02,
+          0.02,
+          0.02
+        ]
+      ]
+    },
+    {
+      "name": "worn-active",
+      "directions": 4
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4
     }
   ]
 }

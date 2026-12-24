@@ -9,6 +9,8 @@ using Robust.Shared.Configuration;
 using Robust.Shared.Player;
 using Robust.Shared.Enums;
 using Content.Shared.Mind;
+using Content.Shared.Paper;
+using Content.Shared.Verbs;
 
 namespace Content.Server._DeepLagoon.Tattoos;
 
@@ -30,6 +32,7 @@ public sealed partial class TattooMachineSystem : EntitySystem
     public override void Initialize()
     {
         SubscribeLocalEvent<TattooMachineComponent, AfterInteractEvent>(OnInteract);
+        SubscribeLocalEvent<HumanoidAppearanceComponent, GetVerbsEvent<InteractionVerb>>(OnDrawVerb);
         SubscribeLocalEvent<TattooMachineComponent, TattooMachineApplyMessage>(OnApply);
         SubscribeLocalEvent<TattooMachineComponent, ComponentShutdown>((uid, _, _) => _revisions.Remove(uid));
         SubscribeLocalEvent<HumanoidAppearanceComponent, PlayerAttachedEvent>((uid, comp, ev) => SyncPreference(uid, comp));
@@ -86,7 +89,7 @@ public sealed partial class TattooMachineSystem : EntitySystem
         var machines = EntityQueryEnumerator<TattooMachineComponent>();
         while (machines.MoveNext(out var uid, out var machine))
             if (machine.Artist == artist && machine.Target is { } target && CanUse(uid, artist, target)
-                && Comp<HumanoidAppearanceComponent>(target).Tattoos.Any(t => t.Id == basis.Id
+                && CurrentInk(machine, Comp<HumanoidAppearanceComponent>(target)).Any(t => t.Id == basis.Id
                     && t.NormalBitmap == basis.NormalBitmap && t.GlowBitmap == basis.GlowBitmap
                     && t.Strokes.Count == basis.Strokes.Count && t.Strokes.Zip(basis.Strokes).All(p => p.First.ContentEquals(p.Second)))) return true;
         return false;
@@ -94,15 +97,35 @@ public sealed partial class TattooMachineSystem : EntitySystem
 
     private void OnInteract(EntityUid uid, TattooMachineComponent component, AfterInteractEvent args)
     {
-        if (args.Handled || !args.CanReach || args.Target is not { } target || !CanUse(uid, args.User, target))
+        if (component.Washable || args.Handled || !args.CanReach || args.Target is not { } target || !CanUse(uid, args.User, target))
             return;
+        OpenEditor(uid, component, args.User, target);
+        args.Handled = true;
+    }
+
+    private void OnDrawVerb(EntityUid target, HumanoidAppearanceComponent humanoid, GetVerbsEvent<InteractionVerb> args)
+    {
+        EntityManager.System<PenDrawingWashSystem>().AddPourVerb(target, args);
+        if (!args.CanAccess || !args.CanInteract || args.Using is not { } pen
+            || !TryComp<TattooMachineComponent>(pen, out var machine) || !machine.Washable || !CanUse(pen, args.User, target)) return;
+        var artist = args.User;
+        args.Verbs.Add(new InteractionVerb { Text = Loc.GetString("dl-pen-draw-verb"),
+            Act = () => { if (CanUse(pen, artist, target)) OpenEditor(pen, machine, artist, target); } });
+    }
+
+    private static List<Tattoo> CurrentInk(TattooMachineComponent machine, HumanoidAppearanceComponent humanoid)
+        => machine.Washable ? humanoid.PenDrawings : humanoid.Tattoos;
+
+    private string PenColor(EntityUid pen) => TryComp<StampComponent>(pen, out var stamp) ? stamp.StampedColor.ToHex() : "#333333FF";
+
+    private void OpenEditor(EntityUid uid, TattooMachineComponent component, EntityUid artist, EntityUid target)
+    {
         _ui.CloseUis(uid);
         component.Target = target;
-        component.Artist = args.User;
+        component.Artist = artist;
         _revisions[uid] = _revisions.GetValueOrDefault(uid) + 1;
         Publish(uid, component);
-        _ui.TryOpenUi(uid, TattooMachineUiKey.Key, args.User);
-        args.Handled = true;
+        _ui.TryOpenUi(uid, TattooMachineUiKey.Key, artist);
     }
 
     private void OnApply(EntityUid uid, TattooMachineComponent component, TattooMachineApplyMessage args)
@@ -113,6 +136,7 @@ public sealed partial class TattooMachineSystem : EntitySystem
             return;
         }
         var humanoid = Comp<HumanoidAppearanceComponent>(target);
+        var current = CurrentInk(component, humanoid);
         if (args.UiKey is not TattooMachineUiKey.Key || args.Revision != _revisions.GetValueOrDefault(uid)
             || args.Tattoos == null || args.Tattoos.Count > Tattoo.MaxTattoos
             || args.Tattoos.Any(t => t == null || !t.IsValid()) || args.Tattoos.Select(t => t.Id).Distinct().Count() != args.Tattoos.Count)
@@ -121,30 +145,56 @@ public sealed partial class TattooMachineSystem : EntitySystem
             return;
         }
         if (!_players.TryGetSessionByEntity(args.Actor, out var artistSession)
-            || args.Tattoos.Any(t => !EntityManager.System<TattooArtworkSystem>().Accept(artistSession.UserId, t, humanoid.Tattoos)))
+            || args.Tattoos.Any(t => !EntityManager.System<TattooArtworkSystem>().Accept(artistSession.UserId, t, current)))
         {
             Publish(uid, component, "Сервер не подтвердил происхождение рисунка. Завершите рисование или импорт повторно.");
             return;
         }
         // Check every changed AND removed tattoo. Covered/missing skin cannot be tattooed or erased.
-        var changed = humanoid.Tattoos.Where(old => !args.Tattoos.Any(next => old.ContentEquals(next)))
-            .Concat(args.Tattoos.Where(next => !humanoid.Tattoos.Any(old => old.ContentEquals(next))));
+        var changed = current.Where(old => !args.Tattoos.Any(next => old.ContentEquals(next)))
+            .Concat(args.Tattoos.Where(next => !current.Any(old => old.ContentEquals(next))));
         if (changed.Any(t => humanoid.HiddenLayers.ContainsKey(t.BodyPart) || humanoid.PermanentlyHidden.Contains(t.BodyPart)
             || !TattooBody.Allows(humanoid, t.BodyPart, _prototypes)))
         {
             Publish(uid, component, "Эта часть тела закрыта одеждой, отсутствует или не допускает татуировки.");
             return;
         }
-        humanoid.Tattoos = Tattoo.Sanitize(args.Tattoos);
+        var nextInk = Tattoo.Sanitize(args.Tattoos);
+        var otherInk = component.Washable ? humanoid.Tattoos : humanoid.PenDrawings;
+        if (nextInk.Any(t => otherInk.Any(other => other.Id == t.Id)))
+        {
+            Publish(uid, component, "Этот рисунок принадлежит другому редактору. Создайте новый рисунок.");
+            return;
+        }
+        if (component.Washable)
+        {
+            var authority = EntityManager.System<TattooArtworkSystem>();
+            nextInk = nextInk.Select(t => current.Any(old => old.ContentEquals(t)) ? t
+                : authority.ColorPenDrawing(artistSession.UserId, t, PenColor(uid))).ToList();
+            humanoid.PenDrawings = nextInk;
+        }
+        else humanoid.Tattoos = nextInk;
         Dirty(target, humanoid);
-        _revisions[uid]++;
-        Publish(uid, component);
+        RefreshEditors(target, component.Washable);
+    }
+
+    // Washing and other artists invalidate pending bakes as well as ordinary edits.
+    public void RefreshEditors(EntityUid target, bool washable)
+    {
+        var machines = EntityQueryEnumerator<TattooMachineComponent>();
+        while (machines.MoveNext(out var uid, out var machine))
+        {
+            if (machine.Target != target || machine.Washable != washable) continue;
+            _revisions[uid] = _revisions.GetValueOrDefault(uid) + 1;
+            Publish(uid, machine);
+        }
     }
 
     private void Publish(EntityUid uid, TattooMachineComponent component, string status = "")
     {
         if (component.Target is not { } target || !TryComp<HumanoidAppearanceComponent>(target, out var humanoid)) return;
         _ui.SetUiState(uid, TattooMachineUiKey.Key,
-            new TattooMachineState(GetNetEntity(target), Tattoo.Sanitize(humanoid.Tattoos), status) { Revision = _revisions.GetValueOrDefault(uid) });
+            new TattooMachineState(GetNetEntity(target), Tattoo.Sanitize(CurrentInk(component, humanoid)), status)
+            { Revision = _revisions.GetValueOrDefault(uid), Washable = component.Washable, InkColor = PenColor(uid) });
     }
 }

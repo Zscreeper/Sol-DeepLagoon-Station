@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/clothing/sizeaccessories.dmi (state 'pendant'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | choker: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/clothing/sizeaccessories.dmi (state 'choker'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | collar: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/clothing/sizeaccessories.dmi (state 'collar'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | wristband: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/clothing/sizeaccessories.dmi (state 'wristband'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | ring: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/clothing/sizeaccessories.dmi (state 'ring'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "choker"
+    },
+    {
+      "name": "collar"
+    },
+    {
+      "name": "wristband"
+    },
+    {
+      "name": "ring"
+    }
+  ]
+}

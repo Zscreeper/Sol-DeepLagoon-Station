@@ -1,0 +1,147 @@
+.cn-paper {
+  --cn-paper: #faf6ea;
+  --cn-tint: #eee8d8;
+  --cn-ink: #241e19;
+  --cn-muted: #64584a;
+  --cn-rule: #c9bdab;
+  --cn-accent: #89322b;
+  --cn-on-accent: #fffaf0;
+  --cn-focus: #ab523b;
+  --cn-serif: Georgia, 'Times New Roman', serif;
+  width: 100%;
+  min-width: 0;
+  color: var(--cn-ink);
+  background: var(--cn-paper);
+  font-family: system-ui, sans-serif;
+  container-type: inline-size;
+}
+.lagoon-browser[data-theme=dark] .cn-paper {
+  --cn-paper: #211e1a;
+  --cn-tint: #302923;
+  --cn-ink: #f5ecdd;
+  --cn-muted: #cbbba7;
+  --cn-rule: #625449;
+  --cn-accent: #e7a397;
+  --cn-on-accent: #2b1916;
+  --cn-focus: #f3bb93;
+}
+.cn-paper *, .cn-dialog * { box-sizing: border-box }
+.cn-shell { max-width: 1160px; margin-inline: auto; padding: 18px clamp(14px, 4%, 48px) 48px }
+.cn-mast {
+  display: block; height: auto; margin-bottom: 22px; padding: 0;
+  border-bottom: 1px solid var(--cn-rule); background: transparent;
+}
+.cn-main { display: block; min-width: 0 }
+.cn-utility, .cn-nav, .cn-actions, .cn-search, .cn-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.cn-utility { justify-content: space-between; border-top: 3px double var(--cn-ink); padding: 7px 0 }
+.cn-date, .cn-flag, .cn-kicker { font-size: .73rem; font-weight: 750; letter-spacing: .075em; text-transform: uppercase }
+.cn-date, .cn-meta { color: var(--cn-muted) }
+.cn-kicker, .cn-flag { color: var(--cn-accent) }
+.cn-paper .cn-mast h1 { margin: 8px 0 16px; text-align: center; line-height: .96 }
+.cn-paper .cn-brand {
+  display: inline-block; background: none; padding: 0; border: 0; color: var(--cn-ink);
+  font: 700 clamp(2.15rem, 8cqi, 5.5rem)/.98 var(--cn-serif);
+  letter-spacing: -.045em; word-spacing: .06em;
+}
+.cn-nav { border-top: 1px solid var(--cn-ink); padding: 7px 0 }
+.cn-nav .cn-button[aria-current=page] { color: var(--cn-accent); text-decoration: underline; text-underline-offset: .35em }
+.cn-paper .cn-nav .cn-button { padding: .5em .65em; border-color: transparent; background: none }
+.cn-search { margin-left: auto }
+.cn-paper :is(input, textarea, select), .cn-dialog :is(input, textarea, select) {
+  min-width: 0; max-width: 100%; padding: .55em .65em; border: 1px solid var(--cn-rule);
+  border-radius: 2px; font: inherit; background: var(--cn-paper); color: var(--cn-ink);
+}
+.cn-paper :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--cn-focus); outline-offset: 3px;
+}
+.cn-paper button { cursor: pointer }
+.cn-paper button:disabled { opacity: .63; cursor: default }
+.cn-paper .cn-button, .cn-dialog .cn-button {
+  padding: .48em .76em; border: 1px solid var(--cn-rule); border-radius: 2px;
+  color: var(--cn-ink); background: var(--cn-paper); font: 650 .85rem/1.35 system-ui, sans-serif;
+}
+.cn-paper .cn-button:hover:enabled { color: var(--cn-accent); border-color: var(--cn-accent) }
+.cn-paper .cn-primary { background: var(--cn-accent); border-color: var(--cn-accent); color: var(--cn-on-accent) }
+.cn-paper .cn-primary:hover:enabled { color: var(--cn-on-accent); filter: brightness(1.13) }
+.cn-feature {
+  display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-rows: auto auto; gap: 18px 24px;
+}
+.cn-feature .cn-card { padding-bottom: 15px; border-bottom: 1px solid var(--cn-rule) }
+.cn-feature .cn-lead { grid-row: span 2; border-inline-end: 1px solid var(--cn-rule); padding-inline-end: 24px }
+
+.cn-card, .cn-article { overflow-wrap: anywhere }
+.cn-paper :is(.cn-card h2, .cn-card h3, .cn-section-title, .cn-article h2, .cn-copy h3) { font-family: var(--cn-serif); color: var(--cn-ink) }
+.cn-paper .cn-card :is(h2,h3) { margin: .25em 0; line-height: 1.08; font-size: clamp(1.32rem, 3cqi, 2rem) }
+.cn-card.cn-lead h2 { font-size: clamp(1.75rem, 5.4cqi, 4rem); letter-spacing: -.04em }
+.cn-headline {
+  background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  text-align: start; letter-spacing: inherit;
+}
+.cn-headline:hover { color: var(--cn-accent); text-decoration: underline; text-decoration-thickness: .055em }
+.cn-paper .cn-card p { margin: .35em 0 .6em; line-height: 1.5 }
+.cn-card p, .cn-card .cn-meta { color: var(--cn-muted) }
+.cn-kicker + .cn-flag { margin-inline-start: .65em }
+.cn-photo { margin: .9em 0 1.15em; min-width: 0 }
+.cn-photo img {
+  display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--cn-tint);
+}
+.cn-photo img:not([src]) { visibility: hidden }
+.cn-photo figcaption { margin-top: .45em; font-size: .84em; color: var(--cn-muted) }
+.cn-photo-error { padding: .85em; font-size: .85em; color: var(--cn-muted); background: var(--cn-tint) }
+.cn-card .cn-photo { margin: 0 0 .8em }
+.cn-card.cn-lead .cn-photo { margin: .9em 0 0 }
+.cn-card.cn-lead .cn-photo img { max-height: 255px }
+.cn-card:not(.cn-lead) .cn-photo img { max-height: 135px }
+.cn-paper .cn-section-title { margin: 1.1em 0 .65em; padding-top: .55em; border-top: 3px double var(--cn-ink); font-size: 1.65rem }
+.cn-stream { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px }
+.cn-stream .cn-card { padding: 14px 0; border-top: 1px solid var(--cn-rule) }
+.cn-article { max-width: 760px; margin: auto }
+.cn-paper .cn-article h2 { margin: .17em 0; font-size: clamp(2rem, 7cqi, 4rem); line-height: 1; letter-spacing: -.04em }
+.cn-paper .cn-deck { font: 1.25rem/1.45 var(--cn-serif); color: var(--cn-muted); margin: .65em 0 }
+.cn-meta { font-size: .82rem; line-height: 1.45 }
+.cn-article .cn-actions { border-top: 1px solid var(--cn-rule); padding-top: 14px; margin-top: 22px }
+.cn-copy { margin-top: 18px; font: 1.12rem/1.65 var(--cn-serif); white-space: normal }
+.cn-copy :is(p,li,blockquote) { white-space: pre-wrap }
+.cn-copy h3 { margin-bottom: .2em }
+.cn-copy blockquote { margin-inline: 0; padding: .15em 0 .15em 1em; border-inline-start: 3px solid var(--cn-accent) }
+.cn-copy .cn-video { padding: .75em; margin: 1em 0; border: 1px solid var(--cn-rule); background: var(--cn-tint); font: .9rem/1.45 system-ui, sans-serif }
+.cn-video .cn-button { display: inline-flex; margin-inline-start: .65em }
+.cn-form { display: grid; gap: 14px; max-width: 760px }
+.cn-form label, .cn-report label, .cn-block label { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; min-width: 0 }
+.cn-form textarea, .cn-report textarea { resize: vertical; width: 100% }
+.cn-block { display: grid; gap: .6em; padding: 10px 0; border-bottom: 1px solid var(--cn-rule) }
+.cn-block + .cn-block { margin-top: 4px }
+.cn-tools { margin-top: 10px }
+.cn-paper .cn-notice { margin: .65em 0; color: var(--cn-muted); min-height: 1.3em }
+.cn-notice[data-error=true] { color: var(--cn-accent) }
+.cn-editorial { display: grid; gap: 8px }
+.cn-editorial form { max-width: 540px }
+.cn-entry { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid var(--cn-rule) }
+.cn-report { display: grid; max-width: 480px; gap: 8px; margin-top: 12px }
+.cn-dialog {
+  background: var(--cn-paper); color: var(--cn-ink); border: 1px solid var(--cn-rule);
+  width: min(91%, 600px); max-height: 85%; padding: 20px; overflow: auto;
+}
+.cn-dialog::backdrop { background: #15110dc2 }
+.cn-dialog h2 { font: 700 1.6rem/1.2 var(--cn-serif); margin: 0 }
+.cn-dialog header { height: auto; padding: 0; border: 0; background: transparent; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px }
+.cn-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 10px }
+.cn-gallery button { display: grid; text-align: start; align-content: start; gap: 4px }
+.cn-gallery .cn-photo { margin: 0 }
+.cn-gallery .cn-photo img { max-height: 106px }
+.cn-paper [hidden] { display: none !important }
+@container (max-width: 560px) {
+  .cn-feature, .cn-stream { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto }
+  .cn-feature .cn-lead { grid-row: auto; border-inline-end: 0; padding-inline-end: 0 }
+  .cn-search { flex-basis: 100%; margin-left: 0 }
+  .cn-search input { flex: 1 }
+}
+.ls-site.cn-paper { width: 100%; min-height: 100%; margin: 0 }
+.cn-paper > .ls-content { margin: 0; gap: 0 }
+.cn-paper > .ls-status:not([hidden]) { margin-inline: clamp(14px, 4%, 48px) }
+.cn-filter { align-items: end }
+.cn-filter label { display: grid; gap: 4px; font-size: .86rem }
+.cn-paper .cn-meta time { color: inherit; font: inherit }

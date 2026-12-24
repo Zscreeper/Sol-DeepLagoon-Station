@@ -4,9 +4,11 @@ using Content.IntegrationTests.Pair;
 using Content.Server.Ghost.Roles;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Players;
+using Content.Server.Polymorph.Systems;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
 using Content.Shared.Players;
+using Content.Shared.Polymorph;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -24,7 +26,74 @@ public sealed class GhostRoleTests
   - type: MindContainer
   - type: GhostRole
   - type: GhostTakeoverAvailable
+
+- type: entity
+  id: TestMonkeyNoGhostRole
+  parent: MobMonkey
+  components:
+  - type: GhostRole
+    prob: 0
+
+- type: entity
+  id: TestMonkeyWithGhostRole
+  parent: MobMonkey
+  components:
+  - type: GhostRole
+    prob: 1
 ";
+
+    [Test]
+    public async Task SameTickMonkeyRevertLeavesNoDeletedGhostRole()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings
+            { Destructive = true, DummyTicker = false, Connected = true });
+        var server = pair.Server;
+        var entities = server.EntMan;
+        var session = server.PlayerMan.Sessions.Single();
+        var map = await pair.CreateTestMap();
+        var roles = entities.System<GhostRoleSystem>();
+        var polymorph = entities.System<PolymorphSystem>();
+        EntityUid body = default;
+        EntityUid monkey = default;
+        EntityUid control = default;
+        await server.WaitAssertion(() =>
+        {
+            body = entities.SpawnAttachedTo("MobHuman", map.GridCoords);
+            entities.System<SharedMindSystem>().TransferTo(session.ContentData()!.Mind!.Value, body);
+            control = entities.SpawnAttachedTo("GhostRoleTestEntity", map.GridCoords);
+        });
+
+        foreach (var (prototype, expectedStage) in new[]
+                 {
+                     ("TestMonkeyNoGhostRole", ComponentLifeStage.Stopped),
+                     ("TestMonkeyWithGhostRole", ComponentLifeStage.Running),
+                 })
+        {
+            await server.WaitAssertion(() =>
+            {
+                var form = new PolymorphConfiguration { Entity = prototype, Forced = true };
+                monkey = polymorph.PolymorphEntity(body, form)!.Value;
+                Assert.That(session.AttachedEntity, Is.EqualTo(monkey));
+                Assert.That(entities.GetComponent<GhostRoleComponent>(monkey).LifeStage, Is.EqualTo(expectedStage));
+                Assert.That(polymorph.Revert(monkey), Is.EqualTo(body));
+                Assert.That(session.AttachedEntity, Is.EqualTo(body));
+                if (expectedStage == ComponentLifeStage.Stopped)
+                    Assert.That(roles.GhostRoles.Any(role => role.Owner == monkey), Is.False);
+            });
+
+            await pair.RunTicksSync(3);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(entities.Deleted(monkey), Is.True);
+                Assert.That(roles.GhostRoles.Any(role => role.Owner == monkey), Is.False);
+                Assert.That(roles.GhostRoles.Count(role => role.Owner == control), Is.EqualTo(1));
+                Assert.That(roles.GetGhostRoleCount(), Is.EqualTo(roles.GetGhostRolesInfo(null).Length));
+                Assert.That(session.AttachedEntity, Is.EqualTo(body));
+            });
+        }
+
+        await pair.CleanReturnAsync();
+    }
 
     /// <summary>
     /// This is a simple test that just checks if a player can take a ghost role and then regain control of their

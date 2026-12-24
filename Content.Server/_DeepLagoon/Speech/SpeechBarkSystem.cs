@@ -1,3 +1,4 @@
+using Content.Server._DeepLagoon.DigitalCamera;
 using Content.Shared._DeepLagoon.Speech;
 using Content.Shared._EinsteinEngines.Language;
 using Content.Shared.Humanoid;
@@ -13,6 +14,7 @@ public sealed partial class SpeechBarkSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private CameraCaptureSystem _cameraCapture = default!;
 
     internal bool ShouldPlay(EntityUid source, LanguagePrototype language)
     {
@@ -35,9 +37,9 @@ public sealed partial class SpeechBarkSystem : EntitySystem
             filter.AddPlayer(session);
     }
 
-    internal void Play(Filter listeners, EntityUid source, string message, byte range, bool whisper)
+    internal void Play(Filter listeners, EntityUid source, string message, byte range, bool whisper, Filter? cameraBarkListeners = null)
     {
-        if (listeners.Count == 0)
+        if (listeners.Count == 0 && (whisper || cameraBarkListeners is not { Count: > 0 }))
             return;
 
         var speech = Comp<SpeechComponent>(source);
@@ -45,8 +47,10 @@ public sealed partial class SpeechBarkSystem : EntitySystem
         var voice = settings.ResolveVoice(_prototypes, speech.BarkVoice);
         settings = settings.ForVoice(voice);
         var offsets = SpeechBarkRhythm.Build(message, settings);
-        RaiseNetworkEvent(new SpeechBarkEvent(GetNetEntity(source), offsets, settings.RollPitches(offsets.Length, _random),
-                voice.ID, range, whisper),
+        var pitches = settings.RollPitches(offsets.Length, _random);
+        RaiseNetworkEvent(new SpeechBarkEvent(GetNetEntity(source), offsets, pitches, voice.ID, range, whisper),
             listeners, recordReplay: false);
+        if (!whisper && cameraBarkListeners is { Count: > 0 })
+            _cameraCapture.CaptureBark(cameraBarkListeners, source, voice.Sound, range, offsets, pitches);
     }
 }

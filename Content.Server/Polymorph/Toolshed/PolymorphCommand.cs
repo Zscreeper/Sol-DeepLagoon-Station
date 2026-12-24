@@ -19,6 +19,7 @@ public sealed partial class PolymorphCommand : ToolshedCommand
 
     [CommandImplementation]
     public EntityUid? Polymorph(
+            [CommandInvocationContext] IInvocationContext ctx,
             [PipedArgument] EntityUid input,
             ProtoId<PolymorphPrototype> protoId
         )
@@ -28,13 +29,14 @@ public sealed partial class PolymorphCommand : ToolshedCommand
         if (!_proto.TryIndex(protoId, out var prototype))
             return null;
 
-        return _system.PolymorphEntity(input, prototype.Configuration);
+        return _system.PolymorphEntity(input, prototype.Configuration, $"команда polymorph ({prototype.ID})", ctx.Session?.AttachedEntity);
     }
 
     [CommandImplementation]
     public IEnumerable<EntityUid> Polymorph(
+            [CommandInvocationContext] IInvocationContext ctx,
             [PipedArgument] IEnumerable<EntityUid> input,
             ProtoId<PolymorphPrototype> protoId
         )
-        => input.Select(x => Polymorph(x, protoId)).Where(x => x is not null).Select(x => (EntityUid)x!);
+        => input.Select(x => Polymorph(ctx, x, protoId)).Where(x => x is not null).Select(x => (EntityUid)x!);
 }

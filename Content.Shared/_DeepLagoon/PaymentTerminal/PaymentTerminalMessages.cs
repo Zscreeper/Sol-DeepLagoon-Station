@@ -19,6 +19,9 @@ public sealed class PaymentTerminalState : BoundUserInterfaceMessage
 {
     public string Recipient = "", Creator = "", Amount = "", Currency = "spessos", Purpose = "service", Wallet = "", Status = "";
     public Guid Invoice;
+    // Only sent to the authorized manager on the management terminal.
+    public Guid WithdrawalToken;
+    public long TreasuryBalance = -1;
     public bool Personal, Bound, Busy, CanCreate, CanCancel, CanUnbind, CanPay;
     public int Paper, PendingReceipts;
 }

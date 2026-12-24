@@ -34,5 +34,8 @@ namespace Content.Server.Spawners.Components
         /// </summary>
         [DataField]
         public bool DeleteSpawnerAfterSpawn = true;
+
+        /// <summary>Runtime output of this marker; not part of a saved entity graph.</summary>
+        [ViewVariables] public EntityUid? SpawnedEntity;
     }
 }

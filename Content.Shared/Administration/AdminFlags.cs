@@ -129,6 +129,9 @@ namespace Content.Shared.Administration
         /// </summary>
         Whitelist = 1 << 25,
 
+        /// <summary>Review and share scoped reconstructions. Also requires Logs.</summary>
+        Reconstruction = 1 << 26,
+
         /// <summary>
         ///     Dangerous host permissions like scsi.
         /// </summary>

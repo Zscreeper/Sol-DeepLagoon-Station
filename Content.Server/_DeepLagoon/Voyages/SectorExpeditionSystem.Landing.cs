@@ -22,6 +22,7 @@ public sealed partial class SectorExpeditionSystem
     private readonly Dictionary<EntityUid, TimeSpan> _planetPauseChecks = new();
 
     private bool CanJoinPlanet(EntityUid map) => !TerminatingOrDeleted(map) &&
+        !EntityManager.System<Content.Server._DeepLagoon.Performance.StagedMapDeletionSystem>().IsPending(map) &&
         TryComp<SalvageExpeditionComponent>(map, out var mission) && (!mission.Completed || _retainedPlanets.Contains(map)) &&
         mission.Stage is (Content.Shared.Salvage.Expeditions.ExpeditionStage.Added or Content.Shared.Salvage.Expeditions.ExpeditionStage.Running) &&
         _visits.TryGetValue(map, out var visits) && PrunePlanetVisits(map, visits) < 32;

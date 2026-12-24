@@ -43,7 +43,7 @@ public sealed partial class ChameleonClothingSystem : SharedChameleonClothingSys
         if (component.CopiedAppearance is { RandomSprites.Count: > 0 } copy)
             _randomSprite.ApplySelectedAppearance(uid, copy.RandomSprites);
         if (component.CopiedAppearance?.PaletteColor is { } color && TryComp<SpriteComponent>(uid, out var sprite))
-            sprite.Color = color;
+            Content.Client._DeepLagoon.LustWish.LustWishVisualSystem.ApplyPalette(sprite, color, component.CopiedAppearance.PaletteTrimColor);
     }
 
     public override void Update(float frameTime)

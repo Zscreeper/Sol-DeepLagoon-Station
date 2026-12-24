@@ -1,0 +1,226 @@
+# Sprite attribution/license: see each RSI meta.json.
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadBeret
+  name: "beret"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/beret.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/beret.rsi
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadBeretTl
+  name: "team leader's beret"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/beret_tl.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/beret_tl.rsi
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadBlackCap
+  name: "black cap"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/black_cap.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/black_cap.rsi
+
+- type: entity
+  parent: [ClothingHeadHelmetBase, ClothingHeadLightBase]
+  id: DLClothingHeadCommandoAlt
+  name: "alternate commando helmet"
+  description: "A protective helmet with a built-in light."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/commando_alt.rsi
+    layers:
+    - state: icon
+    - state: icon-flash
+      visible: false
+      map: ["light"]
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/commando_alt.rsi
+    equippedPrefix: ""
+  - type: Item
+    heldPrefix: ""
+  - type: HandheldLight
+    addPrefix: false
+    blinkingBehaviourId: "blinking"
+    radiatingBehaviourId: "radiating"
+  - type: ToggleableVisuals
+    spriteLayer: light
+    clothingVisuals:
+      head:
+      - state: on-equipped-HELMET
+      head-reptilian:
+      - state: on-equipped-HELMET-reptilian
+      head-vulpkanin:
+      - state: on-equipped-HELMET-vulpkanin
+      head-feroxi:
+      - state: on-equipped-HELMET-feroxi
+  - type: HideLayerClothing
+    slots:
+    - Hair
+    - Snout
+    - HeadTop
+    - HeadSide
+
+- type: entity
+  parent: [ClothingHeadHelmetBase, ClothingHeadLightBase]
+  id: DLClothingHeadHeavy
+  name: "heavy helmet"
+  description: "A protective helmet with a built-in light."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/heavy.rsi
+    layers:
+    - state: icon
+    - state: icon-flash
+      visible: false
+      map: ["light"]
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/heavy.rsi
+    equippedPrefix: ""
+  - type: Item
+    heldPrefix: ""
+  - type: HandheldLight
+    addPrefix: false
+    blinkingBehaviourId: "blinking"
+    radiatingBehaviourId: "radiating"
+  - type: ToggleableVisuals
+    spriteLayer: light
+    clothingVisuals:
+      head:
+      - state: on-equipped-HELMET
+  - type: HideLayerClothing
+    slots:
+    - Hair
+    - Snout
+    - HeadTop
+    - HeadSide
+
+- type: entity
+  parent: [ClothingHeadHelmetBase, ClothingHeadLightBase]
+  id: DLClothingHeadHelmet
+  name: "combat helmet"
+  description: "A protective helmet with a built-in light."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/helmet.rsi
+    layers:
+    - state: icon
+    - state: icon-flash
+      visible: false
+      map: ["light"]
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/helmet.rsi
+    equippedPrefix: ""
+  - type: Item
+    heldPrefix: ""
+  - type: HandheldLight
+    addPrefix: false
+    blinkingBehaviourId: "blinking"
+    radiatingBehaviourId: "radiating"
+  - type: ToggleableVisuals
+    spriteLayer: light
+    clothingVisuals:
+      head:
+      - state: on-equipped-HELMET
+      head-reptilian:
+      - state: on-equipped-HELMET-reptilian
+      head-vulpkanin:
+      - state: on-equipped-HELMET-vulpkanin
+      head-feroxi:
+      - state: on-equipped-HELMET-feroxi
+  - type: HideLayerClothing
+    slots:
+    - Hair
+    - Snout
+    - HeadTop
+    - HeadSide
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadOfficer
+  name: "officer's cap"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/officer.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/officer.rsi
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: DLClothingHeadRiot
+  name: "riot helmet"
+  description: "Protects the head from impacts and shrapnel."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/riot.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/riot.rsi
+  - type: HideLayerClothing
+    slots:
+    - Hair
+    - Snout
+    - HeadTop
+    - HeadSide
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: DLClothingHeadSniper
+  name: "sniper helmet"
+  description: "Protects the head from impacts and shrapnel."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/sniper.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/sniper.rsi
+  - type: HideLayerClothing
+    slots:
+    - Hair
+    - Snout
+    - HeadTop
+    - HeadSide
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadTsepaBeret
+  name: "Tsepa beret"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/tsepa_beret.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/tsepa_beret.rsi
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadWeyaBeret
+  name: "officer's beret"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/weya_beret.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/weya_beret.rsi
+
+- type: entity
+  parent: ClothingHeadBase
+  id: DLClothingHeadWeyaBeretFieldOfficer
+  name: "field officer's beret"
+  description: "Uniform headwear without armor protection."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/Head/weya_beret/field_officer.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/Head/weya_beret/field_officer.rsi

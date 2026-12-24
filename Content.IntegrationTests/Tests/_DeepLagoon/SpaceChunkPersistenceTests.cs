@@ -10,19 +10,29 @@ using System.Diagnostics;
 using System.Text.Json;
 using Stopwatch = System.Diagnostics.Stopwatch;
 using Content.IntegrationTests.Pair;
+using Content.Server._DeepLagoon.Cleanup;
+using Content.Server._DeepLagoon.Salvage;
 using Content.Server._DeepLagoon.SpaceChunks;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._DeepLagoon.SpaceEnvironment;
+using Content.Shared._Goobstation.Dash;
+using Content.Shared._Mono.VendingMachine;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Actions;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Doors;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Power.Components;
+using Content.Shared.Salvage;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.Systems;
 using Content.Shared.Timing;
 using Content.Shared.Stacks;
 using Content.Shared.Storage;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Containers;
@@ -32,6 +42,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 using Robust.Shared.Log;
@@ -40,7 +51,7 @@ using Robust.UnitTesting;
 namespace Content.IntegrationTests.Tests._DeepLagoon;
 
 [TestFixture, NonParallelizable]
-public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
+public sealed partial class SpaceChunkPersistenceTests : RobustIntegrationTest
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -137,6 +148,24 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         return new(pair, resources, previous, directory);
     }
 
+    private static async Task WaitForDamageEffects(Harness pair, EntityUid root)
+    {
+        // Expiring the idle timer immediately after damage can remove a transient sound mid-save.
+        // The real streamer must cancel capture when the transform hierarchy changes.
+        await pair.RunTicksSync(2);
+        await Pump(pair, () =>
+        {
+            var audio = pair.Server.EntMan.EntityQueryEnumerator<AudioComponent, TransformComponent>();
+            while (audio.MoveNext(out _, out _, out var transform))
+            {
+                if (transform.ParentUid == root || transform.GridUid == root)
+                    return false;
+            }
+
+            return true;
+        }, limit: pair.Server.Timing.TickRate * 10);
+    }
+
     private static void ExpireIdle(IEntityManager em)
     {
         var system = em.System<SpaceChunkSystem>();
@@ -146,10 +175,15 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         typeof(SpaceChunkSystem).GetField("_nextScan", Private)!.SetValue(system, TimeSpan.Zero);
     }
 
-    private static async Task Pump(Harness pair, Func<bool> condition, int limit = 2000)
+    private static async Task Pump(Harness pair, Func<bool> condition, int limit = 2000, int pollTicks = 1,
+        Func<bool> waitingForWorker = null)
     {
         var complete = false;
-        for (var i = 0; i < limit; i++)
+        var workField = typeof(SpaceChunkSystem).GetField("_work", Private)!;
+        var preparationField = workField.FieldType.GetField("Preparation")!;
+        var preparing = false;
+        var tickDuration = TimeSpan.FromSeconds(1d / pair.Server.Timing.TickRate);
+        for (var i = 0; i < limit; i += pollTicks)
         {
             await pair.Server.WaitAssertion(() =>
             {
@@ -157,12 +191,33 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
                 typeof(SpaceChunkSystem).GetField("_nextScan", Private)!.SetValue(system, TimeSpan.Zero);
                 typeof(SpaceChunkSystem).GetField("_nextObservers", Private)!.SetValue(system, TimeSpan.Zero);
                 complete = condition();
+                preparing = waitingForWorker?.Invoke() == true ||
+                    workField.GetValue(system) is { } active && preparationField.GetValue(active) is Task { IsCompleted: false };
             });
             if (complete) return;
-            await pair.RunTicksSync(1);
-            await Task.Delay(1); // Let the real file worker complete; no fake persistence.
+            await pair.RunTicksSync(pollTicks);
+            // A cold serializer compiles on a worker and posts its continuation back to the server.
+            // Keep ticking at the server's cadence while it compiles, even on high-resolution timers.
+            await Task.Delay(preparing ? tickDuration : TimeSpan.FromMilliseconds(1));
         }
-        Assert.Fail("Space streaming did not finish its native pipeline within the bounded fixture.");
+        await pair.Server.WaitAssertion(() =>
+        {
+            var system = pair.Server.EntMan.System<SpaceChunkSystem>();
+            Assert.Fail($"Space streaming did not finish within {limit} ticks. Residents {system.TrackedRoots}, sleeping {system.SleepingRegions}, retiring {system.RetiringEntities}.");
+        });
+    }
+
+    private static Task PumpPlanetCapture(Harness pair, Func<bool> condition)
+    {
+        // Planet snapshots use separate workers from the space chunk streamer.
+        // Give both cold writer preparation and disk I/O real time between ticks.
+        var sectors = pair.Server.EntMan.System<Content.Server._DeepLagoon.Voyages.SectorExpeditionSystem>();
+        var capture = sectors.GetType().GetField("_planetCapture", Private)!;
+        var preparation = capture.FieldType.GetField("Preparation")!;
+        var write = capture.FieldType.GetField("Write")!;
+        return Pump(pair, condition, waitingForWorker: () => capture.GetValue(sectors) is { } work &&
+            (preparation.GetValue(work) is Task { IsCompleted: false } ||
+             write.GetValue(work) is Task { IsCompleted: false }));
     }
 
     private static EntityUid Named(IEntityManager em, string name) =>
@@ -172,6 +227,39 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
     {
         await disk.DisposeAsync();
         await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RestoredDashMobReusesItsSavedAction()
+    {
+        await using var pair = await StartHarness();
+        await using var disk = await UseDisk(pair);
+        var map = await pair.CreateTestMap(); var em = pair.Server.EntMan;
+        EntityUid moth = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            em.DeleteEntity(map.Grid);
+            em.EnsureComponent<SpaceEnvironmentComponent>(map.MapUid);
+            moth = em.SpawnEntity("MobMothroach", new EntityCoordinates(map.MapUid, new Vector2(500, 500)));
+            em.System<MetaDataSystem>().SetEntityName(moth, "DL-restored-dash-moth");
+            em.System<MetaDataSystem>().SetEntityPaused(moth, true);
+            Assert.That(em.GetComponent<DashActionComponent>(moth).ActionUid, Is.Not.Null);
+            ExpireIdle(em);
+        });
+        await Pump(pair, () => !em.EntityExists(moth) && em.System<SpaceChunkSystem>().SleepingRegions == 1);
+        await pair.Server.WaitAssertion(() =>
+            Assert.That(em.System<SpaceChunkSystem>().PrepareArrival(new EntityCoordinates(map.MapUid, new Vector2(500, 500)), 64), Is.False));
+        await Pump(pair, () => em.System<SpaceChunkSystem>().SleepingRegions == 0);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var restored = Named(em, "DL-restored-dash-moth");
+            var dash = em.GetComponent<DashActionComponent>(restored);
+            var actions = em.GetComponent<ActionsContainerComponent>(restored).Container.ContainedEntities;
+            var saved = actions.Where(action => em.GetComponent<MetaDataComponent>(action).EntityPrototype?.ID == dash.ActionProto).ToArray();
+            Assert.That(saved, Has.Length.EqualTo(1));
+            Assert.That(dash.ActionUid, Is.EqualTo(saved[0]));
+        });
+        await Finish(pair, disk);
     }
 
     [Test]
@@ -233,6 +321,83 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             var placer = em.GetComponent<Content.Server.Worldgen.Components.Debris.DebrisFeaturePlacerControllerComponent>(controller);
             Assert.That(placer.OwnedDebris[point], Is.EqualTo(restored));
             Assert.That(placer.DoSpawns, Is.False, "A restored wreck must not be generated a second time.");
+        });
+        await Finish(pair, disk);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WorldgenCleanupAllowsSpawningOnNextLoad(bool unloadBeforeCleanup)
+    {
+        await using var pair = await StartHarness();
+        await using var disk = await UseDisk(pair);
+        var map = await pair.CreateTestMap(); var em = pair.Server.EntMan;
+        EntityUid chunk = default;
+        EntityUid[] original = [];
+        await pair.Server.WaitAssertion(() =>
+        {
+            // Use the real placement/spawn path, with cancellation disabled so
+            // this checks regeneration rather than relying on a lucky roll.
+            const string chunkProto = "DLSpaceChunkCleanupTest";
+            var prototypes = pair.Server.ResolveDependency<Robust.Shared.Prototypes.IPrototypeManager>();
+            if (!prototypes.HasIndex<Robust.Shared.Prototypes.EntityPrototype>(chunkProto))
+            {
+                prototypes.LoadString("""
+                    - type: entity
+                      id: DLSpaceChunkCleanupTest
+                      parent: WorldChunk
+                      components:
+                      - type: DebrisFeaturePlacerController
+                        densityNoiseChannel: DensityHigh
+                        randomCancelChance: 0
+                        safetyZoneRadius: 0
+                      - type: SimpleDebrisSelector
+                        debrisTable:
+                        - id: NFAsteroidDebrisSmall
+                    """);
+                prototypes.ResolveResults();
+            }
+            em.DeleteEntity(map.Grid);
+            var world = em.AddComponent<Content.Server.Worldgen.Components.WorldControllerComponent>(map.MapUid);
+#pragma warning disable RA0002
+            world.ChunkProto = chunkProto;
+#pragma warning restore RA0002
+            chunk = em.System<Content.Server.Worldgen.Systems.WorldControllerSystem>()
+                .GetOrCreateChunk(Vector2i.Zero, map.MapUid)!.Value;
+            em.AddComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+            var placer = em.GetComponent<Content.Server.Worldgen.Components.Debris.DebrisFeaturePlacerControllerComponent>(chunk);
+            original = placer.OwnedDebris.Values.Select(uid => uid!.Value).ToArray();
+            Assert.That(original, Is.Not.Empty);
+            if (unloadBeforeCleanup)
+                em.RemoveComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+
+            // Administrative grid cleanup isolates grids before staged deletion.
+            // Exercise that path as well as the ordinary ownership shutdown.
+            var retired = em.System<SharedMapSystem>().CreateMap(out var retiredId);
+            em.System<SharedMapSystem>().SetPaused(retiredId, true);
+            foreach (var uid in original)
+                em.System<SharedTransformSystem>().SetCoordinates(uid, new EntityCoordinates(retired, Vector2.Zero));
+            em.System<Content.Server._DeepLagoon.Performance.StagedMapDeletionSystem>().Queue(retired);
+        });
+        await Pump(pair, () => original.All(uid => !em.EntityExists(uid)));
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(em.System<SpaceChunkSystem>().SleepingRegions, Is.Zero);
+            var placer = em.GetComponent<Content.Server.Worldgen.Components.Debris.DebrisFeaturePlacerControllerComponent>(chunk);
+            Assert.That(placer.OwnedDebris, Is.Empty);
+            if (em.HasComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk))
+                em.RemoveComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+            em.AddComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+            var regenerated = placer.OwnedDebris.Values.Select(uid => uid!.Value).ToHashSet();
+            Assert.That(regenerated, Is.Not.Empty, "Cleaning a generated cell must not leave spawning disabled forever.");
+            Assert.That(regenerated.All(uid => em.EntityExists(uid)), Is.True);
+            Assert.That(regenerated.Intersect(original), Is.Empty);
+
+            // A subsequent visit must reuse survivors, including mined/modified
+            // asteroids, rather than filling the cell with duplicates.
+            em.RemoveComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+            em.AddComponent<Content.Server.Worldgen.Components.LoadedChunkComponent>(chunk);
+            Assert.That(placer.OwnedDebris.Values.Select(uid => uid!.Value), Is.EquivalentTo(regenerated));
         });
         await Finish(pair, disk);
     }
@@ -570,17 +735,32 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             region = ((IDictionary)typeof(SpaceChunkSystem).GetField("_cold", Private)!.GetValue(system)!).Values.Cast<object>().Single();
             file = (string)region.GetType().GetField("File")!.GetValue(region)!;
             saved = File.ReadAllBytes(file); File.WriteAllText(file, "corrupt fixture document");
+            File.WriteAllText(file + ".bak", "corrupt fixture backup");
             previous = system.Log.Level; system.Log.Level = LogLevel.Fatal; // Only the deliberately injected read failure is expected.
             Assert.That(system.PrepareArrival(new EntityCoordinates(map.MapUid, Vector2.Zero), 64), Is.False);
         });
         try
         {
             await Pump(pair, () => (TimeSpan)region.GetType().GetField("Retry")!.GetValue(region)! > TimeSpan.Zero);
+            EntityUid independent = default;
             await pair.Server.WaitAssertion(() =>
             {
-                Assert.That(em.System<SpaceChunkSystem>().SleepingRegions, Is.EqualTo(1));
+                var streaming = em.System<SpaceChunkSystem>();
+                Assert.That(streaming.SleepingRegions, Is.EqualTo(1));
                 Assert.That(File.Exists(file), Is.True);
                 Assert.That(em.EntityQuery<MetaDataComponent>(true).Any(m => m.EntityName == "DL-retry-hull"), Is.False);
+                for (var i = 0; i < 100; i++)
+                    Assert.That(streaming.PrepareArrival(new EntityCoordinates(map.MapUid, Vector2.Zero), 64), Is.False);
+                Assert.That(((ICollection)typeof(SpaceChunkSystem).GetField("_urgentRequestQueue", Private)!.GetValue(streaming)!).Count, Is.EqualTo(1));
+                independent = em.SpawnEntity("Crowbar", new EntityCoordinates(map.MapUid, new Vector2(8192)));
+                ExpireIdle(em);
+            });
+            await Pump(pair, () => !em.EntityExists(independent) && em.System<SpaceChunkSystem>().SleepingRegions == 2);
+            await pair.Server.WaitAssertion(() =>
+            {
+                var streaming = em.System<SpaceChunkSystem>();
+                Assert.That(streaming.RetiringEntities, Is.Zero);
+                Assert.That(streaming.PrepareArrival(new EntityCoordinates(map.MapUid, new Vector2(8192)), 64), Is.False);
                 File.WriteAllBytes(file, saved); region.GetType().GetField("Retry")!.SetValue(region, TimeSpan.Zero);
             });
         }
@@ -616,6 +796,116 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         await Finish(pair, disk);
     }
 
+    // The caller owns a destructive pair so crew and their ship stay alive through the disk cycle.
+    internal static async Task<EntityUid> RoundTripForRevisit(ServerIntegrationInstance server, EntityUid surface)
+    {
+        var pair = new Harness(server);
+        await using var disk = await UseDisk(pair);
+        var em = server.EntMan;
+        var sectors = em.System<Content.Server._DeepLagoon.Voyages.SectorExpeditionSystem>();
+        var type = sectors.GetType();
+        var key = ("DL-test-revisit", 1);
+        object Field(string name) => type.GetField(name, Private)!.GetValue(sectors)!;
+        bool CanRetire() => (bool)type.GetMethod("CanRetireSector", Private)!.Invoke(sectors, new object[] { key.Item1 })!;
+        await server.WaitAssertion(() =>
+        {
+            var mission = em.GetComponent<Content.Server.Salvage.Expeditions.SalvageExpeditionComponent>(surface);
+            mission.Stage = Content.Shared.Salvage.Expeditions.ExpeditionStage.Running;
+            mission.Completed = true;
+            em.System<Content.Server.Salvage.SalvageSystem>().RestoreSettledSectorSurface(surface, true);
+            ((HashSet<EntityUid>)Field("_retainedPlanets")).Add(surface);
+            ((IDictionary)Field("_planetMaps"))[key] = surface;
+            ((IDictionary)Field("_landingOrigins"))[surface] = new Vector2(10, 10);
+            ((IDictionary)Field("_planetIdleSince"))[surface] = TimeSpan.FromDays(-1);
+            Assert.That(CanRetire(), Is.False);
+            type.GetMethod("QueueIdlePlanetSnapshots", Private)!.Invoke(sectors, null);
+        });
+        await PumpPlanetCapture(pair, () => !em.EntityExists(surface) && ((IDictionary)Field("_sleepingPlanets")).Contains(key));
+        Task restore = null;
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(CanRetire(), Is.True);
+            restore = (Task)type.GetMethod("RestoreSleepingPlanet", Private)!.Invoke(sectors, new object[] { key })!;
+            Assert.That(CanRetire(), Is.False);
+        });
+        await Pump(pair, () => restore.IsCompleted);
+        await restore;
+        EntityUid restored = default;
+        await server.WaitAssertion(() =>
+        {
+            restored = (EntityUid)((IDictionary)Field("_planetMaps"))[key]!;
+            Assert.That(restored, Is.Not.EqualTo(surface));
+            Assert.That(CanRetire(), Is.False);
+            Assert.That((bool)type.GetMethod("CanJoinPlanet", Private)!.Invoke(sectors, new object[] { restored })!, Is.True);
+        });
+        return restored;
+    }
+
+    [Test]
+    public async Task PausedPlanetPreservesVelocityUntilItWakes()
+    {
+        await using var pair = await StartHarness();
+        var map = await pair.CreateTestMap();
+        var em = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var uid = em.SpawnEntity("Crowbar", map.GridCoords);
+            var body = em.GetComponent<PhysicsComponent>(uid);
+            var physics = em.System<SharedPhysicsSystem>();
+            var friction = em.System<Content.Shared.Friction.TileFrictionController>();
+            var maps = em.System<SharedMapSystem>();
+            var velocity = new Vector2(5, 0);
+            physics.SetBodyType(uid, BodyType.KinematicController, body: body);
+            physics.SetLinearVelocity(uid, velocity, body: body);
+
+            maps.SetPaused(map.MapId, true);
+            friction.UpdateBeforeSolve(false, 1f / 30);
+            Assert.That(body.LinearVelocity, Is.EqualTo(velocity));
+
+            maps.SetPaused(map.MapId, false);
+            friction.UpdateBeforeSolve(false, 1f / 30);
+            Assert.That(body.LinearVelocity.Length(), Is.LessThan(velocity.Length()));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PausedPlanetFreezesInternalBatteriesUntilItWakes()
+    {
+        await using var pair = await StartHarness();
+        var map = await pair.CreateTestMap();
+        var em = pair.Server.EntMan;
+        BatteryComponent battery = null;
+        ApcPowerReceiverBatteryComponent backup = null;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var uid = em.SpawnEntity(null, map.GridCoords);
+            var receiver = em.EnsureComponent<Content.Server.Power.Components.ApcPowerReceiverComponent>(uid);
+            receiver.NeedsPower = true;
+            receiver.Load = 5;
+            battery = em.EnsureComponent<BatteryComponent>(uid);
+            backup = em.EnsureComponent<ApcPowerReceiverBatteryComponent>(uid);
+#pragma warning disable RA0002 // Seed a disconnected device before the first simulation tick.
+            battery.MaxCharge = battery.CurrentCharge = 100;
+#pragma warning restore RA0002
+            em.System<SharedMapSystem>().SetPaused(map.MapId, true);
+        });
+        await pair.RunTicksSync(30);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(battery.CurrentCharge, Is.EqualTo(100));
+            Assert.That(backup.Enabled, Is.False);
+            em.System<SharedMapSystem>().SetPaused(map.MapId, false);
+        });
+        await pair.RunTicksSync(30);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(battery.CurrentCharge, Is.LessThan(100));
+            Assert.That(backup.Enabled, Is.True);
+        });
+        await pair.CleanReturnAsync();
+    }
+
     [TestCase(false), TestCase(true)]
     public async Task EmptyPlanetRoundTripKeepsMissionProgressLootAndRemovedTiles(bool pathSong)
     {
@@ -626,8 +916,17 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         var system = em.System<Content.Server._DeepLagoon.Voyages.SectorExpeditionSystem>();
         object Field(string name) => type.GetField(name, Private)!.GetValue(system)!;
         var key = ("DL-test-surface", 1);
+        // Block directory creation on the first attempt, then retry the same live map.
+        var blockedDirectory = Path.Combine(disk.Path, "sector-planets");
+        object firstCapture = null;
+        if (!pathSong)
+            File.WriteAllText(blockedDirectory, "occupied");
         string selectedSong = null;
+        EntityUid originalHelper = default;
         EntityUid takenLoot = default;
+        EntityUid vendorGrid = default;
+        long lootDue = 0;
+        var partialChunk = new Vector2i(128, 128);
         await pair.Server.WaitAssertion(() =>
         {
             // Planet terrain is a map-grid, rather than a second movable hull.
@@ -645,11 +944,37 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             if (pathSong) mission.SelectedSong = new Robust.Shared.Audio.ResolvedPathSpecifier("/Audio/Misc/notice1.ogg");
             selectedSong = mission.SelectedSong.ToString();
             em.System<Content.Server.Salvage.SalvageSystem>().RestoreSettledSectorSurface(map.MapUid, true);
+            var npc = em.SpawnEntity(null, new EntityCoordinates(map.MapUid, new Vector2(.5f)));
+            em.System<MetaDataSystem>().SetEntityName(npc, "DL-planet-steering");
+            em.EnsureComponent<Content.Server.NPC.Components.NPCSteeringComponent>(npc).DoAfterId = new(npc, 17);
+            var creature = em.SpawnEntity("MobHorrorExpeditions", new EntityCoordinates(map.MapUid, new Vector2(.5f)));
+            em.System<MetaDataSystem>().SetEntityName(creature, "DL-planet-creature");
+            originalHelper = em.GetComponent<ActionGunComponent>(creature).Gun!.Value;
+            Assert.That(em.GetComponent<TransformComponent>(originalHelper).MapUid, Is.Null);
+            var wall = em.SpawnEntity("WallSolid", new EntityCoordinates(map.MapUid, new Vector2(.5f)));
+            em.System<MetaDataSystem>().SetEntityName(wall, "DL-damaged-planet-wall");
+            em.System<DamageableSystem>().TryChangeDamage(wall,
+                new DamageSpecifier { DamageDict = new() { ["Blunt"] = 7 } }, ignoreResistances: true);
+            Assert.That(em.GetComponent<DamageableComponent>(wall).TotalDamage.Float(), Is.EqualTo(7));
             var loot = em.SpawnEntity("Crowbar", new EntityCoordinates(map.MapUid, new Vector2(.5f)));
+            em.System<SharedTransformSystem>().SetCoordinates(loot, new EntityCoordinates(map.MapUid, new Vector2(.6f)));
+            lootDue = em.GetComponent<LooseItemCleanupComponent>(loot).Due;
             em.System<MetaDataSystem>().SetEntityName(loot, "DL-planet-loot");
+            em.EnsureComponent<ExpeditionLootOriginComponent>(loot).Expedition = map.MapUid;
+            em.EnsureComponent<VendingMachinePurchaseComponent>(loot).PurchaseGrid = map.MapUid;
             var otherMap = maps.CreateMap();
+            vendorGrid = maps.CreateGridEntity(em.GetComponent<MapComponent>(otherMap).MapId).Owner;
             takenLoot = em.SpawnEntity("Crowbar", new EntityCoordinates(otherMap, new Vector2(.5f)));
             em.System<MetaDataSystem>().SetEntityName(takenLoot, "DL-taken-planet-loot");
+            var importedCell = em.SpawnEntity("PowerCellMedium", new EntityCoordinates(map.MapUid, new Vector2(.5f)));
+            em.System<MetaDataSystem>().SetEntityName(importedCell, "DL-imported-planet-cell");
+            var foreignOrigin = em.EnsureComponent<ExpeditionLootOriginComponent>(importedCell);
+            var purchase = em.EnsureComponent<VendingMachinePurchaseComponent>(importedCell);
+            purchase.PurchaseGrid = vendorGrid;
+            purchase.OriginalPurchasePrice = 712.5;
+            foreignOrigin.Expedition = otherMap;
+            foreignOrigin.Difficulty = DifficultyRating.Hazardous;
+            foreignOrigin.MaximumTier = 4;
             var biome = em.AddComponent<Content.Shared.Parallax.Biomes.BiomeComponent>(map.MapUid);
             biome.Enabled = false;
             // Recreate authoritative runtime registries without generating terrain
@@ -658,6 +983,9 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             biome.Seed = 71;
             biome.ModifiedTiles[Vector2i.Zero] = [new Vector2i(1, 0)];
             biome.LoadedChunks.Add(Vector2i.Zero);
+            var biomes = em.System<Content.Server.Parallax.BiomeSystem>();
+            biomes.RestoreResumingChunks(map.MapUid, [partialChunk]);
+            Assert.That(biomes.CanPersistRuntimeBiome(map.MapUid), Is.True);
             biome.LoadedEntities[Vector2i.Zero] = new() { [loot] = Vector2i.Zero, [takenLoot] = new Vector2i(2, 0) };
 #pragma warning restore RA0002
             maps.SetTile(map.MapUid, terrain, new Vector2i(1, 0), floor);
@@ -668,8 +996,34 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             ((IDictionary)Field("_planetIdleSince"))[map.MapUid] = TimeSpan.FromDays(-1);
             maps.SetPaused(map.MapId, true);
             type.GetMethod("QueueIdlePlanetSnapshots", Private)!.Invoke(system, null);
+            firstCapture = Field("_planetCapture");
+            Assert.That(firstCapture, Is.Not.Null);
+            Assert.That(purchase.PurchaseGrid, Is.EqualTo(vendorGrid));
         });
-        await Pump(pair, () => !em.EntityExists(map.MapUid) && ((IDictionary)Field("_sleepingPlanets")).Count == 1);
+        if (!pathSong)
+        {
+            await PumpPlanetCapture(pair, () => Field("_planetCapture") == null);
+            File.Delete(blockedDirectory);
+            await pair.Server.WaitAssertion(() =>
+            {
+                var write = (Task) firstCapture.GetType().GetField("Write")!.GetValue(firstCapture)!;
+                Assert.That(write.Exception?.GetBaseException(), Is.InstanceOf<IOException>());
+                Assert.That(((IDictionary)Field("_sleepingPlanets")).Count, Is.Zero);
+                Assert.That(((IDictionary)Field("_planetMaps"))[key], Is.EqualTo(map.MapUid));
+                Assert.That(em.EntityExists(map.MapUid), Is.True);
+                Assert.That(Named(em, "DL-planet-loot").IsValid(), Is.True);
+                ((IDictionary)Field("_planetIdleSince"))[map.MapUid] = TimeSpan.FromDays(-1);
+                type.GetMethod("QueueIdlePlanetSnapshots", Private)!.Invoke(system, null);
+            });
+        }
+        await PumpPlanetCapture(pair, () => !em.EntityExists(map.MapUid) && ((IDictionary)Field("_sleepingPlanets")).Count == 1);
+        if (pathSong)
+        {
+            // Exercise the same mission and loot assertions using only the verified backup.
+            var file = Directory.GetFiles(disk.Path, "*.yml", SearchOption.AllDirectories).Single();
+            Assert.That(File.Exists(file + ".bak"), Is.True);
+            File.WriteAllText(file, "damaged planet primary");
+        }
         Task restore = null;
         await pair.Server.WaitAssertion(() => restore = (Task)type.GetMethod("RestoreSleepingPlanet", Private)!.Invoke(system, new object[] { key })!);
         await Pump(pair, () => restore.IsCompleted);
@@ -678,16 +1032,44 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         {
             var restored = (EntityUid)((IDictionary)Field("_planetMaps"))[key]!;
             Assert.That(restored, Is.Not.EqualTo(map.MapUid));
+            var npc = Named(em, "DL-planet-steering");
+            Assert.That(em.GetComponent<Content.Server.NPC.Components.NPCSteeringComponent>(npc).DoAfterId, Is.Null);
+            var action = em.GetComponent<ActionGunComponent>(Named(em, "DL-planet-creature"));
+            Assert.That(em.EntityExists(originalHelper), Is.False);
+            Assert.That(em.EntityExists(action.Gun), Is.True);
+            Assert.That(em.GetComponent<TransformComponent>(action.Gun!.Value).MapUid, Is.Null);
+            Assert.That(em.GetComponent<TransformComponent>(action.ActionEntity!.Value).MapUid, Is.EqualTo(restored));
             var mission = em.GetComponent<Content.Server.Salvage.Expeditions.SalvageExpeditionComponent>(restored);
             Assert.That((mission.MissionParams.Seed, mission.Completed, mission.ObjectivesTotal, mission.ObjectivesCompleted, mission.RewardAmount), Is.EqualTo((71, true, 5, 3, 12345)));
             Assert.That(em.System<Content.Server.Salvage.SalvageSystem>().IsSettledSectorSurface(restored), Is.True);
             Assert.That(mission.SelectedSong.ToString(), Is.EqualTo(selectedSong));
+            var wall = Named(em, "DL-damaged-planet-wall");
+            Assert.That(em.GetComponent<TransformComponent>(wall).MapUid, Is.EqualTo(restored));
+            Assert.That(em.GetComponent<DamageableComponent>(wall).Damage.DamageDict["Blunt"].Float(), Is.EqualTo(7));
+            Assert.That(em.GetComponent<DamageableComponent>(wall).TotalDamage.Float(), Is.EqualTo(7));
             var biome = em.GetComponent<Content.Shared.Parallax.Biomes.BiomeComponent>(restored);
             Assert.That(biome.Seed, Is.EqualTo(71));
             Assert.That(biome.LoadedChunks, Does.Contain(Vector2i.Zero));
             Assert.That(biome.ModifiedTiles[Vector2i.Zero], Is.EquivalentTo(new[] { new Vector2i(1, 0), new Vector2i(2, 0) }));
             Assert.That(biome.LoadedEntities[Vector2i.Zero].Keys, Is.EquivalentTo(new[] { Named(em, "DL-planet-loot") }));
             Assert.That(Named(em, "DL-taken-planet-loot"), Is.EqualTo(takenLoot), "Taken scenery must not respawn when the planet returns.");
+            var imported = Named(em, "DL-imported-planet-cell");
+            var purchase = em.GetComponent<VendingMachinePurchaseComponent>(imported);
+            Assert.That(purchase.PurchaseGrid, Is.EqualTo(vendorGrid));
+            Assert.That(purchase.OriginalPurchasePrice, Is.EqualTo(712.5));
+            Assert.That(em.GetComponent<VendingMachinePurchaseComponent>(Named(em, "DL-planet-loot")).PurchaseGrid, Is.EqualTo(restored));
+            Assert.That(em.GetComponent<LooseItemCleanupComponent>(Named(em, "DL-planet-loot")).Due, Is.EqualTo(lootDue));
+            Assert.That(em.HasComponent<LooseItemCleanupComponent>(imported), Is.False);
+            Assert.That(em.System<Content.Server.Parallax.BiomeSystem>().CaptureResumingChunks(restored), Is.EquivalentTo(new[] { partialChunk }));
+            Assert.That(mission.SnapshotResumingChunks, Is.Null);
+            Assert.That(mission.SnapshotPurchaseGrids, Is.Null);
+            var importedOrigin = em.GetComponent<ExpeditionLootOriginComponent>(imported);
+            Assert.That(em.GetComponent<TransformComponent>(imported).MapUid, Is.EqualTo(restored));
+            Assert.That(importedOrigin.Expedition, Is.EqualTo(EntityUid.Invalid));
+            Assert.That((importedOrigin.Difficulty, importedOrigin.MaximumTier),
+                Is.EqualTo((DifficultyRating.Hazardous, 4)));
+            var localOrigin = em.GetComponent<ExpeditionLootOriginComponent>(Named(em, "DL-planet-loot"));
+            Assert.That(localOrigin.Expedition, Is.EqualTo(restored));
             var tracking = (IDictionary)typeof(Content.Server.Parallax.BiomeSystem).GetField("_generatedEntityTiles", Private)!
                 .GetValue(em.System<Content.Server.Parallax.BiomeSystem>())!;
             Assert.That(tracking.Contains(Named(em, "DL-planet-loot")), Is.True);
@@ -902,18 +1284,30 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
         });
         await pair.RunTicksSync(30);
         int expected = 0;
+        var natural = Environment.GetEnvironmentVariable("DEEPLAGOON_CHUNK_BENCH_NATURAL_GC") == "1";
+        var pollTicks = natural ? 16 : 1;
         object Memory(string stage)
         {
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            if (!natural || stage is "initial-resident" or "final-diagnostic")
+            {
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            }
             using var process = Process.GetCurrentProcess(); process.Refresh();
+            var gc = GC.GetGCMemoryInfo();
             return new { stage, managed = GC.GetTotalMemory(false), rss = process.WorkingSet64,
-                privateBytes = process.PrivateMemorySize64, entities = em.Count<MetaDataComponent>(),
+                privateBytes = process.PrivateMemorySize64, committedHeap = gc.TotalCommittedBytes,
+                heapAtLastCollection = gc.HeapSizeBytes, fragmentationAtLastCollection = gc.FragmentedBytes,
+                gen2 = GC.CollectionCount(2), allocations = GC.GetTotalAllocatedBytes(true),
+                entities = em.Count<MetaDataComponent>(),
                 grids = em.Count<MapGridComponent>(), maps = em.Count<MapComponent>(), cold = em.System<SpaceChunkSystem>().SleepingRegions };
         }
         object resident = null;
         await pair.Server.WaitAssertion(() => { expected = em.Count<MetaDataComponent>(); resident = Memory("initial-resident"); });
         var cycles = new List<object>();
-        for (var cycle = 0; cycle < 3; cycle++)
+        // Longer local runs distinguish first-use caches from per-cycle growth.
+        var repetitions = int.TryParse(Environment.GetEnvironmentVariable("DEEPLAGOON_CHUNK_BENCH_CYCLES"), out var requested)
+            ? Math.Clamp(requested, 3, 120) : 3;
+        for (var cycle = 0; cycle < repetitions; cycle++)
         {
             await pair.Server.WaitAssertion(() =>
             {
@@ -921,14 +1315,14 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
                 ExpireIdle(em);
             });
             var saving = Stopwatch.StartNew();
-            await Pump(pair, () => em.System<SpaceChunkSystem>().SleepingRegions == grids && em.Count<MetaDataComponent>() == 1, 4000);
+            await Pump(pair, () => em.System<SpaceChunkSystem>().SleepingRegions == grids && em.Count<MetaDataComponent>() == 1, 4000, pollTicks);
             saving.Stop();
             object cold = null;
             await pair.Server.WaitAssertion(() => cold = Memory("cold"));
             var loading = Stopwatch.StartNew();
             await pair.Server.WaitAssertion(() => pair.Server.ResolveDependency<IConfigurationManager>().SetCVar(SpaceChunkCVars.Enabled, false));
             await Pump(pair, () => em.System<SpaceChunkSystem>().SleepingRegions == 0 && em.Count<MapGridComponent>() == grids && em.Count<MapComponent>() == 1 &&
-                ((Queue<EntityUid>)typeof(SpaceChunkSystem).GetField("_wake", Private)!.GetValue(em.System<SpaceChunkSystem>())!).Count == 0, 4000);
+                ((Queue<EntityUid>)typeof(SpaceChunkSystem).GetField("_wake", Private)!.GetValue(em.System<SpaceChunkSystem>())!).Count == 0, 4000, pollTicks);
             // The real idle interval is 120 seconds. Let restored physics finish
             // its first frames before this fixture artificially expires that
             // interval again; a changed snapshot correctly stays resident.
@@ -948,8 +1342,11 @@ public sealed class SpaceChunkPersistenceTests : RobustIntegrationTest
             });
             cycles.Add(new { cycle = cycle + 1, saveMs = saving.Elapsed.TotalMilliseconds, restoreMs = loading.Elapsed.TotalMilliseconds, cold, restored });
         }
+        object final = null;
+        if (natural)
+            await pair.Server.WaitAssertion(() => final = Memory("final-diagnostic"));
         var result = new { grids, itemsPerGrid = items, connectedClients = 0, expectedEntities = expected,
-            mode = "native integration server, diagnostic GC outside timing", resident, cycles };
+            mode = "native integration server, diagnostic GC outside timing", natural, pollTicks, resident, cycles, final };
         var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true });
         TestContext.Out.WriteLine(json);
         var output = Environment.GetEnvironmentVariable("DEEPLAGOON_CHUNK_BENCH_OUTPUT");

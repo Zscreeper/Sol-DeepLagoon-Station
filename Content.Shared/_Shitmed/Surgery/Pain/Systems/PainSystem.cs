@@ -67,6 +67,7 @@ public sealed partial class PainSystem : EntitySystem
         _screamChance = _cfg.GetCVar(SurgeryCVars.PainScreamChance);
 
         InitAffliction();
+        Subs.CVar(_cfg, SurgeryCVars.DeepLagoonPainEnabled, _ => RefreshPainMode());
     }
 
     public override void Update(float frameTime)
@@ -275,6 +276,7 @@ public sealed partial class PainSystem : EntitySystem
         // If decay duration has passed, set pain to 0 and remove decay component
         if (elapsed >= decay.DecayDuration)
         {
+            nerveSystem.UnmitigatedPain = FixedPoint2.Zero;
             // Orion-Edit-Start
             if (nerveSystem.Pain != FixedPoint2.Zero)
             {
@@ -293,15 +295,19 @@ public sealed partial class PainSystem : EntitySystem
         var currentPain = decay.InitialPain * (1 - progress);
 
         // Only update if pain would decrease and change is significant
-        if (currentPain < nerveSystem.Pain)
+        var previousPain = _cfg.GetCVar(SurgeryCVars.DeepLagoonPainEnabled)
+            ? nerveSystem.UnmitigatedPain : nerveSystem.Pain;
+        if (currentPain < previousPain)
         {
             // Orion-Edit-Start
-            var difference = nerveSystem.Pain - currentPain;
+            var difference = previousPain - currentPain;
             if (difference <= FixedPoint2.New(0.01))
                 return;
             // Orion-Edit-End
 
-            nerveSystem.Pain = currentPain;
+            nerveSystem.UnmitigatedPain = currentPain;
+            nerveSystem.PainReliefMultiplier = GetNervePainMultiplier(uid);
+            nerveSystem.Pain = currentPain * nerveSystem.PainReliefMultiplier;
             Dirty(uid, nerveSystem);
             UpdatePainConsciousness(uid, nerveSystem);
         }

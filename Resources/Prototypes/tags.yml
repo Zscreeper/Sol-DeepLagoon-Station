@@ -162,6 +162,9 @@
   id: BotanyHoe
 
 - type: Tag
+  id: BotanyScythe
+
+- type: Tag
   id: BotanyShovel
 
 - type: Tag
@@ -566,6 +569,9 @@
   id: Folder
 
 - type: Tag
+  id: FoodBowlBig
+
+- type: Tag
   id: FoodSnack
 
 - type: Tag
@@ -630,6 +636,9 @@
 
 - type: Tag
   id: HudMedical
+
+- type: Tag
+  id: HudMedicalSecurity
 
 - type: Tag
   id: HudSecurity

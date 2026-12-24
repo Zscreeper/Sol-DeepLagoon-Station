@@ -1,0 +1,186 @@
+/* One WebView, with trusted app windows above a static wallpaper. */
+#desktop {
+  --accent: #61e2d4; --border: #34566a; --muted: #9ab9c8;
+  position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) 42px;
+  background: #061829; color: #e7f2f8; isolation: isolate;
+}
+#desktop > :is(#gallery-content, #gallery-footer, #stream) { display: none }
+#workspace { position: relative; overflow: hidden; isolation: isolate; background: #08203b }
+#lagoon-wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; pointer-events: none; z-index: -1 }
+#wordmark {
+  pointer-events: none; position: absolute; bottom: 5%; right: 4%; font-size: clamp(20px, 3.2vw, 36px);
+  letter-spacing: -.05em; font-weight: 600; color: #f0ffffec; text-shadow: 0 2px 6px #04122694;
+}
+#wordmark b { font-weight: 350; color: #71ecdf }
+#shortcuts {
+  position: absolute; inset: 10px auto 8px 10px; display: grid; grid-template-rows: repeat(6, minmax(0, 88px));
+  grid-auto-flow: column; gap: 2px; align-content: start; width: max-content;
+}
+#desktop :is(.os-shortcut, #home, .os-task, #indicators, #network-signal, .os-control) {
+  border: 1px solid transparent; background: transparent; padding: 0; border-radius: 6px; gap: 7px;
+  font-size: 12px; font-weight: 500; filter: none; min-width: 0;
+}
+#desktop :is(.os-shortcut, #home, .os-task, #indicators, #network-signal, .os-control):hover, #desktop #home[aria-expanded=true] {
+  background: #95d7fc1a; border-color: #b7e5ff26;
+}
+#desktop #shortcuts .os-shortcut {
+  width: 96px; height: 100%; gap: 5px; flex-direction: column; color: #f2faff; text-shadow: 0 1px 3px #001627, 0 1px 5px #051c32;
+}
+.os-icon {
+  display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px;
+  color: white; box-shadow: inset 0 1px 1px #ffffff57, inset 0 -2px 5px #001a4630, 0 3px 6px #0003;
+}
+.os-icon.gallery { background: linear-gradient(150deg,#62def2,#288ad6 52%,#3656b7) }
+.os-icon.camera { background: linear-gradient(145deg,#a49bff,#6259d8 56%,#4846b2) }
+.os-icon.notes { background: linear-gradient(140deg,#ffd574,#e99130 66%,#c16b2e) }
+.os-icon.calculator { background: linear-gradient(150deg,#49e1bc,#0aa597 52%,#00777b) }
+.os-icon.system { background: linear-gradient(155deg,#8bafcc,#537490 55%,#37546f) }
+.os-icon.browser { background: linear-gradient(150deg,#50e5d7,#078a9d 54%,#2157a2) }
+#desktop .os-icon svg { width: 75%; height: 75%; stroke-width: 1.9 }
+#dlchat-notices:not([hidden]) {
+  display: flex; align-items: center; gap: 4px; padding: 3px 6px; min-height: 28px;
+  color: #b7eeff; border: 1px solid #377a98; border-radius: 6px; background: #144568;
+}
+#dlchat-notices svg { width: 16px; height: 16px }
+#desktop #dlchat-preview:not([hidden]) {
+  position: absolute; z-index: 20; bottom: 52px; right: 12px; text-align: left;
+  width: min(292px, 85%); display: grid; gap: 4px; padding: 12px 16px;
+  background: #102e46; border: 1px solid #396282; border-left: 3px solid #66d0ff;
+  color: #e8f4ff; border-radius: 10px; box-shadow: 0 6px 24px #00112188; white-space: normal;
+}
+#desktop #dlchat-preview:hover { background: #183e5c }
+#dlchat-preview strong { color: #8bdcff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#dlchat-preview span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+#panel {
+  /* Leave the native resize grip clear of the clock and device indicators. */
+  position: relative; display: flex; align-items: center; padding: 4px 36px 4px 10px; gap: 9px;
+  border-top: 1px solid #47718c70; background: #081625; font-variant-numeric: tabular-nums;
+}
+#desktop #home { color: var(--accent); height: 33px; width: 39px; flex: none }
+#home svg { width: 27px; height: 27px; stroke-width: 2.2 }
+#tasks { flex: 1; min-width: 0; display: flex; gap: 3px; border-left: 1px solid #284151; padding-left: 9px; height: 30px }
+#desktop .os-task { position: relative; padding: 0 8px; max-width: 142px; height: 31px; min-width: 31px }
+#desktop .os-task.front { background: #27465c }
+.os-task::after { content: ''; position: absolute; bottom: 0; width: 12px; height: 2px; background: #7196a9; border-radius: 2px }
+.os-task.front::after { width: 52%; background: var(--accent) }
+.os-label { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.os-task .os-icon, .os-title .os-icon { width: 20px; height: 20px; border-radius: 5px; box-shadow: none }
+#desktop #indicators { padding: 4px 6px; white-space: nowrap; flex: none; font-size: 12px; color: #b4cfdf }
+#indicators svg { width: 16px; height: 16px }
+#desktop #network-signal { flex: none; display: grid; place-items: center; padding: 5px 7px; color: #b4cfdf }
+#network-signal svg { width: 16px; height: 16px }
+#desktop #network-signal[data-online=true] { color: var(--accent) }
+#desktop #network-signal[data-enabled=false] { color: #82909c }
+#network-signal[data-online=true] .signal-slash { display: none }
+#network-signal .signal-slash { stroke: #ff947c }
+#network-signal[data-enabled=false] .signal-slash { stroke: currentColor }
+.os-network-actions { display: flex; flex-wrap: wrap; gap: 8px }
+#supply { color: var(--accent); border-left: 1px solid #416377; padding-left: 9px; margin-left: 4px }
+#supply.warn { color: #ff947c }
+#station-time { font: 13px Consolas, monospace; color: #e1f3fc; letter-spacing: .01em }
+#launcher {
+  position: absolute; left: 9px; bottom: 49px; width: 226px; border-radius: 10px; padding: 9px;
+  border: 1px solid var(--border); background: #102333; box-shadow: 0 10px 24px #020b19a3;
+}
+#launcher strong { display: block; padding: 7px 10px 12px; color: var(--accent) }
+#desktop #launcher .os-shortcut { padding: 6px 10px; gap: 12px; width: 100%; justify-content: start; font-size: 14px }
+#launcher .os-icon { width: 27px; height: 27px; border-radius: 6px }
+.os-window {
+  display: flex; flex-direction: column; position: absolute; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 10px; background: #101e2b;
+  box-shadow: 0 8px 18px #020b193d; outline: 1px solid #08172350;
+}
+.os-window.front { box-shadow: 0 14px 36px #0108177d; border-color: #57879d }
+.os-window.maximized { inset: 0 !important; height: 100% !important; width: 100% !important; border: 0; border-radius: 0 }
+.os-title {
+  display: flex; gap: 3px; flex: none; align-items: center; height: 36px; padding: 0 5px 0 10px;
+  color: #a4c0d0; background: #172a39; border-bottom: 1px solid #314b5d; cursor: grab; touch-action: none;
+}
+.front .os-title { color: #f5fcff; background: #1d384b }
+.os-title strong { font-size: 13px; font-weight: 600; margin-left: 5px }
+.os-title:active { cursor: grabbing }
+.maximized .os-title { cursor: default }
+#desktop .os-control { width: 32px; height: 26px; font: 18px/1 'Segoe UI', sans-serif }
+#desktop .os-close:hover { background: #ae4052; color: white }
+.os-content { flex: 1; min-height: 0; min-width: 0; overflow: hidden; scrollbar-color: #405461 #131e27; scrollbar-width: thin }
+[data-app=gallery] .os-content { display: flex; flex-direction: column; container-type: inline-size }
+#desktop #gallery-content { grid-template-columns: minmax(0,1fr) clamp(186px, 29%, 288px) }
+#gallery-footer { min-height: 32px; padding: 6px 12px }
+#notice { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+#count { flex: none }
+@container (max-width: 660px) {
+  #desktop #gallery-content section { gap: 6px; padding: 7px }
+  #desktop #buttons { gap: 5px }
+  #desktop #buttons button { padding: 6px 8px }
+  #desktop #info { display: none }
+}
+[data-app=system] .os-content, [data-app=camera] .os-content { padding: 16px 21px; overflow-y: auto }
+.os-content h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.025em }
+.os-muted { font-size: 13px; color: var(--muted); line-height: 1.45; margin: 10px 0 }
+.os-property { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #263d4f; font-size: 13px; color: var(--muted) }
+.os-property b { color: #e0f3ff; font-weight: 500 }
+.os-content #stream { padding: 13px 0 0; margin-top: 16px }
+.os-content #stream summary { cursor: pointer }
+.os-content #stream-form input { padding: 8px; background: #091722 }
+.os-content .os-import { font-size: 13px; padding: 7px 12px }
+[data-app=camera] .os-content h2 { display: none }
+[data-app=camera] #camera-hint { margin-top: 0 }
+[data-app=calculator] .os-content { display: flex; flex-direction: column; padding: 10px; gap: 5px }
+.os-expression, .os-result { display: block; width: 100%; padding: 0 6px; text-align: right; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums }
+.os-expression { font-size: 13px; color: var(--muted); min-height: 18px }
+.os-result { font-size: 28px; min-height: 38px; user-select: text }
+.os-result.long { font-size: 19px }
+.os-keys { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr); gap: 5px }
+.os-keys button { font-size: 17px; font-weight: 500; padding: 0; border: 0; background: #20394c }
+.os-keys .operator { background: #1b4956; color: #87eee0 }
+.os-keys .equal { background: var(--accent); color: #032f33; font-weight: 700 }
+@media (max-width: 880px) {
+  .os-label { display: none }
+  #desktop .os-task { padding: 0 5px }
+}
+@media (max-height: 465px) {
+  #shortcuts { grid-template-rows: repeat(3, minmax(0, 88px)) }
+  .os-icon { height: 34px; width: 34px; border-radius: 8px }
+  #desktop #shortcuts .os-shortcut { gap: 3px }
+}
+@media (max-width: 580px) {
+  #disk, #indicators > svg { display: none }
+  #panel { padding-left: 5px; gap: 4px }
+}
+
+.os-widgets {
+  position: absolute;
+  top: .8rem;
+  right: .8rem;
+  display: grid;
+  gap: .55rem;
+  width: min(13.5rem, 42%);
+  max-height: calc(100% - 1.6rem);
+  overflow: auto;
+  z-index: 0;
+}
+.os-widget {
+  color: #eaf5fb;
+  background: #122831ed;
+  border: 1px solid #47707f;
+  border-radius: .6rem;
+  padding: .5rem;
+}
+.os-widget h3 { margin: 0 0 .35rem; font-size: .85rem; }
+.os-widget-content p { display: flex; justify-content: space-between; margin: .25rem 0; }
+.os-widget-content img { display: block; max-width: 100%; max-height: 7rem; margin: auto; }
+.os-widget-content small { display: block; overflow-wrap: anywhere; }
+.os-widget-content button { display: block; width: 100%; margin-top: .2rem; text-align: left; }
+.os-widget-settings { overflow: auto; display: grid; align-content: start; gap: .35rem; padding: .75rem; }
+.os-widget-settings label { display: flex; justify-content: space-between; gap: .45rem; align-items: center; }
+.os-widget-settings h3 { margin: .2rem 0; }
+.os-widget-option { display: flex; align-items: center; gap: .45rem; }
+.os-widget-option label { flex: 1; }
+.os-icon.drive { background: linear-gradient(145deg,#5faef3,#326cb0 55%,#224274) }
+.os-icon.widgets { background: linear-gradient(145deg,#50cfaf,#26917c 55%,#14625a) }
+.os-icon.workshop { background: linear-gradient(145deg,#eacb72,#b1833d 55%,#775633) }
+
+.os-widget-list { display: grid; gap: .35rem; }
+.os-widget-content button { overflow-wrap: anywhere; }

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Реконструкция событий · Deep Lagoon</title>
+  <link rel="stylesheet" href="viewer.css">
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">≈</span>Deep Lagoon</div>
+    <span class="badge">Реконструкция</span>
+    <span id="round"></span>
+    <button id="leave" hidden>Закрыть</button>
+  </header>
+  <main>
+    <section id="gate">
+      <div class="slate">
+        <p class="eyebrow">Доступ по ссылке</p>
+        <h1>Фрагмент раунда</h1>
+        <p id="message" role="status">Проверяем ссылку…</p>
+        <button id="login" class="primary" hidden>Войти через Discord</button>
+        <noscript>Для просмотра включите JavaScript.</noscript>
+      </div>
+    </section>
+    <section id="review" hidden>
+      <article>
+        <div class="topline">
+          <h1 id="clock"></h1><span class="badge" id="location"></span>
+          <div class="tools">
+            <button id="out" aria-label="Отдалить">−</button>
+            <button id="home">Весь кадр</button>
+            <button id="in" aria-label="Приблизить">+</button>
+          </div>
+        </div>
+        <div id="field">
+          <canvas id="scene" aria-label="Карта записанного фрагмента. Объект можно выбрать в списке справа."></canvas>
+          <div id="legend">
+            <span class="person">● Игрок</span><span class="item">◆ Предмет</span>
+            <span class="aim">┄ Прицел</span><span class="hit">✦ Контакт</span><span class="beam">━ Луч</span>
+          </div>
+        </div>
+        <div class="timeline">
+          <input id="seek" type="range" min="0" max="0" value="0" aria-label="Кадр записи">
+          <div class="controls">
+            <button id="prev" aria-label="Предыдущий кадр">‹</button>
+            <button id="play" class="primary">Смотреть</button>
+            <button id="next" aria-label="Следующий кадр">›</button>
+            <span id="elapsed"></span>
+            <select id="rate" aria-label="Скорость воспроизведения">
+              <option value="0.5">0,5×</option><option selected value="1">1×</option>
+              <option value="2">2×</option><option value="4">4×</option>
+            </select>
+          </div>
+        </div>
+      </article>
+      <aside>
+        <section>
+          <h2>Объекты в кадре</h2>
+          <select id="objects" aria-label="Объект на карте"></select>
+          <p id="info"></p>
+          <ul id="inventory" aria-label="Инвентарь"></ul>
+        </section>
+        <section class="log">
+          <h2>События <span id="total"></span></h2>
+          <label><input id="only" type="checkbox"> Только выбранный объект</label>
+          <div id="events"></div>
+        </section>
+      </aside>
+      <footer>
+        <span>Время по Москве · Кадры с шагом в секунду · Стрелки показывают направление полёта</span>
+        <span id="remaining"></span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

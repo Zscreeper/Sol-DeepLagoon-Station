@@ -13,6 +13,9 @@ using Content.Server.Actions;
 using Content.Server.Power.Components;
 using Content.Shared._DeepLagoon.Bitrunning;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Ghost.Roles.Components;
@@ -22,6 +25,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Research.Components;
+using Content.Shared.Stunnable;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -211,10 +215,17 @@ public sealed class BitrunRunTests
             Assert.That(MainCaches(), Is.Empty);
 
             var exit = InDomain<BitrunExitComponent>(entities, map).First();
+            var bodyDamage = entities.GetComponent<DamageableComponent>(body);
+            var existingDamage = bodyDamage.TotalDamage;
+            entities.System<DamageableSystem>().TryChangeDamage(avatar,
+                new DamageSpecifier { DamageDict = { ["Piercing"] = 10 } }, true);
+            Assert.That(entities.GetComponent<BitrunAvatarComponent>(avatar).TookDamage, Is.True);
+            Assert.That(bodyDamage.TotalDamage, Is.EqualTo(existingDamage));
             entities.System<SharedTransformSystem>().SetCoordinates(avatar, entities.GetComponent<TransformComponent>(exit).Coordinates);
             entities.EventBus.RaiseLocalEvent(exit, new InteractHandEvent(avatar, exit));
             Assert.That(session.AttachedEntity, Is.EqualTo(body));
             Assert.That(entities.HasComponent<BitrunBodyComponent>(body), Is.False);
+            Assert.That(bodyDamage.TotalDamage, Is.EqualTo(existingDamage));
             Send(console, BitrunUiAction.Start, "beach_bar");
             Assert.That(SessionFor(entities, console, body).Waiting, Is.True);
             Assert.That(SessionFor(entities, console, body).Id, Is.Not.EqualTo(matchId));
@@ -480,6 +491,7 @@ public sealed class BitrunRunTests
         });
 
         await BitrunTestWait.Avatar(pair, players[0], bodies[0]);
+        var bluntBeforeDeath = FixedPoint2.Zero;
         await pair.Server.WaitAssertion(() =>
         {
             avatar = players[0].AttachedEntity!.Value;
@@ -499,6 +511,7 @@ public sealed class BitrunRunTests
                 Assert.That(entities.GetComponent<BitrunAvatarComponent>(defender).Side, Is.EqualTo(BitrunSide.Defenders));
                 Assert.That(entities.GetComponent<TransformComponent>(defender).MapUid, Is.EqualTo(domainMap));
             }
+            bluntBeforeDeath = entities.GetComponent<DamageableComponent>(bodies[0]).Damage.DamageDict["Blunt"];
             entities.System<MobStateSystem>().ChangeMobState(avatar, MobState.Dead);
         });
 
@@ -506,6 +519,9 @@ public sealed class BitrunRunTests
         await pair.Server.WaitAssertion(() =>
         {
             Assert.That(players[0].AttachedEntity, Is.EqualTo(bodies[0]));
+            Assert.That(entities.HasComponent<StunnedComponent>(bodies[0]), Is.True);
+            Assert.That(entities.GetComponent<DamageableComponent>(bodies[0]).Damage.DamageDict["Blunt"],
+                Is.GreaterThan(bluntBeforeDeath));
             var bitrun = entities.System<BitrunSystem>();
             Assert.That(bitrun.GetPersonalResearchPoints(players[0].UserId), Is.Zero);
             Assert.That(bitrun.GetPersonalResearchPoints(players[1].UserId), Is.EqualTo(37_500));

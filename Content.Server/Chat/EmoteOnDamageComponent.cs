@@ -3,6 +3,8 @@ namespace Content.Server.Chat;
 
 using Content.Server.Chat.Systems;
 using Content.Shared.Chat.Prototypes;
+using Content.Shared.Damage.Prototypes;
+using Content.Shared.FixedPoint;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 /// <summary>
@@ -18,11 +20,29 @@ public sealed partial class EmoteOnDamageComponent : Component
     public float EmoteChance = 0.5f;
 
     /// <summary>
+    /// Minimum damage in a single event, after resistances and excluding healing.
+    /// </summary>
+    [DataField]
+    public FixedPoint2 MinimumDamage;
+
+    /// <summary>
+    /// Damage types that do not count towards the threshold.
+    /// </summary>
+    [DataField]
+    public HashSet<ProtoId<DamageTypePrototype>>? IgnoredDamageTypes;
+
+    /// <summary>
     /// A set of emotes that will be randomly picked from.
     /// <see cref="EmotePrototype"/>
     /// </summary>
     [DataField("emotes"), ViewVariables(VVAccess.ReadWrite)]
     public HashSet<ProtoId<EmotePrototype>> Emotes = new();
+
+    /// <summary>
+    /// Optional involuntary vocal emote when the entity enters critical condition.
+    /// </summary>
+    [DataField]
+    public ProtoId<EmotePrototype>? CriticalEmote;
 
     /// <summary>
     /// Also send the emote in chat.

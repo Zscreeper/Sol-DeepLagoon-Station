@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/lewd_items/armbinder.dmi (state 'armbinder_black'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | worn: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/clothing/lewd_clothing/armbinder_worn.dmi (state 'armbinder_black'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inhand-left: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/inhands/lewd_items/armbinder_lefthand.dmi (state 'armbinder_black'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inhand-right: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/inhands/lewd_items/armbinder_righthand.dmi (state 'armbinder_black'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | classic: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/lewd_items/armbinder.dmi (state 'armbinder'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | classic-worn: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/clothing/lewd_clothing/armbinder_worn.dmi (state 'armbinder'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | classic-inhand-left: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/inhands/lewd_items/armbinder_lefthand.dmi (state 'armbinder'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | classic-inhand-right: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/mob/inhands/lewd_items/armbinder_righthand.dmi (state 'armbinder'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "worn",
+      "directions": 4
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "classic"
+    },
+    {
+      "name": "classic-worn",
+      "directions": 4
+    },
+    {
+      "name": "classic-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "classic-inhand-right",
+      "directions": 4
+    }
+  ]
+}

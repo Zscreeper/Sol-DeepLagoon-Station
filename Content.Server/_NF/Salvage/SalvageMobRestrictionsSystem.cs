@@ -57,10 +57,11 @@ public sealed partial class SalvageMobRestrictionsSystem : EntitySystem
 
     private void OnRemoveGrid(EntityUid uid, SalvageMobRestrictionsGridComponent component, ComponentRemove args)
     {
-        foreach (EntityUid target in component.MobsToKill)
+        // Removing a mob also unregisters it from this list.
+        foreach (EntityUid target in component.MobsToKill.ToArray())
         {
             // Don't destroy yourself, don't destroy things being destroyed.
-            if (uid == target || MetaData(target).EntityLifeStage >= EntityLifeStage.Terminating)
+            if (uid == target || Terminating(target))
                 continue;
 
             // Mono - fix

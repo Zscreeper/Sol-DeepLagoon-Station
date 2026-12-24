@@ -63,7 +63,9 @@ namespace Content.Client.Cargo.UI
 
                 foreach (var cargoPrototype in _protoManager.EnumeratePrototypes<CargoProductPrototype>())
                 {
-                    if (!allowedGroups?.Contains(cargoPrototype.Group) ?? false)
+                    if (cargoPrototype.Group == CargoProductPrototype.ReservedGroup
+                        ? !Prices.ContainsKey(cargoPrototype.ID)
+                        : allowedGroups?.Contains(cargoPrototype.Group) == false)
                         continue;
 
                     yield return cargoPrototype;

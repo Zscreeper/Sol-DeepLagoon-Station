@@ -41,6 +41,7 @@
     TSFMCIndustry:
       stationProto: StandardFrontierOutpost
       gridComponents:
+      - type: LagoonNetworkStation
       - type: VesselInfo
         description: "Колониальный корабль из системы Федерации, направленный в Радиус Колосса для промышленной экспансии. Дом гражданских ТСФ."
       components:

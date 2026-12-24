@@ -1,0 +1,9 @@
+- type: cargoProduct
+  id: DLLagoonNetworkBeaconPurchase
+  icon:
+    sprite: _DeepLagoon/Objects/Devices/lagoon_network_beacon.rsi
+    state: relay_off
+  product: DLLagoonNetworkBeaconFlatpack
+  cost: 150000
+  category: cargoproduct-category-name-shuttle
+  group: market

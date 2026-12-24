@@ -15,6 +15,12 @@
     tags:
     - Write
     - Pen
+  - type: TattooMachine
+    washable: true
+  - type: UserInterface
+    interfaces:
+      enum.TattooMachineUiKey.Key:
+        type: TattooMachineBoundUserInterface
   - type: PhysicalComposition
     materialComposition:
       Steel: 25

@@ -202,10 +202,33 @@ public sealed class DiscordBoostLoadoutTests
                         entities.DeleteEntity(dummy);
                     }
                 }
+                const string video = "DLLoadoutVideoCamera";
+                const string broadcast = "DLLoadoutBroadcastCamera";
+                const string tripod = "DLLoadoutCameraTripod";
+                const string laptop = "DLLoadoutLagoonLaptop";
+                var equipment = systems.GetEntitySystem<PersonalLoadoutEquipSystem>();
+                // A forged profile may attempt both cameras or duplicate standalone items.
+                var cameraRole = new RoleLoadout(PersonalLoadoutSystem.Role);
+                cameraRole.SelectedLoadouts["DLLoadoutCamera"] =
+                    [new Loadout { Prototype = video }, new Loadout { Prototype = broadcast }];
+                cameraRole.SelectedLoadouts["DLLoadoutCameraTripod"] =
+                    [new Loadout { Prototype = tripod }, new Loadout { Prototype = tripod }];
+                cameraRole.SelectedLoadouts[laptop] =
+                    [new Loadout { Prototype = laptop }, new Loadout { Prototype = laptop }];
+                var cameraProfile = profile.WithLoadout(cameraRole);
                 foreach (var tier in new[] { 3, 2, 1, 0 })
                 {
                     store.SetSupporter(discord, false, tier, colors);
                     CheckMarkingGlow(tier > 0);
+                    foreach (var (item, required) in new[] { (video, 1), (broadcast, 2), (tripod, 2), (laptop, 2) })
+                    {
+                        var configured = prototypes.Index<LoadoutPrototype>(item);
+                        Assert.That(configured.PersonalCost, Is.Zero);
+                        Assert.That(loadouts.CanUse(configured, profile, "Passenger", session, out _), Is.EqualTo(tier >= required));
+                    }
+                    var permitted = equipment.UsableSelections(cameraProfile, "Passenger", session)
+                        .Select(choice => choice.Prototype.ID).Where(id => id == video || id == broadcast || id == tripod || id == laptop);
+                    Assert.That(permitted, Is.EquivalentTo(tier >= 2 ? new[] { video, tripod, laptop } : tier == 1 ? new[] { video } : Array.Empty<string>()));
                     Assert.That(loadouts.GetPoints(session), Is.EqualTo(loadouts.Points + (tier > 0 ? 3 * (tier + 1) : 0)));
                     var headshots = systems.GetEntitySystem<Content.Server._DeepLagoon.CharacterInfo.HeadshotSystem>();
                     var extended = (bool)headshots.GetType().GetMethod("Extended", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(headshots, new object[] { session })!;
@@ -315,6 +338,14 @@ public sealed class DiscordBoostLoadoutTests
                 var ui = pair.Client.ResolveDependency<IUserInterfaceManager>();
                 var lobby = ui.GetUIController<Content.Client.Lobby.LobbyUIController>();
                 lobby.OpenCharacterEditor();
+                var catalogue = pair.Client.EntMan.System<PersonalLoadoutSystem>();
+                var local = pair.Client.ResolveDependency<Robust.Client.Player.IPlayerManager>().LocalSession;
+                var profile = HumanoidCharacterProfile.DefaultWithSpecies();
+                var laptop = catalogue.Catalogue(profile, "Passenger", local).Single(p => p.ID == "DLLoadoutLagoonLaptop");
+                Assert.That(laptop.PersonalCategory, Is.EqualTo("Items"));
+                Assert.That(laptop.DummyEntity?.Id, Is.EqualTo("DLLagoonLaptop"));
+                Assert.That(laptop.PersonalItems.Single().Id, Is.EqualTo("DLLagoonLaptop"));
+                Assert.That(catalogue.CanUse(laptop, profile, "Passenger", local, out _), Is.EqualTo(productTier >= 3));
                 var editor = (Content.Client.Lobby.UI.HumanoidProfileEditor)typeof(Content.Client.Lobby.LobbyUIController)
                     .GetField("_profileEditor", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lobby)!;
                 editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Synth"), editor.CharacterSlot);

@@ -9,6 +9,7 @@ using Content.Server._Mono.Worldgen.Components; // Frontier
 using Robust.Shared.Map; // Frontier
 using Content.Server._NF.Salvage; // Frontier
 using Content.Server._DeepLagoon.Performance;
+using Content.Server._DeepLagoon.Cleanup;
 using EntityPosition = (Robust.Shared.GameObjects.EntityUid Entity, Robust.Shared.Map.EntityCoordinates Coordinates);
 using Content.Server.StationEvents.Events; // Frontier
 
@@ -65,7 +66,7 @@ public sealed partial class LocalityLoaderSystem : BaseWorldSystem
             {
                 _localityBuckets.Remove(uid);
 
-                RaiseLocalEvent(uid, new LocalStructureLoadedEvent());
+                PopulateLocalStructure(uid);
                 RemCompDeferred<LocalityLoaderComponent>(uid);
                 continue;
             }
@@ -121,8 +122,7 @@ public sealed partial class LocalityLoaderSystem : BaseWorldSystem
 
                         _localityBuckets.Remove(uid);
 
-                        RaiseLocalEvent(
-                            uid, new LocalStructureLoadedEvent());
+                        PopulateLocalStructure(uid);
 
                         RemCompDeferred<LocalityLoaderComponent>(uid);
 
@@ -132,6 +132,25 @@ public sealed partial class LocalityLoaderSystem : BaseWorldSystem
                 }
             }
         }
+    }
+
+    private void PopulateLocalStructure(EntityUid uid)
+    {
+        if (!TryComp<WorldDebrisCleanupComponent>(uid, out var state))
+        {
+            RaiseLocalEvent(uid, new LocalStructureLoadedEvent());
+            return;
+        }
+
+        // A saved, previously populated encounter retains both its cargo and
+        // its provenance. A cold *unvisited* hull still gets its first population.
+        if (state.Populated || state.Fragment) return;
+        var previous = new HashSet<EntityUid>();
+        var children = Transform(uid).ChildEnumerator;
+        while (children.MoveNext(out var child)) previous.Add(child);
+        RaiseLocalEvent(uid, new LocalStructureLoadedEvent());
+        if (!TerminatingOrDeleted(uid))
+            EntityManager.System<WorldDebrisCleanupSystem>().RegisterGenerated(uid, previous);
     }
 
     private void OnLocalityStartup(

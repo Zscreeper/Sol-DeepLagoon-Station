@@ -5,18 +5,12 @@
     "y": 32
   },
   "license": "CC-BY-SA-3.0",
-  "copyright": "WhiteMoon / SPLURT / Bubber / Skyrat / tgstation contributors. Converted DMI to RSI; states renamed. Sources: https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_eyes.dmi (state hypnogoggles_pink); https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_eyes.dmi (state hypnogoggles_pink)",
+  "copyright": "WhiteMoon / SPLURT / Bubber / Skyrat / tgstation contributors. Converted DMI to RSI; states renamed. Sources: CeladonSS13/Skyrat contributors, https://github.com/CeladonSS13/Skyrat/blob/920c047dacd157e07cf001c477c7f719dc7cf188/icons/map_icons/clothing/_clothing.dmi (state /obj/item/clothing/glasses/hypno); https://github.com/BlueMoon-Labs/WhiteMoon-Station/blob/634692776c7b38f998c12907bdbabe3aae46df65/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_clothing/lewd_eyes.dmi (state hypnogoggles_pink)",
   "states": [
     {
       "name": "icon",
       "delays": [
         [
-          0.1,
-          0.1,
-          0.1,
-          0.1,
-          0.1,
-          0.1,
           0.1,
           0.1
         ]

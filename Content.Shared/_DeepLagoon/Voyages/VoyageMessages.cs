@@ -2,7 +2,7 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._DeepLagoon.Voyages;
 
 [Serializable, NetSerializable]
-public enum VoyageAction : byte { Refresh, Hire, Dispatch, Patrol, QuotePurchase, Purchase, ClaimCargo, QuoteImportCart, QuoteDeliveryCart, ConfirmCart }
+public enum VoyageAction : byte { Refresh, Hire, Dispatch, Patrol, QuotePurchase, Purchase, ClaimCargo, QuoteImportCart, QuoteDeliveryCart, ConfirmCart, OpenContact, ReplyContact, DismissCrew }
 [Serializable, NetSerializable]
 public sealed class VoyageRequest : EntityEventArgs
 {
@@ -13,7 +13,19 @@ public sealed class VoyageRequest : EntityEventArgs
     public string Product = "", Search = "";
     public string Offer = "", Order = "", Destination = "";
     public bool Survey;
+    public VoyageReply Reply;
     public VoyageCartLine[] Cart = [];
+}
+[Serializable, NetSerializable]
+public sealed class VoyageContactResponse : EntityEventArgs
+{
+    public NetEntity Console;
+    public Guid Operation;
+    public VoyageOrderView Order = new("", "", "", "", 0, 0, "", "");
+    public int Reputation;
+    public double Chance;
+    public bool Tried, Accepted;
+    public string Message = "", Emotion = "calm", Error = "";
 }
 [Serializable, NetSerializable]
 public sealed record VoyageCartLine(string Sector, string Product, string Order, int Quantity = 1);
@@ -24,7 +36,8 @@ public sealed record VoyageCartRouteView(string Sector, string Name, string Mani
 public sealed record VoyageCartQuoteView(Guid Id, bool Imports, int HireCount, long HireCost, long PurchaseCost, long Reward,
     long GoodsValue, long EstimatedNet, VoyageCartRouteView[] Routes);
 [Serializable, NetSerializable]
-public sealed record VoyageOrderView(string Id, string Destination, string Name, string Prototype, int Quantity, int Reward, string Buyer, string Manifest);
+public sealed record VoyageOrderView(string Id, string Destination, string Name, string Prototype, int Quantity, int Reward, string Buyer, string Manifest,
+    string Description = "", string Summary = "", string Title = "", string Category = "", VoyageCustomerView? Customer = null);
 [Serializable, NetSerializable]
 public sealed record VoyageCrewView(Guid Id, string Offer, int Number, int Level = 1, int Experience = 0);
 [Serializable, NetSerializable]
@@ -46,6 +59,7 @@ public sealed class VoyageSnapshot : EntityEventArgs
     public Guid PlayerFlight;
     public double Risk;
     public Dictionary<string, double> Piracy = new();
+    public Dictionary<int, long> Frontier = new();
     public VoyageHireView[] HireOffers = [];
     public VoyageProductView[] Products = [];
     public VoyagePurchaseQuote? Quote;

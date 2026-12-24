@@ -37,6 +37,8 @@
     HeliosFortress:
       stationProto: RecordsFrontierOutpostCargo
       gridComponents:
+      - type: LagoonNetworkStation
+        gridOnly: true
       - type: VesselInfo
         description: "Здесь таится гнетущая имперская аура. Слава султану."
       - type: JamDeathrattles
@@ -97,6 +99,8 @@
     HeliosFortressHyperwar:
       stationProto: RecordsFrontierOutpostCargo
       gridComponents:
+      - type: LagoonNetworkStation
+        gridOnly: true
       - type: VesselInfo
         description: "Здесь таится гнетущая имперская аура. Слава султану."
       - type: Tag

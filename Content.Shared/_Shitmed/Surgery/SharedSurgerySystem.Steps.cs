@@ -17,6 +17,7 @@ using Content.Shared._Shitmed.Medical.Surgery.Effects.Step;
 using Content.Shared._Shitmed.Medical.Surgery.Steps;
 using Content.Shared._Shitmed.Medical.Surgery.Steps.Parts;
 using Content.Shared._Shitmed.Medical.Surgery.Tools;
+using Content.Shared._DeepLagoon.Medical;
 //using Content.Shared.Mood;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
@@ -281,9 +282,11 @@ public abstract partial class SharedSurgerySystem
             }
         }
 
-        // Bluespace surgical gloves bypass clothing only while equipped by the surgeon.
-        var ignoresClothing = _inventory.TryGetSlotEntity(args.User, "gloves", out var gloves)
-            && HasComp<SurgeryIgnoreClothingComponent>(gloves);
+        var ignoresClothing = (_inventory.TryGetSlotEntity(args.User, "gloves", out var gloves)
+                && HasComp<SurgeryIgnoreClothingComponent>(gloves))
+            || (HasComp<DeepLagoonAutodocComponent>(args.User)
+                && _itemSlotsSystem.TryGetSlot(args.User, DeepLagoonAutodocComponent.SurgicalAccessSlot, out var access)
+                && HasComp<SurgeryIgnoreClothingComponent>(access.Item));
 
         if (!ignoresClothing &&
             _inventory.TryGetContainerSlotEnumerator(args.Body, out var containerSlotEnumerator, args.TargetSlots))
@@ -358,25 +361,35 @@ public abstract partial class SharedSurgerySystem
 
     // The body and its parts can carry independent damage. Do not use only the part's
     // DamagePerGroup: the analyzer can show piercing damage on the body even when the part is healed.
-    private Content.Shared.FixedPoint.FixedPoint2 GetTendDamageTotal(EntityUid body, EntityUid part, string[] group)
+    private Content.Shared.FixedPoint.FixedPoint2 GetTendPartDamageTotal(EntityUid part, string[] group)
     {
-        var bodyDamage = GetTendDamageTotal(body, group);
-        var partDamage = GetTendDamageTotal(part, group);
-        var woundDamage = EntityManager.System<Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems.WoundSystem>()
-            .GetHealableIntegrityDamage(part, group);
-        return Content.Shared.FixedPoint.FixedPoint2.Max(bodyDamage,
-            Content.Shared.FixedPoint.FixedPoint2.Max(partDamage, woundDamage));
+        return EntityManager.System<Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems.WoundSystem>()
+            .GetTreatableTissueDamage(part, group);
     }
 
-    private Content.Shared.FixedPoint.FixedPoint2 GetTendDamageTotal(EntityUid uid, string[] group)
+    private Content.Shared.FixedPoint.FixedPoint2 GetLocalTendDamageTotal(EntityUid body, EntityUid part, string[] group)
     {
-        var total = Content.Shared.FixedPoint.FixedPoint2.Zero;
-        if (!TryComp<DamageableComponent>(uid, out var damageable))
+        var total = GetTendPartDamageTotal(part, group);
+        if (!TryComp<BodyPartComponent>(part, out var anatomy) || anatomy.PartType != BodyPartType.Torso
+            || !TryComp<DamageableComponent>(body, out var damageable))
             return total;
 
+        var wounds = EntityManager.System<Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems.WoundSystem>();
+        // The torso can also treat ordinary damage that has no matching local injury.
         foreach (var type in group)
-            if (damageable.Damage.DamageDict.TryGetValue(type, out var value) && value > 0)
-                total += value;
+            if (wounds.GetBodyTissueDamage(body, type) <= 0)
+                total += damageable.Damage.DamageDict.GetValueOrDefault(type);
+
+        return total;
+    }
+
+    private Content.Shared.FixedPoint.FixedPoint2 GetWholeBodyTendDamageTotal(EntityUid body, string[] group)
+    {
+        var total = Content.Shared.FixedPoint.FixedPoint2.Zero;
+        foreach (var (part, _) in _body.GetBodyChildren(body))
+            if (_dlNerveEffects.IsOrganicPart(part))
+                total = Content.Shared.FixedPoint.FixedPoint2.Max(total, GetLocalTendDamageTotal(body, part, group));
+
         return total;
     }
 
@@ -388,21 +401,35 @@ public abstract partial class SharedSurgerySystem
             "Both" => CombinedDamageTypes,
             _ => BurnDamageTypes,
         };
-        var total = GetTendDamageTotal(args.Body, args.Part, group);
+        if (ent.Comp.WholeBody && (!_dlSurgeryResearch.HasComplexAccess(args.Body)
+            || !TryComp<BodyPartComponent>(args.Part, out var site) || site.Body != args.Body
+            || site.PartType != BodyPartType.Torso || !_dlNerveEffects.IsOrganicPart(args.Part)))
+            return;
+
+        TendWounds(ent.Comp, args, args.Part, group, partOnly: false);
+        if (ent.Comp.WholeBody)
+            foreach (var (part, _) in _body.GetBodyChildren(args.Body))
+                if (part != args.Part && _dlNerveEffects.IsOrganicPart(part))
+                    TendWounds(ent.Comp, args, part, group, partOnly: true);
+    }
+
+    private void TendWounds(SurgeryTendWoundsEffectComponent effect, SurgeryStepEvent args, EntityUid part,
+        string[] group, bool partOnly)
+    {
+        var total = GetLocalTendDamageTotal(args.Body, part, group);
         if (total <= 0)
             return;
 
-        var bonus = ent.Comp.HealMultiplier * total;
-        if (_mobState.IsDead(args.Body))
-            bonus *= 0.2;
+        var bonus = effect.HealMultiplier * total;
 
         // Basic surgery heals one category; researched surgery heals both.
         var adjustedDamage = new DamageSpecifier();
         foreach (var type in group)
-            if (ent.Comp.Damage.DamageDict.TryGetValue(type, out var heal) && heal < 0)
+            if (effect.Damage.DamageDict.TryGetValue(type, out var heal) && heal < 0)
                 adjustedDamage.DamageDict[type] = heal - bonus;
 
-        var ev = new SurgeryStepDamageEvent(args.User, args.Body, args.Part, args.Surgery, adjustedDamage, 2.5f);
+        var ev = new SurgeryStepDamageEvent(args.User, args.Body, part, args.Surgery, adjustedDamage, 2.5f,
+            partOnly, RepairTissue: true);
         RaiseLocalEvent(args.Body, ref ev);
     }
 
@@ -414,7 +441,8 @@ public abstract partial class SharedSurgerySystem
             "Both" => CombinedDamageTypes,
             _ => BurnDamageTypes,
         };
-        args.Cancelled |= GetTendDamageTotal(args.Body, args.Part, group) > 0;
+        args.Cancelled |= (ent.Comp.WholeBody ? GetWholeBodyTendDamageTotal(args.Body, group)
+            : GetLocalTendDamageTotal(args.Body, args.Part, group)) > 0;
     }
 
     /*private void OnCutLarvaRootsStep(Entity<SurgeryCutLarvaRootsStepComponent> ent, ref SurgeryStepEvent args)
@@ -472,7 +500,7 @@ public abstract partial class SharedSurgerySystem
     {
         if (TryComp<CorticalBorerInfestedComponent>(args.Body, out var infested) &&
             infested.InfestationContainer.ContainedEntities.Count != 0)
-            _corticalBorer.TryEjectBorer(infested.Borer);
+            _corticalBorer.TryEjectBorer(infested.Borer, BorerExitReason.Surgery, args.User);
     }
 
     private void OnCorticalBorerRemovalCheck(Entity<SurgeryStepRemoveCorticalBorerComponent> ent, ref SurgeryStepCompleteCheckEvent args)
@@ -818,7 +846,7 @@ public abstract partial class SharedSurgerySystem
 
         var ev = new SurgeryDoAfterEvent(args.Surgery, args.Step);
         // TODO: Move 2 seconds to a field of SurgeryStepComponent
-        var duration = GetSurgeryDuration(step, user, body, speed);
+        var duration = GetSurgeryDuration(step, user, body, speed) * SurgeryDurationMultiplier(surgery.Comp);
 
         if (TryComp(user, out SurgerySpeedModifierComponent? surgerySpeedMod)
             && surgerySpeedMod is not null)
@@ -863,8 +891,10 @@ public abstract partial class SharedSurgerySystem
         if (TryComp(user, out SurgerySpeedModifierComponent? surgerySpeedMod))
             speed *= surgerySpeedMod.SpeedModifier;
 
-        return stepComp.Duration / speed;
+        return stepComp.Duration * 0.5f / speed;
     }
+
+    private static float SurgeryDurationMultiplier(SurgeryComponent surgery) => surgery.Complex ? 1.35f : 1.25f;
     private (Entity<SurgeryComponent> Surgery, int Step)? GetNextStep(EntityUid body, EntityUid part, Entity<SurgeryComponent?> surgery, List<EntityUid> requirements)
     {
         if (!Resolve(surgery, ref surgery.Comp))

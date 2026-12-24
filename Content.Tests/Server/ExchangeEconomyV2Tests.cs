@@ -28,7 +28,7 @@ public sealed class ExchangeEconomyV2Tests
     }
 
     [Test]
-    public void ASharedFactionProducesOneHundredPerMeasuredHourWithoutOfflineCatchup()
+    public void ASharedFactionProducesFiftyPerMeasuredHourWithoutOfflineCatchup()
     {
         var state = new CryptoProduction();
         state.Sample(200, 200, 0);
@@ -41,9 +41,9 @@ public sealed class ExchangeEconomyV2Tests
             Assert.That(state.Spend(count, 100), Is.True);
             total += count;
         }
-        Assert.That(total, Is.EqualTo(100));
-        Assert.That(state.Produced, Is.EqualTo(100));
-        Assert.That(state.Burned, Is.EqualTo(10000));
+        Assert.That(total, Is.EqualTo(50));
+        Assert.That(state.Produced, Is.EqualTo(50));
+        Assert.That(state.Burned, Is.EqualTo(5000));
         state.Sample(200, 200, 86400000);
         Assert.That(state.Available, Is.LessThan(1));
     }
@@ -53,9 +53,9 @@ public sealed class ExchangeEconomyV2Tests
     {
         var state = new CryptoProduction();
         for (var minute = 0; minute <= 90; minute++) state.Sample(400, 200, minute * 60000L);
-        Assert.That(state.HourlyRate, Is.EqualTo(400));
+        Assert.That(state.HourlyRate, Is.EqualTo(200));
         for (var minute = 91; minute <= 120; minute++) state.Sample(400, 200, minute * 60000L);
-        Assert.That(state.HourlyRate, Is.EqualTo(400));
+        Assert.That(state.HourlyRate, Is.EqualTo(200));
         var paused = new CryptoProduction();
         paused.Sample(400, 200, 0);
         paused.Sample(400, 200, 86400000);

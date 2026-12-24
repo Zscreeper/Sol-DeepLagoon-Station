@@ -1,4 +1,5 @@
 using Content.Shared.Interaction;
+using Content.Shared.DoAfter;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 
@@ -14,6 +15,12 @@ namespace Content.Shared.Climbing.Components
         ///     The range from which this entity can be climbed.
         /// </summary>
         [DataField] public float Range = SharedInteractionSystem.InteractionRange;
+
+        /// <summary>Use the table-specific rules when a player drags their own sprite.</summary>
+        [DataField] public bool IsTable;
+
+        /// <summary>Current self-climb, used by empty-hand interruption on the server.</summary>
+        public DoAfterId? TableAttempt;
 
         /// <summary>
         /// Can drag-drop / verb vaulting be done? Set to false if climbing is being handled manually.

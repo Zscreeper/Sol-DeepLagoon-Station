@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Popups;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Station.Systems;
@@ -25,6 +26,7 @@ namespace Content.Server.PsionicsRecords.Systems;
 /// </summary>
 public sealed partial class PsionicsRecordsConsoleSystem : SharedPsionicsRecordsConsoleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private PsionicsRecordsSystem _psionicsRecords = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -77,13 +79,22 @@ public sealed partial class PsionicsRecordsConsoleSystem : SharedPsionicsRecords
         if (msg.Status == PsionicsStatus.Registered != (msg.Reason != null) &&
             msg.Status == PsionicsStatus.Suspected != (msg.Reason != null) &&
             msg.Status == PsionicsStatus.Abusing != (msg.Reason != null))
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Пси-досье · требуется корректная причина");
             return;
+        }
 
         if (!CheckSelected(ent, msg.Actor, out var mob, out var key))
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Пси-досье · нет доступа или не выбрана запись");
             return;
+        }
 
         if (!_stationRecords.TryGetRecord<PsionicsRecord>(key.Value, out var record) || record.Status == msg.Status)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Пси-досье · запись отсутствует или статус совпадает");
             return;
+        }
 
         // validate the reason
         string? reason = null;
@@ -91,15 +102,21 @@ public sealed partial class PsionicsRecordsConsoleSystem : SharedPsionicsRecords
         {
             reason = msg.Reason.Trim();
             if (reason.Length < 1 || reason.Length > ent.Comp.MaxStringLength)
+            {
+                _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Пси-досье · неверная длина причины");
                 return;
+            }
         }
 
         var oldStatus = record.Status;
 
         // will probably never fail given the checks above
-        _psionicsRecords.TryChangeStatus(key.Value, msg.Status, msg.Reason);
+        var changed = _psionicsRecords.TryChangeStatus(key.Value, msg.Status, msg.Reason);
 
         var name = RecordName(key.Value);
+        if (_trace.Enabled)
+            _trace.Record(changed ? TraceKind.Document : TraceKind.Refusal, msg.Actor, ent.Owner,
+                detail: changed ? $"Пси-досье · {name} · {oldStatus} → {msg.Status} · {reason}" : "Пси-досье · статус не изменён");
         var officer = Loc.GetString("psionics-records-console-unknown-officer");
 
         var tryGetIdentityShortInfoEvent = new TryGetIdentityShortInfoEvent(null, mob.Value);

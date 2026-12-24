@@ -7,6 +7,8 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Examine;
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
+using Content.Shared.IdentityManagement.Components;
+using Content.Server.Nutrition.EntitySystems;
 using Content.Shared.Mood;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Forensics.Components;
@@ -42,20 +44,29 @@ public sealed partial class InteractionPanelArousalSystem
             || f.Part == "penis" && HasFeature(uid, "testicles")
             || f.Part == "vagina" && HasFeature(uid, "womb"))).Select(f => f.Part).Distinct().ToArray() : [];
 
-    private bool HasFeature(EntityUid uid, string part) =>
+    internal bool HasFeature(EntityUid uid, string part) =>
         TryComp<HumanoidAppearanceComponent>(uid, out var appearance) && appearance.BodyFeatures.Any(f => f.Part == part && f.Enabled);
 
-    public bool CanExposePart(EntityUid uid, string part)
+    public bool CanExposePart(EntityUid uid, string part, bool requireFeature = true, EntityUid? throughItem = null,
+        InteractionPanelCoverageSystem.Coverage? snapshot = null)
     {
         if (IsChastened(uid, part)) return false;
-        if (_coverage.IsCovered(uid, part)) return false;
+        if ((snapshot ?? _coverage.GetCoverage(uid, throughItem)).Covers(part)) return false;
         if (part == "synthetic") return ProducingParts(uid).Contains(part);
-        if (part != "mouth" && !HasFeature(uid, part)) return false;
+        if (part == "mouth")
+        {
+            if (EntityManager.System<FoodSystem>().IsMouthBlocked(uid)) return false;
+            var face = new SeeIdentityAttemptEvent();
+            RaiseLocalEvent(uid, face);
+            return (face.TotalCoverage & IdentityBlockerCoverage.MOUTH) == 0;
+        }
+        if (requireFeature && !HasFeature(uid, part)) return false;
         if (TryComp<HumanoidAppearanceComponent>(uid, out var body)
             && body.BodyFeatures.Any(f => f.Part == part && f.Enabled && f.Visibility == 2)) return true;
         var inventory = EntityManager.System<InventorySystem>();
-        if (part == "mouth") return !inventory.TryGetSlotEntity(uid, "mask", out _);
-        return !inventory.TryGetSlotEntity(uid, "jumpsuit", out _) && !inventory.TryGetSlotEntity(uid, "outerClothing", out _);
+        // The coverage check above already distinguishes pants from an open skirt.
+        return (InteractionPanelCoverageSystem.IsIntimate(part) || !inventory.TryGetSlotEntity(uid, "jumpsuit", out _)) &&
+            !inventory.TryGetSlotEntity(uid, "outerClothing", out _);
     }
 
     public float AvailableFluid(EntityUid uid, string part)
@@ -72,21 +83,96 @@ public sealed partial class InteractionPanelArousalSystem
             rate, multiplier, maximum);
     }
 
-    private void EmitClimaxFluids(EntityUid source, EntityUid? partner, string? selectedPart, string? destination, EntityUid? container)
+    public enum CollectionStatus { Ready, Waiting, Full, Covered, Unavailable, MissingVessel }
+
+    public CollectionStatus GetCollectionStatus(EntityUid uid, string part, EntityUid vessel)
     {
+        if (!_solutions.TryGetRefillableSolution(vessel, out _, out var contents)) return CollectionStatus.MissingVessel;
+        if (contents.AvailableVolume <= 0) return CollectionStatus.Full;
+        if (part is not ("breasts" or "penis" or "vagina") || !ProducingParts(uid).Contains(part) ||
+            !EroticEffectsAllowed(uid)) return CollectionStatus.Unavailable;
+        if (Protection(uid, part) != null || !CanExposePart(uid, part)) return CollectionStatus.Covered;
+        var settings = Preferences(uid);
+        var maximum = part switch
+        {
+            "breasts" => settings.MilkMaximum,
+            "vagina" => settings.FemaleMaximum,
+            _ => settings.FluidMaximum,
+        };
+        if (settings.Sensitivity(part) is BlueMoonSensitivity.Impotent or BlueMoonSensitivity.Disappointing ||
+            maximum <= 0 || CollectionRate(uid, part, settings) <= 0) return CollectionStatus.Unavailable;
+        return AvailableFluid(uid, part) < .01f ? CollectionStatus.Waiting : CollectionStatus.Ready;
+    }
+
+    private float CollectionRate(EntityUid uid, string part, BlueMoonPreferences settings) => part switch
+    {
+        "breasts" => settings.MilkRate * settings.MilkMultiplier * (HasFeature(uid, "womb") ? 2 : 1),
+        "vagina" => settings.FemaleRate * settings.FemaleMultiplier,
+        _ => settings.FluidRate * settings.FluidMultiplier
+    };
+
+    // LastEmission is also the regeneration clock used by normal climax. Preserve unused volume.
+    // Success means fluid was transferred, including the last portion in the source or vessel.
+    public bool CollectFluid(EntityUid uid, string part, EntityUid vessel)
+    {
+        if (GetCollectionStatus(uid, part, vessel) != CollectionStatus.Ready ||
+            !_solutions.TryGetRefillableSolution(vessel, out var solution, out var contents)) return false;
+        var settings = Preferences(uid);
+        var available = AvailableFluid(uid, part);
+        var amount = FixedPoint2.Min(FixedPoint2.New(Math.Min(available, 2f)), contents.AvailableVolume);
+        if (amount <= 0) return false;
+        var perTen = CollectionRate(uid, part, settings);
+        var fluid = new Solution();
+        var reagent = part switch
+        {
+            "breasts" => "DLPhysiologyMilk", "vagina" => "DLFemaleEjaculate",
+            _ => settings.GenitalFluid == "Milk" ? "DLPhysiologyMilk" : settings.GenitalFluid
+        };
+        fluid.AddReagent(new ReagentId(reagent, TryComp<DnaComponent>(uid, out var dna)
+            ? [new DnaData { DNA = dna.DNA }] : null), amount);
+        if (!_solutions.TryAddSolution(solution.Value, fluid)) return false;
+        EnsureComp<BlueMoonPhysiologyComponent>(uid).LastEmission[part] = _timing.CurTime -
+            TimeSpan.FromSeconds(Math.Max(0, available - (float)amount) * 10 / perTen);
+        return true;
+    }
+
+    // BlueMoon's internal routes, shared by direct contact and the two ends of a portal.
+    private static string ContactDestination(string source, string destination) => (source, destination) switch
+    {
+        ("penis", "vagina" or "anus" or "mouth" or "urethra") or ("vagina", "mouth") => destination,
+        ("penis", "breasts") => "breasts",
+        _ => "surface",
+    };
+
+    private void EmitClimaxFluids(EntityUid source, EntityUid? partner, string? selectedPart, string? destination,
+        EntityUid? container, EntityUid? throughItem, bool overflow)
+    {
+        if (overflow)
+        {
+            if (selectedPart != null && destination != null)
+                destination = ContactDestination(selectedPart, destination);
+            else
+            {
+                // A tool's operator is not necessarily a fluid recipient. No contact means an external release.
+                partner = null;
+                if (selectedPart is not ("penis" or "vagina" or "breasts" or "synthetic"))
+                    selectedPart = null;
+            }
+        }
+
         var state = EnsureComp<BlueMoonPhysiologyComponent>(source);
         var preferences = Preferences(source);
         var emitted = false;
         foreach (var part in ProducingParts(source))
         {
             if (selectedPart != null && part != selectedPart || IsChastened(source, part)
-                || _coverage.IsCovered(source, part)) continue;
+                || _coverage.IsCovered(source, part, throughItem)) continue;
             var sensitivity = preferences.Sensitivity(part);
             if (sensitivity is BlueMoonSensitivity.Impotent or BlueMoonSensitivity.Disappointing) continue;
             var fluid = new Solution();
             fluid.AddReagent(new ReagentId(part switch { "breasts" => "DLPhysiologyMilk", "vagina" => "DLFemaleEjaculate", "synthetic" when preferences.GenitalFluid == "DLSemen" => "DLSynthLubricant", _ => preferences.GenitalFluid == "Milk" ? "DLPhysiologyMilk" : preferences.GenitalFluid },
                     TryComp<DnaComponent>(source, out var dna) ? [new DnaData { DNA = dna.DNA }] : null),
-                FixedPoint2.New(AvailableFluid(source, part)));
+                FixedPoint2.New(AvailableFluid(source, part) / (overflow ? 3 : 1)));
             state.LastEmission[part] = _timing.CurTime;
             emitted = true;
             if (fluid.Volume <= 0) continue;
@@ -98,7 +184,7 @@ public sealed partial class InteractionPanelArousalSystem
                 && destination != null && destination != "surface")
             {
                 spillAt = recipient;
-                ReceiveFluid(source, recipient, part, destination, fluid);
+                ReceiveFluid(source, recipient, part, destination, fluid, throughItem, overflow);
             }
             else if (!preferences.Messy && partner is { } surface && Preferences(surface).ReceiveFluids && EroticEffectsAllowed(surface))
             {
@@ -115,31 +201,36 @@ public sealed partial class InteractionPanelArousalSystem
         }
     }
 
-    private void ReceiveFluid(EntityUid source, EntityUid target, string sourcePart, string destination, Solution fluid)
+    private void ReceiveFluid(EntityUid source, EntityUid target, string sourcePart, string destination, Solution fluid, EntityUid? throughItem, bool overflow)
     {
         if (destination is "breasts" or "penis")
         {
-            if (CanExposePart(target, destination)) AddFluidToBody(target, CoatingSolution, fluid, InternalFluidCapacity);
+            if (CanExposePart(target, destination, throughItem: throughItem)) AddFluidToBody(target, CoatingSolution, fluid, InternalFluidCapacity);
             return;
         }
         destination = destination switch { "nipples" => "breasts", "urethra" => "penis", _ => destination };
         if (destination is not ("mouth" or "vagina" or "anus" or "breasts" or "belly" or "penis")) return;
-        if (!CanExposePart(target, destination) || sourcePart == "vagina" && destination != "mouth") return;
+        var profileOptional = destination == "anus" && (overflow || throughItem != null);
+        if (!CanExposePart(target, destination, requireFeature: !profileOptional, throughItem: throughItem) ||
+            sourcePart == "vagina" && destination != "mouth") return;
         var volume = (float)fluid.Volume;
         var hasSemen = fluid.Contents.Any(r => r.Reagent.Prototype == "DLSemen");
-        AddFluidToBody(target, "bluemoon-internal-" + destination, fluid, InternalFluidCapacity);
+        AddFluidToBody(target, "bluemoon-internal-" + destination, fluid, InternalFluidCapacity, overflow);
         ApplyFluidGrowth(target, destination, volume - (float)fluid.Volume);
         if (sourcePart == "penis" && destination == "vagina" && hasSemen && volume > (float)fluid.Volume)
             TryStartPregnancy(source, target);
     }
 
-    private void AddFluidToBody(EntityUid target, string name, Solution fluid, float capacity)
+    private void AddFluidToBody(EntityUid target, string name, Solution fluid, float capacity, bool delayFirstDrip = false)
     {
         _solutions.EnsureSolution(target, name, out _, FixedPoint2.New(capacity));
         if (!_solutions.TryGetSolution(target, name, out var solution, out var contents)) return;
         var accepted = fluid.SplitSolution(FixedPoint2.Min(fluid.Volume, contents.AvailableVolume));
+        var firstFill = contents.Volume == 0 && accepted.Volume > 0;
         _solutions.TryAddSolution(solution.Value, accepted);
-        EnsureComp<BlueMoonPhysiologyComponent>(target);
+        var state = EnsureComp<BlueMoonPhysiologyComponent>(target);
+        if (delayFirstDrip && firstFill)
+            state.NextDrip = _timing.CurTime + TimeSpan.FromSeconds(5);
     }
 
     private void Spill(EntityUid uid, Solution fluid)
@@ -271,7 +362,7 @@ public sealed partial class InteractionPanelArousalSystem
 
     private void OnPhysiologyExamine(EntityUid uid, BlueMoonPhysiologyComponent state, ExaminedEvent args)
     {
-        if (state.Pregnant) args.PushText(Loc.GetString("dl-arousal-pregnancy-examine", ("name", Name(uid))));
+        if (state.Pregnant) args.PushText(Loc.GetString("dl-arousal-pregnancy-examine", ("name", VisibleName(uid))));
         if (_solutions.TryGetSolution(uid, CoatingSolution, out _, out var coating) && coating.Volume > 0)
             args.PushText(Loc.GetString("dl-arousal-coated-examine"));
     }

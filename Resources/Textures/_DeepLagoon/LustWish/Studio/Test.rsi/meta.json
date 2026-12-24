@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/pregnancytest.dmi (state 'ptest'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | negative: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/pregnancytest.dmi (state 'negative'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | positive: BlueMoon-Labs/BlueMoon-Station contributors, https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_splurt/icons/obj/pregnancytest.dmi (state 'positive'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "negative"
+    },
+    {
+      "name": "positive"
+    }
+  ]
+}

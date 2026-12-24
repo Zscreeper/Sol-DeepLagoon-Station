@@ -66,10 +66,18 @@
     speechSounds: Arachnid
     allowedEmotes: ['Click', 'Chitter']
   - type: Vocal
+    wilhelmProbability: 0
     sounds:
-      Male: UnisexArachnid
-      Female: UnisexArachnid
-      Unsexed: UnisexArachnid
+      Male: ArachnidPlayer
+      Female: ArachnidPlayer
+      Unsexed: ArachnidPlayer
+  - type: EmoteOnDamage
+    emotes: [PainCry]
+    emoteChance: 0.2
+    emoteCooldown: 7
+    minimumDamage: 15
+    ignoredDamageTypes: [Bloodloss]
+    criticalEmote: CriticalWhimper
   - type: TypingIndicator
     proto: spider
   - type: LanguageKnowledge # Einstein Engines - Language

@@ -10,7 +10,9 @@ namespace Content.Shared.Cargo;
 [DataDefinition, NetSerializable, Serializable]
 public readonly partial record struct CargoBountyHistoryData
 {
+    [DataField] public Guid Instance { get; init; }
     [DataField] public int FundedReward { get; init; } = -1;
+    [DataField] public int VoyageReward { get; init; }
     /// <summary>
     /// A unique id used to identify the bounty
     /// </summary>
@@ -44,7 +46,9 @@ public readonly partial record struct CargoBountyHistoryData
     public CargoBountyHistoryData(CargoBountyData bounty, BountyResult result, TimeSpan timestamp, string? actorName)
     {
         Bounty = bounty.Bounty;
+        Instance = bounty.Instance;
         FundedReward = bounty.FundedReward;
+        VoyageReward = result == BountyResult.Completed && bounty.FundedReward >= 0 ? 0 : bounty.VoyageReward;
         Result = result;
         Id = bounty.Id;
         ActorName = actorName;

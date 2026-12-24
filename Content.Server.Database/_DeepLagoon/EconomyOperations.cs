@@ -75,8 +75,21 @@ public static partial class EconomyOperations
         return new(json == null ? new() : JsonSerializer.Deserialize<EconomyFinance>(json)!, await Materials(db, cancel));
     }
 
-    public static async Task<EconomyPayment> Procure(ServerDbContext db, EconomyProcurement request,
+    public static Task<EconomyPayment> Procure(ServerDbContext db, EconomyProcurement request,
         EconomyPolicy policy, long now, CancellationToken cancel = default)
+        => ProcureCore(db, request, policy, now, null, cancel);
+
+    /// <summary>Durable parking debts follow the owner's slot if its original character was deleted.</summary>
+    public static Task<EconomyPayment> ProcureParking(ServerDbContext db, EconomyProcurement request,
+        int characterSlot, EconomyPolicy policy, long now, CancellationToken cancel = default)
+    {
+        if (characterSlot < 0 || !request.WaitForFunding || request.FlexibleSale || request.Recovery != null)
+            throw new ArgumentException("invalid_parking_procurement");
+        return ProcureCore(db, request, policy, now, characterSlot, cancel);
+    }
+
+    private static async Task<EconomyPayment> ProcureCore(ServerDbContext db, EconomyProcurement request,
+        EconomyPolicy policy, long now, int? parkingSlot, CancellationToken cancel)
     {
         if (request.Operation == Guid.Empty || request.User == Guid.Empty || request.Profile <= 0 ||
             request.Payout is < 0 or > int.MaxValue || request.Principal < 0 || request.Principal > request.Payout ||
@@ -98,7 +111,16 @@ public static partial class EconomyOperations
             var current = await db.Profile.SingleOrDefaultAsync(p => p.Id == request.Profile && p.Preference.UserId == request.User, cancel);
             return receipt.Result with { Applied = false, Bank = current?.BankBalance ?? 0 };
         }
-        var profile = await Profile(db, request.User, request.Profile, cancel);
+        // Check the original receipt before resolving a replacement. Rewriting request.Profile
+        // would change its fingerprint and could replay a payment committed before a crash.
+        var profile = await db.Profile.SingleOrDefaultAsync(p => p.Id == request.Profile && p.Preference.UserId == request.User, cancel);
+        if (profile == null && parkingSlot is { } slot)
+            profile = await db.Profile.SingleOrDefaultAsync(p => p.Preference.UserId == request.User && p.Slot == slot, cancel);
+        if (profile == null)
+        {
+            if (parkingSlot != null) return new(request.Operation, false, false, 0, "character_missing");
+            throw new InvalidOperationException("character_missing");
+        }
         var (row, state) = await Load<EconomyFinance>(db, FinanceId, Guid.Empty, cancel);
         var income = request.QuotaPayout >= 0 ? request.QuotaPayout : request.Payout - request.Principal;
         EconomySaleFunding? funding = null;
@@ -129,7 +151,7 @@ public static partial class EconomyOperations
         row.Data = JsonSerializer.Serialize(state);
         db.LagoonEconomyRecords.Add(new() { Id = key, UserId = request.User, Data = JsonSerializer.Serialize(new PaymentReceipt(fingerprint, result)) });
         db.LagoonEconomyRecords.Add(new() { Id = $"economy:npc-audit:{request.Operation:N}", UserId = request.User,
-            Data = JsonSerializer.Serialize(new { At = now, request.Round, request.User, request.Profile, request.Costs,
+            Data = JsonSerializer.Serialize(new { At = now, request.Round, request.User, Profile = profile.Id, request.Costs,
                 request.QuotaPayout, request.Principal, Result = result }) });
         await db.SaveChangesAsync(cancel);
         await tx.CommitAsync(cancel);

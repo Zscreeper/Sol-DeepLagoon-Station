@@ -319,7 +319,7 @@ public sealed partial class BitrunSystem
 
         args.Handled = true;
         if (_pods.TryGetValue(uid, out var avatar))
-            Disconnect(avatar, true);
+            Disconnect(avatar, true, "принудительное извлечение из капсулы", initiator: args.User);
         else
             LeavePod(uid, occupant.Value);
     }

@@ -13,5 +13,6 @@
         <cc:UICommandButton Name="LoadBlueprintsButton" Command="loadbp" Text="{Loc 'load-blueprints'}" WindowType="{x:Type abt:LoadBlueprintsWindow}"/>
         <Button Name="UploadMapButton" Text="{Loc 'dl-map-upload-title'}"/>
         <cc:CommandButton Command="deleteewc Singularity" Name="DeleteSingulos" Text="{Loc 'delete-singularities'}"/>
+        <Button Name="LagoonBrowserButton" Text="{Loc 'dl-admin-browser'}"/>
     </GridContainer>
 </Control>

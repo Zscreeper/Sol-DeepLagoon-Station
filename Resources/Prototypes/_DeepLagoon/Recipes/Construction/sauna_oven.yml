@@ -1,0 +1,44 @@
+- type: construction
+  id: DLSaunaOven
+  name: construction-recipe-DLSaunaOven-name
+  description: construction-recipe-DLSaunaOven-description
+  graph: DLSaunaOven
+  startNode: start
+  targetNode: oven
+  category: construction-category-furniture
+  icon:
+    sprite: _DeepLagoon/Structures/sauna_oven.rsi
+    state: sauna_oven
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canRotate: false
+  canBuildInImpassable: false
+  conditions:
+  - !type:TileNotBlocked
+    filterMobs: true
+
+- type: constructionGraph
+  id: DLSaunaOven
+  start: start
+  graph:
+  - node: start
+    edges:
+    - to: oven
+      completed:
+      - !type:SnapToGrid {}
+      steps:
+      - material: WoodPlank
+        amount: 50
+        doAfter: 15
+  - node: oven
+    entity: DLSaunaOven
+    edges:
+    - to: start
+      steps:
+      - tool: Anchoring
+        doAfter: 6
+      completed:
+      - !type:SpawnPrototype
+        prototype: MaterialWoodPlank1
+        amount: 30
+      - !type:DeleteEntity {}

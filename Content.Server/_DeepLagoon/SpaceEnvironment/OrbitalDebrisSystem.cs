@@ -18,6 +18,10 @@ using Robust.Shared.Timing;
 
 namespace Content.Server._DeepLagoon.SpaceEnvironment;
 
+// Mining can release a pile from orbital tracking as soon as loose ore appears.
+[RegisterComponent]
+public sealed partial class SpaceScrapPileComponent : Component;
+
 /// <summary>Bounded physical space junk, sampled near observers and away from inhabited locations.</summary>
 public sealed partial class OrbitalDebrisSystem : EntitySystem
 {
@@ -267,6 +271,8 @@ public sealed partial class OrbitalDebrisSystem : EntitySystem
         if (!CanSpawnPile(environment.Definition, position, seed)) return null;
         var blue = IsBlueWreck(habitat, seed);
         var chromite = habitat.Kind == SpaceJunkHabitatKind.PlasmaStream;
+        if (chromite && !EntityManager.System<Content.Server.Worldgen.Systems.Debris.DebrisFeaturePlacerSystem>().CanGenerateAsteroid())
+            return null;
         var width = 1 + random.Index(habitat.MaxExtent);
         var height = 1 + random.Index(habitat.MaxExtent);
         // Generated tiles use positive indices, so bound their whole footprint about the orbital/grid origin.
@@ -322,6 +328,8 @@ public sealed partial class OrbitalDebrisSystem : EntitySystem
             EnsureComp<SpaceChromiteAsteroidComponent>(grid);
             EntityManager.System<MetaDataSystem>().SetEntityName(grid, Loc.GetString("space-environment-chromite"));
         }
+        else if (!blue)
+            EnsureComp<SpaceScrapPileComponent>(grid);
         _piles.Add(grid, state);
         _trafficTime = TimeSpan.MinValue;
         return grid;

@@ -8,9 +8,13 @@ public sealed record PerformanceMonitorSample(double Time, double WindowSeconds,
     double AllocatedMiBPerSecond, double GcPauseMs, double? TickMs, double? SimulationMs, double? PhysicsMs,
     double? GameStateMs, double SummaryWindowSeconds, double SummaryAgeSeconds)
 {
+    // Null for old journals. A tick can span multiple GCs, so sampled pauses are a lower bound.
+    public double? MaxObservedGcPauseMs { get; init; }
+    public int? GcCollections { get; init; }
     public double? PvsWaitMs { get; init; }
     public double? PvsSerializeMs { get; init; }
     public double? PvsSendMs { get; init; }
+    public int Online { get; init; } = -1;
     public int Entities { get; init; } = -1;
     public int CleanupCandidates { get; init; }
 }
@@ -69,6 +73,7 @@ public sealed class PerformanceMonitorState(PerformanceMonitorSample[] samples, 
     public bool Diagnostics = diagnostics;
     public string Status = status;
     public int RoundId;
+    public bool CanDelete;
     public PerformanceDiagnosticsState Controls = new(0, 30, 0, 60, 0, false, false, "Недоступно в этой сборке сервера.");
     public PerformanceSystemTiming[] Systems = [];
     public PerformanceMetric[] Memory = [];

@@ -3,6 +3,7 @@ using Content.Shared._DeepLagoon.Radial;
 using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Utility;
 
 namespace Content.Client.UserInterface.Controls;
 
@@ -64,15 +65,28 @@ public sealed class AnchoredRadialMenu : RadialMenu
                 DrawSeparators = false,
             };
             button.UseSourceTexture("slice", new Vector2(80), choice.Selected);
-            button.AddChild(new TextureRect
+            Control icon;
+            if (choice.Icon is SpriteSpecifier.Rsi rsi && _sprites.RsiStateLike(rsi).IsAnimated)
             {
-                Texture = _sprites.Frame0(choice.Icon),
-                HorizontalAlignment = HAlignment.Center,
-                VerticalAlignment = VAlignment.Center,
-                SetSize = new Vector2(64),
-                Stretch = TextureRect.StretchMode.KeepAspectCentered,
-                MouseFilter = MouseFilterMode.Ignore,
-            });
+                var animated = new AnimatedTextureRect();
+                animated.DisplayRect.Stretch = TextureRect.StretchMode.KeepAspectCentered;
+                animated.DisplayRect.MouseFilter = MouseFilterMode.Ignore;
+                animated.SetFromSpriteSpecifier(rsi);
+                icon = animated;
+            }
+            else
+            {
+                icon = new TextureRect
+                {
+                    Texture = _sprites.Frame0(choice.Icon),
+                    Stretch = TextureRect.StretchMode.KeepAspectCentered,
+                };
+            }
+            icon.HorizontalAlignment = HAlignment.Center;
+            icon.VerticalAlignment = VAlignment.Center;
+            icon.SetSize = new Vector2(64);
+            icon.MouseFilter = MouseFilterMode.Ignore;
+            button.AddChild(icon);
             button.OnButtonUp += _ => OnSelect?.Invoke(choice.Id);
             _choices.AddChild(button);
         }

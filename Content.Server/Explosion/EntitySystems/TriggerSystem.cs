@@ -5,6 +5,7 @@ using Content.Server.Body.Systems;
 using Content.Server.Explosion.Components;
 using Content.Shared.Flash;
 using Content.Server.Electrocution;
+using Content.Server.Emp;
 using Content.Server.Pinpointer;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Flash.Components;
@@ -42,6 +43,7 @@ using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Roles;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
 
 namespace Content.Server.Explosion.EntitySystems
 {
@@ -330,6 +332,14 @@ namespace Content.Server.Explosion.EntitySystems
 
         private void OnImplantTrigger(EntityUid uid, TriggerImplantActionComponent component, ActivateImplantEvent args)
         {
+            // Write before dispatch: the batched admin log may still be pending if a handler fails.
+            if (HasComp<EmpOnTriggerComponent>(uid))
+            {
+                var session = CompOrNull<ActorComponent>(args.Performer)?.PlayerSession;
+                Log.Info($"EMP implant activation: performer={ToPrettyString(args.Performer)} " +
+                         $"account={session?.UserId} implant={ToPrettyString(uid)}");
+            }
+
             args.Handled = Trigger(uid);
         }
 

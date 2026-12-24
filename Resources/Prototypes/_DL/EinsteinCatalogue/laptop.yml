@@ -1,0 +1,16 @@
+- type: loadout
+  id: DLLoadoutLagoonLaptop
+  dummyEntity: DLLagoonLaptop
+  personalItems: [DLLagoonLaptop]
+  personalCategory: Items
+  personalCost: 0
+  personalDonor: Boosty
+  personalDonorTier: 2
+
+- type: loadoutGroup
+  id: DLLoadoutLagoonLaptop
+  name: dl-loadout-group-lagoon-laptop
+  minLimit: 0
+  maxLimit: 1
+  loadouts:
+  - DLLoadoutLagoonLaptop

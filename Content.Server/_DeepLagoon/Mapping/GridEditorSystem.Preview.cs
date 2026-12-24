@@ -17,6 +17,7 @@ public sealed partial class GridEditorSystem
         foreach (var (key, draft) in _drafts.Where(pair => pair.Key.Player == player && (token == null || pair.Key.Token == token)).ToArray())
         {
             _drafts.Remove(key);
+            ReportChanges(player, draft);
             RaiseNetworkEvent(new GridEditorClosedEvent(draft.Token), player);
             PublishPreviews(draft.Grid);
         }

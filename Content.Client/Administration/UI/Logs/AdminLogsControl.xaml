@@ -1,65 +1,100 @@
 <Control xmlns="https://spacestation14.io"
          xmlns:aui="clr-namespace:Content.Client.Administration.UI.CustomControls">
     <PanelContainer StyleClasses="BackgroundDark">
-        <BoxContainer Orientation="Horizontal">
-            <BoxContainer Orientation="Vertical">
-                <BoxContainer Orientation="Horizontal" MinWidth="400">
-                    <Label Text="{Loc admin-logs-round}"/>
-                    <SpinBox Name="RoundSpinBox" Value="0" MinWidth="150"/>
-                    <Control HorizontalExpand="True"/>
-                    <Button Name="ResetRoundButton" Text="{Loc admin-logs-reset}" HorizontalAlignment="Right"
-                            StyleClasses="OpenRight"/>
-                </BoxContainer>
-                <BoxContainer Orientation="Horizontal" VerticalExpand="True">
-                    <BoxContainer Orientation="Vertical" MinWidth="200">
-                        <LineEdit Name="TypeSearch" Access="Public" StyleClasses="actionSearchBox"
-                                  HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-types-placeholder}"/>
-                        <BoxContainer Orientation="Horizontal">
-                            <Button Name="SelectAllTypesButton" Text="{Loc admin-logs-select-all}"
-                                    MinWidth="100" StyleClasses="ButtonSquare"/>
-                            <Button Name="SelectNoTypesButton" Text="{Loc admin-logs-select-none}"
-                                    MinWidth="100" StyleClasses="ButtonSquare"/>
-                        </BoxContainer>
-                        <ScrollContainer VerticalExpand="True">
-                            <BoxContainer Name="TypesContainer" Access="Public" Orientation="Vertical"/>
-                        </ScrollContainer>
-                    </BoxContainer>
-                    <aui:VSeparator/>
-                    <BoxContainer Orientation="Vertical" MinWidth="200">
-                        <LineEdit Name="PlayerSearch" Access="Public" StyleClasses="actionSearchBox"
-                                  HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-players-placeholder}"/>
-                        <Button Name="IncludeNonPlayersButton" Text="{Loc admin-logs-include-non-player}"
-                                MinWidth="100" StyleClasses="ButtonSquare" ToggleMode="True" />
-                        <BoxContainer Orientation="Horizontal">
-                            <Button Name="SelectAllPlayersButton" Text="{Loc admin-logs-select-all}"
-                                    MinWidth="100" StyleClasses="ButtonSquare" />
-                            <Button Name="SelectNoPlayersButton" Text="{Loc admin-logs-select-none}"
-                                    MinWidth="100" StyleClasses="ButtonSquare"/>
-                        </BoxContainer>
-                        <ScrollContainer VerticalExpand="True">
-                            <BoxContainer Name="PlayersContainer" Access="Public" Orientation="Vertical"/>
-                        </ScrollContainer>
-                    </BoxContainer>
-                    <aui:VSeparator/>
-                </BoxContainer>
+        <BoxContainer Orientation="Vertical">
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="GeneralTab" Text="Общие логи"/>
+                <Button Name="ItemsTab" Text="Предметы"/>
+                <Button Name="InventoryTab" Text="Инвентарь"/>
+                <Button Name="ReviewButton" Access="Public" Visible="False" Text="Реконструкция"
+                        ToolTip="Открыть общую карту. ПКМ по строке лога открывает время события."/>
+                <Control HorizontalExpand="True"/>
+                <Label Text="{Loc admin-logs-round}"/>
+                <SpinBox Name="RoundSpinBox" Value="0" MinWidth="135"/>
+                <Button Name="ResetRoundButton" Text="{Loc admin-logs-reset}"/>
+                <Button Name="PopOutButton" Access="Public" Text="{Loc admin-logs-pop-out}"/>
             </BoxContainer>
-            <BoxContainer Orientation="Vertical" HorizontalExpand="True">
-                <BoxContainer Name="TopRightContainer">
-                    <BoxContainer Name="LogImpactContainer" Orientation="Horizontal"/>
-                    <Control HorizontalExpand="True"/>
-                    <Label Name="Count" Access="Public"/>
-                    <Control HorizontalExpand="True"/>
-                    <Button Name="PopOutButton" Access="Public" Text="{Loc admin-logs-pop-out}"/>
+            <BoxContainer Name="ItemPanel" Visible="False" VerticalExpand="True" Orientation="Vertical">
+                <BoxContainer Orientation="Horizontal">
+                    <LineEdit Name="ItemSearch" HorizontalExpand="True" PlaceHolder="Название, прототип или #UID"/>
+                    <Button Name="FindItems" Text="Найти"/>
+                    <Button Name="ClearItems" Text="Сбросить"/>
+                    <Button Name="ItemBack" Text="Назад"/>
                 </BoxContainer>
                 <BoxContainer Orientation="Horizontal">
-                    <LineEdit Name="LogSearch" Access="Public" StyleClasses="actionSearchBox"
-                              HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-logs-placeholder}"/>
-                    <Button Name="RefreshButton" Access="Public" Text="{Loc admin-logs-refresh}" StyleClasses="ButtonSquare"/>
-                    <Button Name="NextButton" Access="Public" Text="{Loc admin-logs-next}" StyleClasses="OpenLeft"/>
+                    <LineEdit Name="HolderFilter" HorizontalExpand="True" PlaceHolder="Игрок / логин"/>
+                    <LineEdit Name="ShipFilter" HorizontalExpand="True" PlaceHolder="Корабль / #UID"/>
+                    <LineEdit Name="ContainerFilter" HorizontalExpand="True" PlaceHolder="Контейнер / #UID"/>
+                    <Label Text="МСК от"/>
+                    <LineEdit Name="StartTime" SetWidth="186" PlaceHolder="дд.мм.гггг чч:мм:сс"/>
+                    <Label Text="до"/>
+                    <LineEdit Name="EndTime" SetWidth="186" PlaceHolder="Последняя запись"/>
+                    <Button Name="ApplyItems" Text="Применить"/>
                 </BoxContainer>
-                <ScrollContainer VerticalExpand="True" HorizontalExpand="True" HScrollEnabled="False">
-                    <BoxContainer Name="LogsContainer" Access="Public" Orientation="Vertical" VerticalExpand="True"/>
+                <BoxContainer Orientation="Horizontal">
+                    <Label Name="ItemStatus" ClipText="True" HorizontalExpand="True"/>
+                    <Button Name="EarlierItems" Text="Предыдущие"/>
+                    <Label Name="ItemPage"/>
+                    <Button Name="MoreItems" Text="Далее"/>
+                </BoxContainer>
+                <ScrollContainer Name="ItemScroll" VerticalExpand="True" HScrollEnabled="False">
+                    <BoxContainer Name="ItemRows" Orientation="Vertical" HorizontalExpand="True"/>
                 </ScrollContainer>
+            </BoxContainer>
+            <BoxContainer Name="GeneralPanel" Orientation="Horizontal" VerticalExpand="True">
+                <BoxContainer Orientation="Vertical" MinWidth="400">
+                    <BoxContainer Orientation="Horizontal" VerticalExpand="True">
+                        <BoxContainer Orientation="Vertical" MinWidth="200">
+                            <LineEdit Name="TypeSearch" Access="Public" StyleClasses="actionSearchBox"
+                                      HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-types-placeholder}"/>
+                            <BoxContainer Orientation="Horizontal">
+                                <Button Name="SelectAllTypesButton" Text="{Loc admin-logs-select-all}"
+                                        MinWidth="100" StyleClasses="ButtonSquare"/>
+                                <Button Name="SelectNoTypesButton" Text="{Loc admin-logs-select-none}"
+                                        MinWidth="100" StyleClasses="ButtonSquare"/>
+                            </BoxContainer>
+                            <ScrollContainer VerticalExpand="True">
+                                <BoxContainer Name="TypesContainer" Access="Public" Orientation="Vertical"/>
+                            </ScrollContainer>
+                        </BoxContainer>
+                        <aui:VSeparator/>
+                        <BoxContainer Orientation="Vertical" MinWidth="200">
+                            <LineEdit Name="PlayerSearch" Access="Public" StyleClasses="actionSearchBox"
+                                      HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-players-placeholder}"/>
+                            <Button Name="IncludeNonPlayersButton" Text="{Loc admin-logs-include-non-player}"
+                                    MinWidth="100" StyleClasses="ButtonSquare" ToggleMode="True" />
+                            <BoxContainer Orientation="Horizontal">
+                                <Button Name="SelectAllPlayersButton" Text="{Loc admin-logs-select-all}"
+                                        MinWidth="100" StyleClasses="ButtonSquare" />
+                                <Button Name="SelectNoPlayersButton" Text="{Loc admin-logs-select-none}"
+                                        MinWidth="100" StyleClasses="ButtonSquare"/>
+                            </BoxContainer>
+                            <ScrollContainer VerticalExpand="True">
+                                <BoxContainer Name="PlayersContainer" Access="Public" Orientation="Vertical"/>
+                            </ScrollContainer>
+                        </BoxContainer>
+                        <aui:VSeparator/>
+                    </BoxContainer>
+                </BoxContainer>
+                <BoxContainer Orientation="Vertical" HorizontalExpand="True">
+                    <BoxContainer Name="TopRightContainer">
+                        <BoxContainer Name="LogImpactContainer" Orientation="Horizontal"/>
+                        <Control HorizontalExpand="True"/>
+                        <Label Name="Count" Access="Public"/>
+                        <Control HorizontalExpand="True"/>
+                        <Label Name="LogStatus" Access="Public"/>
+                    </BoxContainer>
+                    <BoxContainer Orientation="Horizontal">
+                        <LineEdit Name="LogSearch" Access="Public" StyleClasses="actionSearchBox"
+                                  HorizontalExpand="true" PlaceHolder="{Loc admin-logs-search-logs-placeholder}"/>
+
+                        <Button Name="RefreshButton" Access="Public" Text="{Loc admin-logs-refresh}" StyleClasses="ButtonSquare"/>
+                        <Button Name="NextButton" Access="Public" Text="{Loc admin-logs-next}" StyleClasses="OpenLeft"/>
+                    </BoxContainer>
+                    <ScrollContainer VerticalExpand="True" HorizontalExpand="True" HScrollEnabled="False">
+                        <BoxContainer Name="LogsContainer" Access="Public" Orientation="Vertical" VerticalExpand="True"/>
+                    </ScrollContainer>
+                </BoxContainer>
             </BoxContainer>
         </BoxContainer>
     </PanelContainer>

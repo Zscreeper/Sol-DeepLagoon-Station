@@ -43,7 +43,7 @@ public sealed class DeepLagoonComplexSurgeryTreatmentSystem : EntitySystem
         var procedure = ent.Comp.Procedure;
         var technology = procedure switch
         {
-            DeepLagoonComplexProcedure.Shrapnel or DeepLagoonComplexProcedure.Vessels => "DeepLagoonAdvancedSurgery",
+            DeepLagoonComplexProcedure.Vessels => null,
             DeepLagoonComplexProcedure.ReinforceNerves or DeepLagoonComplexProcedure.ReinforceVessels
                 or DeepLagoonComplexProcedure.GroundNerves or DeepLagoonComplexProcedure.ReinforceLigaments
                 or DeepLagoonComplexProcedure.ReinforceOrgans => "DeepLagoonExpertSurgery",
@@ -51,14 +51,13 @@ public sealed class DeepLagoonComplexSurgeryTreatmentSystem : EntitySystem
             _ => "DeepLagoonExperimentalSurgery",
         };
         // Recheck research and medical conditions on the authoritative server at completion.
-        if ((technology != null && !_research.HasTechnology(args.Body, technology)) || !_procedures.NeedsProcedure(args.Body, args.Part, procedure))
+        if (procedure == DeepLagoonComplexProcedure.Vessels && !_research.HasComplexAccess(args.Body)
+            || technology != null && !_research.HasTechnology(args.Body, technology)
+            || !_procedures.NeedsProcedure(args.Body, args.Part, procedure))
             return;
 
         switch (procedure)
         {
-            case DeepLagoonComplexProcedure.Shrapnel:
-                RemoveTraumas(args.Body, "Shrapnel");
-                break;
             case DeepLagoonComplexProcedure.Vessels:
                 RemoveTraumas(args.Body, "VeinsDamage");
                 // Reduce blood loss from remaining fragments, without extracting the fragments.

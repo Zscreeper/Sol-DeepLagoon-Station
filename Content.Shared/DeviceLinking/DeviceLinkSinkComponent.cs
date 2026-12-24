@@ -15,6 +15,10 @@ public sealed partial class DeviceLinkSinkComponent : Component
     [DataField]
     public HashSet<ProtoId<SinkPortPrototype>> Ports = new();
 
+    /// <summary>Accept new activation pulses and high signals only. Do not replay a latched value on linking.</summary>
+    [DataField]
+    public bool ActivationOnly;
+
     /// <summary>
     /// Used for removing a sink from all linked sources when this component gets removed.
     /// This is not serialized to yaml as it can be inferred from source components.

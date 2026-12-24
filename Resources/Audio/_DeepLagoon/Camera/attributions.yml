@@ -1,0 +1,4 @@
+- files: ["shutter.ogg", "record.ogg"]
+  license: "CC0-1.0"
+  copyright: "Original synthesized camera shutter and recording signal for DeepLagoon Station."
+  source: "NA"

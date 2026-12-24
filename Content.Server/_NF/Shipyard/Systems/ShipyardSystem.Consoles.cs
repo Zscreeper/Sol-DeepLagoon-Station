@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Access.Systems;
 using Content.Server.Popups;
 using Content.Server.Radio.EntitySystems;
@@ -66,6 +67,7 @@ namespace Content.Server._NF.Shipyard.Systems;
 
 public sealed partial class ShipyardSystem : SharedShipyardSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private ApplyIFFFlagsToDockedShipsSystem _applyIff = default!;
     [Dependency] private AccessSystem _accessSystem = default!;
     [Dependency] private AccessReaderSystem _access = default!;
@@ -122,6 +124,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · нет карты");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -131,6 +134,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (idCard is null && voucher is null)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · нет карты");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -138,6 +142,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (HasComp<ShuttleDeedComponent>(targetId))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-already-deeded"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · уже есть привязка");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -145,6 +150,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (TryComp<AccessReaderComponent>(shipyardConsoleUid, out var accessReaderComponent) && !_access.IsAllowed(player, shipyardConsoleUid, accessReaderComponent))
         {
             ConsolePopup(player, Loc.GetString("comms-console-permission-denied"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · нет доступа");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -152,12 +158,14 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!_prototypeManager.TryIndex<VesselPrototype>(args.Vessel, out var vessel))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-invalid-vessel", ("vessel", args.Vessel)));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · неверный корабль");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
 
         if (!GetAvailableShuttles(shipyardConsoleUid, targetId: targetId).available.Contains(vessel.ID))
         {
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · покупка отменена");
             PlayDenySound(player, shipyardConsoleUid, component);
             _adminLogger.Add(LogType.Action, LogImpact.Medium, $"{ToPrettyString(player):player} tried to purchase a vessel that was never available.");
             return;
@@ -187,6 +195,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (_station.GetOwningStation(shipyardConsoleUid) is not { Valid: true } station)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-invalid-station"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · станция недоступна");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -194,6 +203,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<BankAccountComponent>(player, out var bank))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-bank"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · нет счёта");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -203,6 +213,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (voucher == null && !recovery.CanProtectBuyer(player))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-purchase-not-ready"));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · заказ не готов");
             PlayDenySound(player, shipyardConsoleUid, component);
             if (_timing.RealTime >= _nextRecoveryPurchaseWarning)
             {
@@ -222,12 +233,14 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                 && purchasePrice - bank.Balance > _cash.GetCashBalance(shipyardConsoleUid))
             {
                 ConsolePopup(player, Loc.GetString("cargo-console-insufficient-funds", ("cost", purchasePrice)));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · недостаточно средств");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
             }
             if (voucher != null && (voucher.RedemptionsLeft <= 0 || voucher.NextBuyAt > _timing.CurTime
                 || voucher.ConsoleType != (ShipyardConsoleUiKey)args.UiKey))
             {
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · ваучер недоступен");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
             }
@@ -243,6 +256,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!_entityManager.TryGetComponent<ShuttleComponent>(shuttleUid, out var shuttle))
         {
             ConsolePopup(player, Loc.GetString("cargo-console-insufficient-funds", ("cost", purchasePrice)));
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · корабль не подготовлен");
             PlayDenySound(player, shipyardConsoleUid, component);
             return;
         }
@@ -252,6 +266,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         if (ev.Cancelled)
         {
+            _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · покупка отменена");
             PlayDenySound(player, shipyardConsoleUid, component);
             ConsolePopup(player, Loc.GetString(ev.CancelReason));
             return;
@@ -286,6 +301,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 			else
 			{
 				ConsolePopup(player, Loc.GetString("ship-voucher-cooldown-active", ("remainingTime", Math.Round(remainingTime.TotalMinutes))));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · перезарядка ваучера");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
 			}
@@ -294,6 +310,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             if (voucher!.RedemptionsLeft <= 0)
             {
                 ConsolePopup(player, Loc.GetString("shipyard-console-no-voucher-redemptions"));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · ваучер исчерпан");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 if (voucher!.DestroyOnEmpty)
                 {
@@ -304,6 +321,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             else if (voucher!.ConsoleType != (ShipyardConsoleUiKey)args.UiKey)
             {
                 ConsolePopup(player, Loc.GetString("shipyard-console-invalid-voucher-type"));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · неверный ваучер");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
             }
@@ -316,6 +334,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             if (purchasePrice > bank.Balance && purchasePrice - bank.Balance > cashBalance)
             {
                 ConsolePopup(player, Loc.GetString("cargo-console-insufficient-funds", ("cost", purchasePrice)));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · недостаточно средств");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
             }
@@ -331,6 +350,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                 if (refund > 0) _stackSystem.Spawn(refund, _prototypeManager.Index<StackPrototype>(CreditPrototype), Transform(shipyardConsoleUid).Coordinates);
                 prepared.RetainGrid = false;
                 ConsolePopup(player, Loc.GetString("cargo-console-payment-failed"));
+                _trace.Record(TraceKind.Refusal, player, shipyardConsoleUid, detail: "Верфь · платёж отклонён");
                 PlayDenySound(player, shipyardConsoleUid, component);
                 return;
             }
@@ -480,7 +500,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         // Add ship access control
         AddShipAccessToEntities(shuttleUid);
 
-        // Ensure cleanup on ship sale
+        // Track split grids for the hull's lifetime. Sale and parking detach them.
         EnsureComp<LinkedLifecycleGridParentComponent>(shuttleUid);
 
         // Mono: if parent grid has ApplyIFFFlagsToDockedShips make sure to apply it to purchased ships too.
@@ -530,6 +550,9 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             EnsureComp<CrewedShuttleComponent>(shuttleUid);
 
         PlayConfirmSound(player, shipyardConsoleUid, component);
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Dispense, player, shuttleUid, targetId, shipyardConsoleUid,
+                voucherUsed ? $"Верфь · {vessel.ID} по ваучеру" : $"Верфь · {vessel.ID} · {purchasePrice} кр.");
         if (voucherUsed)
             _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to purchase shuttle {ToPrettyString(shuttleUid)} with a voucher via {ToPrettyString(shipyardConsoleUid)}");
         else
@@ -585,6 +608,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет карты");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -594,6 +618,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (idCard is null && voucher is null)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет карты");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -601,6 +626,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<ShuttleDeedComponent>(targetId, out var deed) || deed.ShuttleUid is not { Valid: true } shuttleUid)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-deed"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет документа на корабль");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -610,6 +636,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<BankAccountComponent>(player, out var bank))
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-bank"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет счёта");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -617,6 +644,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (_station.GetOwningStation(uid) is not { Valid: true } stationUid)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-invalid-station"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · станция недоступна");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -641,6 +669,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (disableSaleMsg != null)
         {
             ConsolePopup(player, Loc.GetString(disableSaleMsg));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: $"Верфь · {disableSaleMsg}");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -650,6 +679,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             !HasComp<Content.Server._DeepLagoon.ShuttleParking.ParkingShuttleComponent>(shuttleUid))
         {
             ConsolePopup(player, Loc.GetString("dl-economy-capital-unverified"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · источник капитала не подтверждён");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -676,6 +706,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                     ConsolePopup(player, Loc.GetString("shipyard-console-sale-unknown-reason", ("reason", saleResult.Error.ToString())));
                     break;
             }
+            _trace.Record(TraceKind.Refusal, player, uid, detail: $"Верфь · продажа отклонена · {saleResult.Error}");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -718,6 +749,9 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
         EntityUid? refreshId = targetId;
 
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Market, player, uid, shuttleUid, targetId,
+                voucherUsed ? "Верфь · продан корабль по ваучеру" : $"Верфь · цена продажи {bill} кр.");
         if (voucherUsed)
             _adminLogger.Add(LogType.ShipYardUsage, LogImpact.Low, $"{ToPrettyString(player):actor} used {ToPrettyString(targetId)} to sell {shuttleName} (purchased with voucher) via {ToPrettyString(uid)}");
         else
@@ -1200,6 +1234,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет карты");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1207,6 +1242,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<ShuttleDeedComponent>(targetId, out var deed) || deed.ShuttleUid == null)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-deed"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет документа на корабль");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1216,6 +1252,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (string.IsNullOrEmpty(newName))
         {
             ConsolePopup(player, "Ship name cannot be empty.");
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · пустое название");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1223,6 +1260,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (newName.Length > ShuttleDeedComponent.MaxNameLength)
         {
             ConsolePopup(player, $"Ship name cannot exceed {ShuttleDeedComponent.MaxNameLength} characters.");
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · слишком длинное название");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1240,6 +1278,8 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         // Rename the ship using the existing method
         if (TryRenameShuttle(targetId, deed, newName, deed.ShuttleNameSuffix))
         {
+            if (_trace.Enabled)
+                _trace.Record(TraceKind.Action, player, deed.ShuttleUid, targetId, uid, $"Верфь · {oldName} → {GetFullName(deed)}");
             ConsolePopup(player, $"Ship renamed to '{GetFullName(deed)}'");
             PlayConfirmSound(player, uid, component);
 
@@ -1258,6 +1298,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         else
         {
             ConsolePopup(player, "Failed to rename ship.");
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · переименование отклонено");
             PlayDenySound(player, uid, component);
         }
     }
@@ -1270,6 +1311,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (component.TargetIdSlot.ContainerSlot?.ContainedEntity is not { Valid: true } targetId)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-idcard"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет карты");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1277,6 +1319,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (!TryComp<ShuttleDeedComponent>(targetId, out var deed) || deed.ShuttleUid == null)
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-deed"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · нет документа на корабль");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1284,6 +1327,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         if (TryComp<ShipyardVoucherComponent>(targetId, out var voucher) && voucher.CanBeUnassigned != true) // Mono: If voucher is not allowed to unassign deeds, fail.
         {
             ConsolePopup(player, Loc.GetString("shipyard-console-no-unassign"));
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · отвязка запрещена");
             PlayDenySound(player, uid, component);
             return;
         } // end mono
@@ -1306,6 +1350,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
                 ("minutes", minutesRemaining)
             );
             ConsolePopup(player, cooldownMessage);
+            _trace.Record(TraceKind.Refusal, player, uid, detail: "Верфь · отвязка на перезарядке");
             PlayDenySound(player, uid, component);
             return;
         }
@@ -1314,6 +1359,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         var shipName = GetFullName(deed);
 
         // Remove the deed component from the ID card
+        _trace.Record(TraceKind.Action, player, deed.ShuttleUid, targetId, uid, "Верфь · отвязка прав на корабль");
         RemComp<ShuttleDeedComponent>(targetId);
 
         // Set the cooldown

@@ -121,12 +121,14 @@ public sealed partial class ParkingSystem
         var user = context.Session.UserId.UserId;
         if (!_busy.Add(user)) return;
         var message = "";
+        EntityUid? requestedGrid = null;
         try
         {
             await WaitForSaveWriter();
             if (!_configuration.GetCVar(ShuttleParkingCVars.RepairEnabled))
                 throw new InvalidOperationException("Ремонтная верфь отключена.");
             var grid = OwnedShip(context) ?? throw new InvalidOperationException("На ID-карте нет вашего шаттла.");
+            requestedGrid = grid;
             if (!Comp<ParkingShuttleComponent>(grid).Parked) throw new InvalidOperationException("Для ремонта поставьте шаттл на бесплатную парковку.");
             if (_repairJobs.ContainsKey(grid)) throw new InvalidOperationException("Ремонт шаттла уже выполняется.");
             if (_repairs.HasActiveToolRepairs(grid)) throw new InvalidOperationException("Дождитесь завершения работы ремонтного устройства.");
@@ -151,7 +153,7 @@ public sealed partial class ParkingSystem
                 credits = Math.Max(1, credits);
                 var coins = Math.Max(1, (credits + Math.Max(1, _configuration.GetCVar(ShuttleParkingCVars.RepairCreditsPerCoin)) - 1) /
                     Math.Max(1, _configuration.GetCVar(ShuttleParkingCVars.RepairCreditsPerCoin)));
-                var seconds = (int)Math.Clamp(Math.Ceiling(selected.Sum(p => Math.Max(.5, p.Seconds)) * 4), 1, 3600);
+                var seconds = (int)Math.Clamp(Math.Ceiling(selected.Sum(p => Math.Max(.5, p.Seconds)) * 8), 1, 7200);
                 _repairQuotes[user] = new(Guid.NewGuid(), grid, Comp<ParkingShuttleComponent>(grid).Identity,
                     version, fingerprint, selected, materialPrice,
                     credits, coins, seconds, _timing.RealTime + TimeSpan.FromMinutes(2), account.Profile);
@@ -196,7 +198,13 @@ public sealed partial class ParkingSystem
                 await _bank.PublishExchangeBalance(context.Session.UserId, context.Character);
             }
         }
-        catch (Exception error) { message = error is InvalidOperationException or ArgumentException ? error.Message : "Ремонт пока недоступен. Обновите состояние."; Log.Warning($"Shipyard request failed: {error}"); }
+        catch (Exception error)
+        {
+            message = error is InvalidOperationException or ArgumentException ? error.Message : "Ремонт пока недоступен. Обновите состояние.";
+            EntityManager.System<ShipRepairAuditSystem>().Write("rejected", requestedGrid, null,
+                $"action={ev.Action} order={ev.Token} reason={ShipRepairAuditSystem.Quote(error.Message)}", new("shipyard", context.Actor, console, user));
+            Log.Warning($"Shipyard request failed: {error}");
+        }
         finally { _busy.Remove(user); }
         await Publish(console, ev.Actor, message);
     }
@@ -272,10 +280,19 @@ public sealed partial class ParkingSystem
                         // Invalidate it only when the parked hull is about to change.
                         await CancelFreeParkingSnapshot(grid);
                         ValidateRepairQuote(job.Quote, job.Purchase.User);
-                        ApplyRepairPlan(grid, job.Quote.Parts);
+                        using (EntityManager.System<ShipRepairAuditSystem>().BeginScope(new("shipyard", job.Actor, job.Console,
+                                   job.Purchase.User, $"order={job.Purchase.Id} credits={job.Purchase.Credits} coins={job.Purchase.Coins}")))
+                            ApplyRepairPlan(grid, job.Quote.Parts);
                         job.Applied = true;
                     }
-                    catch (Exception error) { job.Refunding = true; Log.Warning($"Ship repair cancelled: {error}"); }
+                    catch (Exception error)
+                    {
+                        job.Refunding = true;
+                        EntityManager.System<ShipRepairAuditSystem>().Write("cancelled", grid, null,
+                            $"order={job.Purchase.Id} reason={ShipRepairAuditSystem.Quote(error.Message)} refund=true",
+                            new("shipyard", job.Actor, job.Console, job.Purchase.User));
+                        Log.Warning($"Ship repair cancelled: {error}");
+                    }
                 }
                 await _database.FinishShipRepairAsync(job.Purchase.Id, job.Purchase.User, job.Refunding);
             }
@@ -292,6 +309,9 @@ public sealed partial class ParkingSystem
     private void UnlockRepairJob(EntityUid grid, RepairJob job)
     {
         if (_repairJobs.GetValueOrDefault(grid) != job) return;
+        if (job.Refunding)
+            EntityManager.System<ShipRepairAuditSystem>().Write("order-refunded", grid, null,
+                $"order={job.Purchase.Id} applied={job.Applied}", new("shipyard", job.Actor, job.Console, job.Purchase.User));
         _repairJobs.Remove(grid);
         if (TryComp<ShipRepairDataComponent>(grid, out var data)) data.ShipyardLocked = false;
         QueueFreeParkingSnapshot(grid);
@@ -312,11 +332,14 @@ public sealed partial class ParkingSystem
 
     private void ApplyRepairPlan(EntityUid grid, ParkingRepairPart[] parts)
     {
+        var audit = EntityManager.System<ShipRepairAuditSystem>();
+        using var auditScope = audit.BeginScope(audit.Current ?? new("shipyard"));
         var data = Comp<ShipRepairDataComponent>(grid);
         var oldTiles = parts.Where(p => p.Kind == "tiles").Select(p => _map.GetTileRef(grid, Comp<MapGridComponent>(grid),
             _map.LocalToTile(grid, Comp<MapGridComponent>(grid), new EntityCoordinates(grid, p.Position)))).ToArray();
         var references = data.Chunks.Values.SelectMany(c => c.Entities.Values).ToDictionary(s => s, s => s.OriginalEntity);
         var spawned = new List<EntityUid>();
+        var applied = new List<(ParkingRepairPart Part, EntityUid? Entity)>();
         var moved = new List<(EntityUid Entity, EntityCoordinates Coordinates, Angle Rotation, bool Anchored)>();
         var oldOriginals = new Dictionary<Guid, EntityUid>(Comp<ParkingShuttleComponent>(grid).OriginalItems);
         using var reconstruction = EntityManager.System<ShipRepairLineageSystem>().BeginBatch();
@@ -329,7 +352,9 @@ public sealed partial class ParkingSystem
                     var transform = Transform(uid);
                     moved.Add((uid, transform.Coordinates, transform.LocalRotation, transform.Anchored));
                 }
-                if (_repairs.ApplyShipyardRepair(grid, part) is not { } entity) continue;
+                var result = _repairs.ApplyShipyardRepair(grid, part);
+                applied.Add((part, result));
+                if (result is not { } entity) continue;
                 if (part.Original == null) spawned.Add(entity);
                 var fields = part.Id.Split(':');
                 var spec = data.Chunks[new Vector2i(int.Parse(fields[1]), int.Parse(fields[2]))].Entities[int.Parse(fields[3])];
@@ -352,6 +377,11 @@ public sealed partial class ParkingSystem
             foreach (var tile in oldTiles) _map.SetTile(grid, Comp<MapGridComponent>(grid), tile.GridIndices, tile.Tile);
             throw;
         }
+        // Emit successful part records only after the whole plan has committed, outside rollback.
+        foreach (var (part, entity) in applied)
+            audit.Write(part.Kind == "tiles" ? "tile-restored" : part.Original != null ? "fragment-returned" : "shipyard-part-completed",
+                grid, entity, $"part={part.Id} prototype={part.Prototype} blueprint_position={part.Position} " +
+                              $"tile={(part.Kind == "tiles" ? audit.Tile(part.Tile) : "none")} matter_charges={part.Charges} original_reference={part.Original} source_fragment={part.Source}");
     }
 
     private void RestoreRepairProvenance(EntityUid grid, EntityUid entity, ShipRepairEntitySpecifier spec)

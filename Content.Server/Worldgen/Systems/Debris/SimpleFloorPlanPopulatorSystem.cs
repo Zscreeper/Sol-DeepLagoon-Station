@@ -1,7 +1,8 @@
 ﻿using Content.Server.Worldgen.Components.Debris;
+using Content.Server.Worldgen.Tools;
 using Content.Shared.Maps;
-using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Random;
 
 namespace Content.Server.Worldgen.Systems.Debris;
@@ -12,8 +13,7 @@ namespace Content.Server.Worldgen.Systems.Debris;
 public sealed partial class SimpleFloorPlanPopulatorSystem : BaseWorldSystem
 {
     [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private ITileDefinitionManager _tileDefinition = default!;
-    private SharedMapSystem _map => Robust.Shared.IoC.IoCManager.Resolve<Robust.Shared.GameObjects.IEntityManager>().System<SharedMapSystem>();
+    [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
 
     /// <inheritdoc />
@@ -25,16 +25,31 @@ public sealed partial class SimpleFloorPlanPopulatorSystem : BaseWorldSystem
     private void OnFloorPlanBuilt(EntityUid uid, SimpleFloorPlanPopulatorComponent component,
         LocalStructureLoadedEvent args)
     {
-        var placeables = new List<string?>(4);
+        var candidates = new List<(Vector2i Indices, string TileType, EntitySpawnCollectionCache Cache)>();
         var grid = Comp<MapGridComponent>(uid);
-        var enumerator = _map.GetAllTilesEnumerator(uid, grid);
-        while (enumerator.MoveNext(out var tile))
+        var caches = component.Caches;
+        using (var enumerator = _map.GetAllTilesEnumerator(uid, grid))
         {
-            var coords = _map.GridTileToLocal(uid, grid, tile.Value.GridIndices);
-            var selector = _turf.GetContentTileDefinition(tile.Value).ID;
-            if (!component.Caches.TryGetValue(selector, out var cache))
+            while (enumerator.MoveNext(out var tile))
+            {
+                var selector = _turf.GetContentTileDefinition(tile.Value).ID;
+                if (caches.TryGetValue(selector, out var cache))
+                    candidates.Add((tile.Value.GridIndices, selector, cache));
+            }
+        }
+
+        // Spawn callbacks can add or remove chunks while populating the grid.
+        // Finish enumeration first and recheck each tile before using it.
+        var placeables = new List<string?>(4);
+        foreach (var (indices, tileType, cache) in candidates)
+        {
+            if (TerminatingOrDeleted(uid) || grid.Deleted)
+                return;
+            if (!_map.TryGetTileRef(uid, grid, indices, out var tile) ||
+                tile.Tile.IsEmpty || _turf.GetContentTileDefinition(tile).ID != tileType)
                 continue;
 
+            var coords = _map.GridTileToLocal(uid, grid, indices);
             placeables.Clear();
             cache.GetSpawns(_random, ref placeables);
 
@@ -43,6 +58,8 @@ public sealed partial class SimpleFloorPlanPopulatorSystem : BaseWorldSystem
                 if (proto is null)
                     continue;
 
+                if (TerminatingOrDeleted(uid) || grid.Deleted)
+                    return;
                 Spawn(proto, coords);
             }
         }

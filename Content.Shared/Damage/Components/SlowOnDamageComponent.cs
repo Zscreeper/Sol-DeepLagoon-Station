@@ -5,7 +5,7 @@ namespace Content.Shared.Damage.Components
 {
     // TODO It'd be nice if this could be a destructible threshold, but on the other hand,
     // that doesn't really work with events at all, and
-    [RegisterComponent, NetworkedComponent]
+    [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
     public sealed partial class SlowOnDamageComponent : Component
     {
         /// <summary>
@@ -13,5 +13,9 @@ namespace Content.Shared.Damage.Components
         /// </summary>
         [DataField("speedModifierThresholds", required: true)]
         public Dictionary<FixedPoint2, float> SpeedModifierThresholds = default!;
+
+        // Server-calculated relief, replicated for predicted movement on the client.
+        [AutoNetworkedField]
+        public float AnalgesicRelief;
     }
 }

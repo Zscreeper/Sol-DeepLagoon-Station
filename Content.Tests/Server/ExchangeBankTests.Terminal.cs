@@ -47,6 +47,7 @@ public sealed partial class ExchangeBankTests
         }
         var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(Pay)));
         Assert.That(results.Distinct().Count(), Is.EqualTo(1));
+        Assert.That(results.All(result => result.Transfer == null), Is.True);
         await using var read = new SqliteServerDbContext(_options);
         Assert.That((await ExchangeOperations.Read(read, _user, 0, 0)).Bank, Is.EqualTo(799500));
         Assert.That((await ExchangeOperations.Read(read, recipient, 0, 0)).Bank, Is.EqualTo(1500));
@@ -116,15 +117,37 @@ public sealed partial class ExchangeBankTests
         await using (var db = new SqliteServerDbContext(_options))
             Assert.That(Assert.ThrowsAsync<InvalidOperationException>(async () => await ExchangeOperations.PayTerminal(db,
                 request with { WalletVersion = Guid.NewGuid() }))!.Message, Is.EqualTo("wallet_locked"));
-        await using (var db = new SqliteServerDbContext(_options)) await ExchangeOperations.PayTerminal(db, request);
+        await using (var db = new SqliteServerDbContext(_options))
+        {
+            var paid = await ExchangeOperations.PayTerminal(db, request);
+            var transfer = paid.Transfer!;
+            Assert.That((transfer.Operation, transfer.Asset, transfer.Units), Is.EqualTo((request.Invoice, asset, request.Units)));
+            Assert.That((transfer.Sender, transfer.Recipient), Is.EqualTo((_user, recipient)));
+            Assert.That((transfer.SenderAddress, transfer.RecipientAddress), Is.EqualTo((request.SenderAddress, receiver.Address)));
+        }
         // The committed receipt is authoritative even when authorization has subsequently expired.
-        await using (var db = new SqliteServerDbContext(_options)) await ExchangeOperations.PayTerminal(db, request with { WalletVersion = Guid.NewGuid() });
+        await using (var db = new SqliteServerDbContext(_options))
+        {
+            var replay = await ExchangeOperations.PayTerminal(db, request with { WalletVersion = Guid.NewGuid() });
+            Assert.That(replay.Transfer, Is.Null);
+        }
         await using var read = new SqliteServerDbContext(_options);
         var after = await ExchangeOperations.Read(read, _user, 0, 2);
         Assert.That(after.Wallet[asset], Is.EqualTo(766));
         Assert.That(after.Bank, Is.EqualTo(bank));
         Assert.That((await ExchangeOperations.Read(read, recipient, 0, 2)).Wallet[asset], Is.EqualTo(1234));
         Assert.That(await read.BankFinancialOperations.CountAsync(p => p.Kind == "terminal_crypto_payment"), Is.EqualTo(1));
+        var recipientAccess = await ExchangeOperations.LoginAccess(read, recipient, 0,
+            new(receiver.Address, "terminal-destination", receiver.ProfileId));
+        var now = DateTimeOffset.UtcNow.AddSeconds(1).ToUnixTimeMilliseconds();
+        var outgoing = await ExchangeOperations.ReadDeepTradeHistory(read, request.SenderAddress, request.WalletVersion!.Value,
+            now, asset, "terminalOut", 0, 0, 0);
+        var incoming = await ExchangeOperations.ReadDeepTradeHistory(read, receiver.Address, recipientAccess.Version,
+            now, asset, "terminalIn", 0, 0, 0);
+        var debit = outgoing.Rows.Single();
+        var credit = incoming.Rows.Single();
+        Assert.That((debit.Units, debit.Balance, debit.Address), Is.EqualTo((-1234L, 766L, receiver.Address)));
+        Assert.That((credit.Units, credit.Balance, credit.Address), Is.EqualTo((1234L, 1234L, request.SenderAddress)));
     }
 
     [Test]

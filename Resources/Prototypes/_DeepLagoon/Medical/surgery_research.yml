@@ -51,8 +51,34 @@
   position: -3, 14
   technologyPrerequisites:
   - DeepLagoonExperimentalSurgery
+  recipeUnlocks:
+  - DeepLagoonAutodocSurgicalAccessBoard
   genericUnlocks:
   - unlockDescription: research-unlock-dl-expert-surgery
+
+- type: latheRecipe
+  parent: BaseGoldCircuitboardRecipe
+  id: DeepLagoonAutodocSurgicalAccessBoard
+  result: DeepLagoonAutodocSurgicalAccessBoard
+
+- type: entity
+  parent: BaseItem
+  id: DeepLagoonAutodocSurgicalAccessBoard
+  name: advanced autodoc surgical access board
+  description: Gives an autodoc surgical access through the patient's clothing and equipment.
+  components:
+  - type: Sprite
+    sprite: Objects/Misc/module.rsi
+    state: medical
+  - type: Item
+    size: Small
+  - type: Tag
+    tags:
+    - DeepLagoonAutodocSurgicalAccessBoard
+  - type: SurgeryIgnoreClothing
+
+- type: Tag
+  id: DeepLagoonAutodocSurgicalAccessBoard
 
 - type: latheRecipe
   parent: BaseGoldCircuitboardRecipe

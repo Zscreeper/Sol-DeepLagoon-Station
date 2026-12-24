@@ -11,3 +11,4 @@ ui-escape-guidebook = Руководство
 ui-escape-disconnect = Отключиться
 
 ui-escape-quit = Выйти
+ui-escape-invite-friend = Пригласить друга

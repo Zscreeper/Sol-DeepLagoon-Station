@@ -13,8 +13,7 @@ namespace Content.Shared._DeepLagoon.Medical;
 
 public enum DeepLagoonComplexProcedure : byte
 {
-    Shrapnel,
-    Vessels,
+    Vessels = 1,
     Stomach,
     Liver,
     ReinforceNerves,
@@ -126,13 +125,10 @@ public sealed class DeepLagoonComplexSurgerySystem : EntitySystem
                 : TryComp<WoundableComponent>(part, out var tissue) && tissue.CanBleed && !HasComp<DeepLagoonReinforcedVesselsComponent>(body);
         }
 
-        if (procedure is DeepLagoonComplexProcedure.Shrapnel or DeepLagoonComplexProcedure.Vessels)
+        if (procedure == DeepLagoonComplexProcedure.Vessels)
         {
             if (partComp.PartType != BodyPartType.Torso)
                 return false;
-            if (procedure == DeepLagoonComplexProcedure.Shrapnel)
-                return _trauma.HasBodyTrauma(body, "Shrapnel");
-
             if (_trauma.HasBodyTrauma(body, "VeinsDamage"))
                 return true;
             if (_trauma.TryGetBodyTraumas(body, out var shards, "Shrapnel"))

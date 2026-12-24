@@ -93,6 +93,12 @@ public sealed partial class SpeedModifierContactsSystem : EntitySystem
                 if (_whitelistSystem.IsWhitelistPass(slowContactsComponent.IgnoreWhitelist, uid))
                     continue;
 
+                if (slowContactsComponent.OverrideOtherContacts)
+                {
+                    args.ModifySpeed(slowContactsComponent.WalkSpeedModifier, slowContactsComponent.SprintSpeedModifier);
+                    return;
+                }
+
                 walkSpeed += slowContactsComponent.WalkSpeedModifier;
                 sprintSpeed += slowContactsComponent.SprintSpeedModifier;
                 speedModified = true;

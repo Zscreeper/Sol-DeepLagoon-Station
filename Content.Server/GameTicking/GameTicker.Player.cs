@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server._DeepLagoon.ShuttleParking;
 using Content.Shared.Administration;
 using Content.Shared.CCVar;
@@ -20,6 +21,8 @@ namespace Content.Server.GameTicking
     public sealed partial class GameTicker
     {
         [Dependency] private IPlayerManager _playerManager = default!;
+
+        private readonly HashSet<ICommonSession> _pendingDirectJoins = new();
 
         private void InitializePlayer()
         {
@@ -63,14 +66,24 @@ namespace Content.Server.GameTicking
                             var data = new ContentPlayerData(session.UserId, args.Session.Name);
                             data.Mind = mindId;
                             data.Whitelisted = await _db.GetWhitelistStatusAsync(session.UserId); // Nyanotrasen - Whitelist
+                            if (session.Status != SessionStatus.Connected)
+                                break;
+
                             session.Data.ContentDataUncast = data;
                         }
 
                         // Make the player actually join the game.
                         // timer time must be > tick length
-                        Timer.Spawn(0, () => _playerManager.JoinGame(args.Session));
+                        Timer.Spawn(0, () =>
+                        {
+                            if (session.Status == SessionStatus.Connected)
+                                _playerManager.JoinGame(session);
+                        });
 
                         var record = await _db.GetPlayerRecordByUserId(args.Session.UserId);
+                        if (session.Status == SessionStatus.Disconnected)
+                            break;
+
                         var firstConnection = record != null &&
                                               Math.Abs((record.FirstSeenTime - record.LastSeenTime).TotalMinutes) < 1;
 
@@ -115,7 +128,7 @@ namespace Content.Server.GameTicking
                             if (LobbyEnabled)
                                 PlayerJoinLobby(session);
                             else
-                                SpawnWaitDb();
+                                _pendingDirectJoins.Add(session);
 
                             break;
                         }
@@ -148,6 +161,7 @@ namespace Content.Server.GameTicking
 
                 case SessionStatus.Disconnected:
                 {
+                    _pendingDirectJoins.Remove(session);
                     _startingEquipmentReviews.Remove(session.UserId);
                     _chatManager.SendAdminAnnouncement(Loc.GetString("player-leave-message", ("name", args.Session.Name)));
                     if (mindId != null)
@@ -162,24 +176,14 @@ namespace Content.Server.GameTicking
             //When the status of a player changes, update the server info text
             UpdateInfoText();
 
-            async void SpawnWaitDb()
+            async void SpawnObserverWaitDb()
             {
-                try
+                if (!LobbyEnabled)
                 {
-                    await _userDb.WaitLoadComplete(session);
-                }
-                catch (OperationCanceledException)
-                {
-                    // Bail, user must've disconnected or something.
-                    Log.Debug($"Database load cancelled while waiting to spawn {session}");
+                    _pendingDirectJoins.Add(session);
                     return;
                 }
 
-                SpawnPlayer(session, EntityUid.Invalid);
-            }
-
-            async void SpawnObserverWaitDb()
-            {
                 try
                 {
                     await _userDb.WaitLoadComplete(session);
@@ -203,6 +207,32 @@ namespace Content.Server.GameTicking
             }
         }
 
+        private void SpawnPendingDirectJoins()
+        {
+            if (_pendingDirectJoins.Count == 0)
+                return;
+
+            // Maps can be preloaded while the round is waiting to start. Their spawn points
+            // are paused until map initialization, even though sessions can already be in game.
+            if (!LobbyEnabled && (RunLevel == GameRunLevel.PreRoundLobby ||
+                !_map.MapExists(DefaultMap) || !_map.IsInitialized(DefaultMap)))
+                return;
+
+            foreach (var session in _pendingDirectJoins.ToArray())
+            {
+                if (session.Status != SessionStatus.InGame || !_userDb.IsLoadComplete(session) ||
+                    !_pendingDirectJoins.Remove(session))
+                    continue;
+
+                if (LobbyEnabled || !DiscordAdmission.CanEnterRound(session))
+                    PlayerJoinLobby(session);
+                else if (session.GetMind() != null)
+                    JoinAsObserver(session);
+                else
+                    SpawnPlayer(session, EntityUid.Invalid);
+            }
+        }
+
         public HumanoidCharacterProfile GetPlayerProfile(ICommonSession p)
         {
             return (HumanoidCharacterProfile)_prefsManager.GetPreferences(p.UserId).SelectedCharacter;
@@ -212,12 +242,15 @@ namespace Content.Server.GameTicking
         {
             if (!CheckDiscordRoundAdmission(session))
                 return;
+
+            _pendingDirectJoins.Remove(session);
             if (!silent)
                 _chatManager.DispatchServerMessage(session, Loc.GetString("game-ticker-player-join-game-message"));
 
             _playerGameStatuses[session.UserId] = PlayerGameStatus.JoinedGame;
             _startingEquipmentReviews.Remove(session.UserId);
-            _db.AddRoundPlayers(RoundId, session.UserId);
+            if (RoundId != 0)
+                _db.AddRoundPlayers(RoundId, session.UserId);
 
             if (_adminManager.HasAdminFlag(session, AdminFlags.Admin))
             {
@@ -228,7 +261,7 @@ namespace Content.Server.GameTicking
                 }
             }
 
-            RaiseNetworkEvent(new TickerJoinGameEvent(), session.Channel);
+            RaiseNetworkEvent(new TickerJoinGameEvent { ActionLayoutRound = ActionLayoutRound }, session.Channel);
             EntityManager.System<ParkingSystem>().NotifyAutoParkedOwner(session);
         }
 
@@ -236,13 +269,15 @@ namespace Content.Server.GameTicking
             ICommonSession session,
             bool forceLobby = false)
         {
+            _pendingDirectJoins.Remove(session);
             _playerGameStatuses[session.UserId] = LobbyEnabled || !DiscordAdmission.CanEnterRound(session) ? PlayerGameStatus.NotReadyToPlay : PlayerGameStatus.ReadyToPlay;
             if (!DiscordAdmission.CanEnterRound(session))
             {
                 RaiseNetworkEvent(new Content.Shared._DeepLagoon.DiscordLink.DiscordAdmissionRequiredEvent(), session.Channel);
                 return;
             }
-            _db.AddRoundPlayers(RoundId, session.UserId);
+            if (RoundId != 0)
+                _db.AddRoundPlayers(RoundId, session.UserId);
 
             var client = session.Channel;
             RaiseNetworkEvent(new TickerJoinLobbyEvent(), client);

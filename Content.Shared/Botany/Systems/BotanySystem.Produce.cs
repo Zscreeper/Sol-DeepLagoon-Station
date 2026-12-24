@@ -1,12 +1,14 @@
 using Content.Shared.Botany.Components;
+using Content.Shared.Botany.Events;
 using Content.Shared.Botany.Items.Components;
 using Content.Shared.EntityEffects;
 using Content.Shared.Examine;
-using Content.Shared.FixedPoint;
 using Content.Shared.Random.Helpers;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Shared.Botany.Systems;
@@ -67,10 +69,7 @@ public sealed partial class BotanySystem
 
         foreach (var (chem, quantity) in chems.Chemicals)
         {
-            var amount = quantity.Min;
-            if (quantity.PotencyDivisor > 0 && plant.Potency > 0)
-                amount += plant.Potency / quantity.PotencyDivisor;
-            amount = FixedPoint2.Clamp(amount, quantity.Min, quantity.Max);
+            var amount = quantity.GetAmount(plant.Potency);
             solution.MaxVolume += amount;
             solution.AddReagent(chem, amount);
         }
@@ -92,16 +91,28 @@ public sealed partial class BotanySystem
         for (var i = 0; i < amount; i++)
         {
             var product = random.Pick(ent.Comp2.ProductPrototypes);
-            var entity = PredictedSpawnAtPosition(product, position);
-            _transform.SetLocalPosition(entity, Transform(entity).LocalPosition +
+            SpawnGrownProduct(ent.Owner, MetaData(ent.Owner).EntityPrototype!.ID, product, position,
                 new System.Numerics.Vector2(random.NextFloat(-0.25f, 0.25f), random.NextFloat(-0.25f, 0.25f)));
-
-            var produce = EnsureComp<ProduceComponent>(entity);
-            produce.PlantProtoId = MetaData(ent.Owner).EntityPrototype!.ID;
-            produce.PlantData = ClonePlantSnapshotData(ent.Owner, parent: entity);
-            Dirty(entity, produce);
-            ProduceGrown((entity, produce));
-            _appearance.SetData(entity, ProduceVisuals.Potency, ent.Comp1.Potency);
         }
+    }
+
+    /// <summary>Genetics may belong to a saved harvest, whose snapshot has no entity prototype.</summary>
+    public void SpawnGrownProduct(EntityUid genetics, EntProtoId plantPrototype, EntProtoId product,
+        EntityCoordinates position, System.Numerics.Vector2 offset)
+    {
+        // SpawnAtPosition resolves world coordinates back to a possibly different overlapping grid.
+        // Preserve the explicit grid on which the server just reserved the slot.
+        var entity = HasComp<MapGridComponent>(position.EntityId)
+            ? PredictedSpawnAttachedTo(product, position)
+            : PredictedSpawnAtPosition(product, position);
+        _transform.SetLocalPosition(entity, Transform(entity).LocalPosition + offset);
+        var produce = EnsureComp<ProduceComponent>(entity);
+        produce.PlantProtoId = plantPrototype;
+        produce.PlantData = ClonePlantSnapshotData(genetics, parent: entity);
+        Dirty(entity, produce);
+        ProduceGrown((entity, produce));
+        _appearance.SetData(entity, ProduceVisuals.Potency, Comp<PlantComponent>(genetics).Potency);
+        var grown = new ProduceGrownEvent();
+        RaiseLocalEvent(entity, ref grown);
     }
 }

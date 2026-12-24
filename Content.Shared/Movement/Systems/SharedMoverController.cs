@@ -1,9 +1,11 @@
 using Content.Shared.Traits.Assorted.Components;
+using Content.Shared._DeepLagoon.LustWish;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Shared.Mech.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.CCVar;
+using Content.Shared.Doors.Components;
 using Content.Shared.Friction;
 using Content.Shared.Gravity;
 using Content.Shared.Inventory;
@@ -52,6 +54,7 @@ public abstract partial class SharedMoverController : VirtualController
     [Dependency] private   TagSystem _tags = default!;
     [Dependency] private   IEntityManager _entities = default!; // Delta V-NoShoesSilentFootstepsComponent
 
+    private EntityQuery<DoorComponent> _doorQuery;
     protected EntityQuery<CanMoveInAirComponent> CanMoveInAirQuery;
     protected EntityQuery<FootstepModifierComponent> FootstepModifierQuery;
     protected EntityQuery<FTLComponent> FTLQuery;
@@ -88,6 +91,7 @@ public abstract partial class SharedMoverController : VirtualController
         UpdatesBefore.Add(typeof(TileFrictionController));
         base.Initialize();
 
+        _doorQuery = GetEntityQuery<DoorComponent>();
         MoverQuery = GetEntityQuery<InputMoverComponent>();
         MobMoverQuery = GetEntityQuery<MobMoverComponent>();
         ModifierQuery = GetEntityQuery<MovementSpeedModifierComponent>();
@@ -280,7 +284,9 @@ public abstract partial class SharedMoverController : VirtualController
         var weightless = _gravity.IsWeightless(uid);
         var inAirHelpless = false;
 
-        if (physicsComponent.BodyStatus != BodyStatus.OnGround && !CanMoveInAirQuery.HasComponent(uid))
+        // Walking friction would cancel the jump impulse even on mobs with air control.
+        if (physicsComponent.BodyStatus != BodyStatus.OnGround &&
+            (!CanMoveInAirQuery.HasComponent(uid) || HasComp<GravityJumpingComponent>(uid)))
         {
             if (!weightless)
             {
@@ -349,6 +355,12 @@ public abstract partial class SharedMoverController : VirtualController
             }
 
             accel = moveSpeedComponent?.WeightlessAcceleration ?? MovementSpeedModifierComponent.DefaultWeightlessAcceleration;
+            if (mech is { InfantrySpaceControl: true } && moveSpeedComponent != null)
+            {
+                // Keep the zero-gravity speed, but steer and stop like a pedestrian.
+                friction = wishDir == Vector2.Zero ? moveSpeedComponent.FrictionNoInput : moveSpeedComponent.Friction;
+                accel = moveSpeedComponent.Acceleration;
+            }
         }
         else
         {
@@ -375,6 +387,24 @@ public abstract partial class SharedMoverController : VirtualController
                 wishDir = AssertValidWish(mover, walkSpeed, sprintSpeed);
             }
 
+            var landing = false;
+            if (TryComp<LustWishSleepbagMovementComponent>(uid, out var bag))
+            {
+                var elapsed = (float) (Timing.CurTime - bag.Started).TotalSeconds;
+                if (wishDir != Vector2.Zero && (bag.Direction == Vector2.Zero || elapsed >= LustWishSleepbagMovementComponent.Period))
+                {
+                    bag.Direction = Vector2.Normalize(wishDir);
+                    bag.Started = Timing.CurTime;
+                    Dirty(uid, bag);
+                    elapsed = 0;
+                }
+
+                // Preserve slower terrain and other restraints. Sprint never increases stride length.
+                var speed = Math.Min(1.6f, walkSpeed * 1.28f);
+                wishDir = elapsed < LustWishSleepbagMovementComponent.AirTime ? bag.Direction * speed : Vector2.Zero;
+                landing = bag.Direction != Vector2.Zero && elapsed is >= LustWishSleepbagMovementComponent.AirTime and < .47f;
+            }
+
             if (wishDir != Vector2.Zero)
             {
                 friction = moveSpeedComponent?.Friction ?? MovementSpeedModifierComponent.DefaultFriction;
@@ -383,6 +413,7 @@ public abstract partial class SharedMoverController : VirtualController
             else
             {
                 friction = moveSpeedComponent?.FrictionNoInput ?? MovementSpeedModifierComponent.DefaultFrictionNoInput;
+                if (landing) friction = Math.Max(friction, 24f);
                 friction *= tileDef?.Friction ?? 1f;
             }
 
@@ -425,6 +456,7 @@ public abstract partial class SharedMoverController : VirtualController
     {
         var (uid, mover, physicsComponent, xform, tileDef, relaySource, weightless, wishDir) =
             (step.Uid, step.Mover, step.Physics, step.Transform, step.Tile, step.RelaySource, step.Weightless, step.WishDir);
+        velocity = LimitDoorApproach(in step, velocity);
         PhysicsSystem.SetLinearVelocity(uid, velocity, body: physicsComponent);
 
         // Ensures that players do not spiiiiiiin
@@ -649,6 +681,9 @@ public abstract partial class SharedMoverController : VirtualController
             return false;
 
         mobMover.StepSoundDistance -= distanceNeeded;
+
+        var step = new FootstepTakenEvent();
+        RaiseLocalEvent(uid, ref step);
 
         if (FootstepModifierQuery.TryComp(uid, out var moverModifier))
         {

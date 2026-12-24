@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: NovaSector/NovaSector contributors, https://github.com/NovaSector/NovaSector/blob/987e22df42e43c9793622708ed1ccb9967cff1fa/modular_nova/master_files/icons/obj/devices/tools.dmi (state 'signmaker_erp'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | private: NovaSector/NovaSector contributors, https://github.com/NovaSector/NovaSector/blob/987e22df42e43c9793622708ed1ccb9967cff1fa/modular_nova/master_files/icons/effects/holosigns.dmi (state 'holosign_privacy'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | advisory: NovaSector/NovaSector contributors, https://github.com/NovaSector/NovaSector/blob/987e22df42e43c9793622708ed1ccb9967cff1fa/modular_nova/master_files/icons/effects/holosigns.dmi (state 'holosign_erp'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "private",
+      "delays": [
+        [
+          0.2,
+          0.2,
+          0.1,
+          0.7
+        ]
+      ]
+    },
+    {
+      "name": "advisory",
+      "delays": [
+        [
+          0.2,
+          0.2,
+          0.1,
+          0.7
+        ]
+      ]
+    }
+  ]
+}

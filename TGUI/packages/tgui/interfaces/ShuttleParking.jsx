@@ -236,6 +236,10 @@ export const ShuttleParking = () => {
               question={place.paid ? 'Завершить оплаченный выкуп?' : freeReturn ? 'Вернуть шаттл бесплатно со сбросом улучшений и щита?' : `Выкупить за ${place.price} кр.?`}
               disabled={!usable || data.hasShip || !arrival || waiting}
               onConfirm={() => act('redeem', { slot:place.id, dock:arrival, preserveUpgrades:!!place.preserveUpgrades })} />
+            {freeReturn && place.upgradesAvailable && place.fullPrice > 0 && <Confirm label={`Полный выкуп · ${place.fullPrice} кр.`}
+              question={`Выкупить за ${place.fullPrice} кр. с сохранением улучшений и щита?`}
+              disabled={!usable || data.hasShip || !arrival}
+              onConfirm={() => act('redeem', { slot:place.id, dock:arrival, preserveUpgrades:true })} />}
           </> : <>
             <Confirm label={`Обычный выкуп · ${place.price} кр.`}
               question={`Выкупить за ${place.price} кр.? Улучшения машин и щит вернутся к исходному уровню.`}

@@ -36,8 +36,16 @@ public sealed partial class CrashRecoverySystem
         public Guid User = user;
         public int Profile = profile;
         public RecoveryAsset[] Assets = assets;
+        // Automatic delivery can outlive the prepared asset payload.
+        public readonly string[] ImplantPrototypes = incident.TransactionsOnly
+            ? assets.Where(asset => asset.BodyPath is [ImplanterComponent.ImplantSlotId]).Select(asset => asset.Prototype).ToArray()
+            : [];
         public Dictionary<Guid, EntityUid> Entities = new();
         public bool Prepared;
+        public ManualIssue? Manual;
+        public Dictionary<Guid, string> MissingBases = new();
+        public byte[]? Packed;
+        public int Count;
         public bool ReassignProfile;
         public int DestinationProfile;
         public Guid[] DefaultItems = [];
@@ -88,7 +96,10 @@ public sealed partial class CrashRecoverySystem
                 new MapLoadOptions { DeserializationOptions = new DeserializationOptions { StoreYamlUids = true, LogInvalidEntities = false } })) return false;
             var all = loaded.Entities.ToHashSet();
             foreach (var root in all.Where(uid => !TerminatingOrDeleted(uid) && !all.Contains(Transform(uid).ParentUid)).ToArray())
+            {
+                foreach (var _ in EntityManager.System<Persistence.FactionServerTransferSystem>().RemoveFromSnapshot(root)) { }
                 EntityManager.System<Content.Server._Mono.ShipRepair.ShipRepairLineageSystem>().PurgeObsolete(root);
+            }
             foreach (var uid in loaded.Entities)
                 if (!TerminatingOrDeleted(uid)) RepairRecoveredEquipment(uid);
             return true;
@@ -115,15 +126,30 @@ public sealed partial class CrashRecoverySystem
                     ? a with { Location = RecoveryLocation.Persistent } : a).ToArray() };
             var refunds = BuildRefundIndex(verified);
             var header = new RecoveryIncident(verified.Run, [], [], verified.TransactionsOnly);
-            foreach (var group in verified.Assets.Where(a => a.Location == RecoveryLocation.Carried)
+            var external = incident.ExternalAssets?.ToHashSet() ?? [];
+            var carried = verified.Assets.Where(a => a.Location == RecoveryLocation.Carried).ToArray();
+            if (!verified.TransactionsOnly && external.Count != 0)
+            {
+                foreach (var group in carried.Where(a => external.Contains(a.Identity)).GroupBy(a => (a.User, a.Profile)))
+                    bundles.Add(new Bundle(header with { TransactionsOnly = true }, group.Key.User, group.Key.Profile, group.ToArray()));
+                carried = carried.Where(a => !external.Contains(a.Identity)).ToArray();
+            }
+            foreach (var group in carried
                          .GroupBy(a => (a.User, a.Profile)))
             {
                 var bundle = new Bundle(header, group.Key.User, group.Key.Profile, group.ToArray())
                 { Refunds = refunds.GetValueOrDefault(group.Key, []) };
+                if (!header.TransactionsOnly && header.Run.Round > 0)
+                {
+                    bundle.MissingBases = RecoverySuitRepair.MissingBases(bundle.Assets, id => known.GetValueOrDefault(id));
+                    bundle.Count = bundle.Assets.Length;
+                    bundle.Packed = RecoveryArchive.Pack(bundle.Assets);
+                    bundle.Assets = [];
+                }
                 bundles.Add(bundle);
             }
             foreach (var group in refunds)
-                if (!bundles.Any(b => b.Incident.Run.Identity == incident.Run.Identity && b.User == group.Key.User && b.Profile == group.Key.Profile))
+                if (!bundles.Any(b => !b.Incident.TransactionsOnly && b.Incident.Run.Identity == incident.Run.Identity && b.User == group.Key.User && b.Profile == group.Key.Profile))
                 {
                     var bundle = new Bundle(header, group.Key.User, group.Key.Profile, []) { Refunds = group.Value };
                     bundles.Add(bundle);
@@ -254,9 +280,31 @@ public sealed partial class CrashRecoverySystem
         return output.ToString();
     }
 
+    /// <summary>Do not consume a new implant while its previous copy is waiting for automatic delivery.</summary>
+    internal bool HasPendingImplantRecovery(EntityUid body, EntProtoId implant)
+    {
+        if (!_incidentsPrepared && _startupTimeoutNotified)
+            return true;
+
+        if (_bundles.Count == 0)
+            return false;
+
+        // Registration can still be resolving the character slot when the starting gear is issued.
+        TryComp<RecoveryBodyComponent>(body, out var recipient);
+        // The bank binds the character before equipment is issued, even when recovery is still pending.
+        BankCharacterComponent? bank = null;
+        if (recipient == null)
+            TryComp(body, out bank);
+        var user = recipient?.User ?? bank?.User ?? _profileUsers.GetValueOrDefault(body);
+        var profile = recipient?.Profile ?? bank?.Profile;
+        return _bundles.Any(bundle => !bundle.Failed && !bundle.ReassignProfile && bundle.Manual == null &&
+            bundle.User == user && (profile == null || bundle.Profile == profile) &&
+            bundle.ImplantPrototypes.Contains(implant.Id));
+    }
+
     private void QueueDelivery(EntityUid body, Guid user, int profile)
     {
-        foreach (var bundle in _bundles.Where(b => b.User == user && (b.Profile == profile || b.ReassignProfile) && b.Prepared && !b.Failed && !b.Queued))
+        foreach (var bundle in _bundles.Where(b => b.Manual == null && b.User == user && (b.Profile == profile || b.ReassignProfile) && b.Prepared && !b.Failed && !b.Queued))
         {
             bundle.Body = body;
             bundle.DestinationProfile = profile;
@@ -268,6 +316,11 @@ public sealed partial class CrashRecoverySystem
     private void ProcessDelivery()
     {
         if (!_deliveries.TryPeek(out var bundle)) return;
+        if (bundle.Manual != null)
+        {
+            ProcessManualDelivery(bundle);
+            return;
+        }
         if (TerminatingOrDeleted(bundle.Body))
         {
             _deliveries.Dequeue();

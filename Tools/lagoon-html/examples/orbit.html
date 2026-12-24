@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Орбитальный перехват</title>
+<style>
+  .layout { display:flex; flex-direction:column; gap:8px; }
+  canvas { border-style:solid; border-width:1px; border-color:#478ac8; }
+  #score { color:#91caff; font-weight:bold; }
+</style>
+<main class="layout">
+  <h1>Орбитальный перехват</h1>
+  <p>Передвигай радар стрелками или мышью и перехватывай импульсы.</p>
+  <p id="score"></p>
+  <canvas id="screen" width="480" height="300"></canvas>
+  <button id="restart">Начать заново</button>
+</main>
+<script>
+  const screen = document.getElementById('screen');
+  const paint = screen.getContext('2d');
+  const label = document.getElementById('score');
+  const keys = new Set();
+  let player = 240;
+  let time = 0;
+  let score = 0;
+  let record = Number(localStorage.getItem('record') || 0);
+  let pulse = { x: 120, y: 0 };
+  function reset() {
+    player = 240;
+    score = 0;
+    pulse = { x: 120, y: 0 };
+    updateScore();
+  }
+  function updateScore() {
+    label.textContent = 'Перехвачено: ' + score + ' · Рекорд: ' + record;
+  }
+  document.getElementById('restart').addEventListener('click', reset);
+  window.addEventListener('keydown', event => keys.add(event.key));
+  window.addEventListener('keyup', event => keys.delete(event.key));
+  window.addEventListener('blur', () => keys.clear());
+  screen.addEventListener('mousemove', event => { player = event.offsetX; });
+  setInterval(() => {
+    time++;
+    if (keys.has('ArrowLeft')) player -= 9;
+    if (keys.has('ArrowRight')) player += 9;
+    player = Math.max(24, Math.min(456, player));
+    pulse.y += 6;
+    if (pulse.y >= 260) {
+      if (Math.abs(pulse.x - player) < 38) {
+        score++;
+        lagoonSound.play(420 + (score % 8) * 55, 0.1);
+        if (score > record) {
+          record = score;
+          localStorage.setItem('record', record);
+        }
+        updateScore();
+      }
+      pulse = { x: 24 + Math.floor(Math.random() * 432), y: 0 };
+    }
+    paint.fillStyle = '#091523';
+    paint.fillRect(0, 0, 480, 300);
+    paint.fillStyle = '#769ab6';
+    for (let i = 0; i < 22; i++)
+      paint.fillRect(i * 181 % 479, (i * 73 + time) % 299, 2, 2);
+    paint.fillStyle = '#ffd163';
+    paint.beginPath();
+    paint.arc(pulse.x, pulse.y, 8, 0, Math.PI * 2);
+    paint.fill();
+    paint.fillStyle = '#52bef4';
+    paint.fillRect(player - 22, 267, 44, 8);
+    paint.fillRect(player - 6, 259, 12, 8);
+  }, 50);
+  updateScore();
+</script>

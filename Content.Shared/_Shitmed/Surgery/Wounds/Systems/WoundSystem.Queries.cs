@@ -37,6 +37,52 @@ public sealed partial class WoundSystem
         return false;
     }
 
+    // The Damageable value and wound integrity are two views of the same injury.
+    // Never add them together when distributing the patient's ordinary damage.
+    public (FixedPoint2 Raw, FixedPoint2 Wounds) GetTissueDamage(EntityUid part, string type)
+    {
+        var raw = TryComp<DamageableComponent>(part, out var damageable)
+            ? damageable.Damage.DamageDict.GetValueOrDefault(type)
+            : FixedPoint2.Zero;
+        var wounds = FixedPoint2.Zero;
+        foreach (var (id, wound) in GetWoundableWounds(part))
+        {
+            if (wound.IsScar || TerminatingOrDeleted(id) || EntityManager.IsQueuedForDeletion(id)
+                || wound.DamageType.Id != type)
+                continue;
+
+            wounds += wound.WoundIntegrityDamage;
+        }
+
+        return (raw, wounds);
+    }
+
+    public FixedPoint2 GetBodyTissueDamage(EntityUid body, string type)
+    {
+        var total = FixedPoint2.Zero;
+        foreach (var (part, _) in _body.GetBodyChildren(body))
+        {
+            var (raw, wounds) = GetTissueDamage(part, type);
+            total += FixedPoint2.Max(raw, wounds);
+        }
+
+        return total;
+    }
+
+    public FixedPoint2 GetTreatableTissueDamage(EntityUid part, IReadOnlyCollection<string> types)
+    {
+        var total = FixedPoint2.Zero;
+        foreach (var type in types)
+        {
+            var (raw, wounds) = GetTissueDamage(part, type);
+            // When a wound exists, its trauma floor controls treatment progress.
+            // Raw damage without a wound can still be repaired.
+            total += wounds > 0 ? GetHealableIntegrityDamage(part, new[] { type }) : raw;
+        }
+
+        return total;
+    }
+
     public FixedPoint2 GetHealableIntegrityDamage(EntityUid part, IReadOnlyCollection<string> damageTypes)
     {
         var total = FixedPoint2.Zero;
@@ -515,15 +561,12 @@ public sealed partial class WoundSystem
         // The container removal handler clears HoldingWoundable.
         var part = wound.HoldingWoundable;
 
-        // We prevent removal if theres at least one wound holding traumas left.
-        foreach (var trauma in _trauma.GetAllWoundTraumas(woundEntity))
+        // Preserve surgical traumas even when tissue damage reaches zero.
+        if (_trauma.GetAllWoundTraumas(woundEntity).Any())
         {
-            if (_trauma.TraumaBlocksHealing(trauma.Comp.TraumaType))
-            {
-                UpdateWoundableIntegrity(part, woundable);
-                CheckWoundableSeverityThresholds(part, woundable);
-                return false;
-            }
+            UpdateWoundableIntegrity(part, woundable);
+            CheckWoundableSeverityThresholds(part, woundable);
+            return false;
         }
 
         if (!_container.Remove(woundEntity, woundable.Wounds!, false, true))

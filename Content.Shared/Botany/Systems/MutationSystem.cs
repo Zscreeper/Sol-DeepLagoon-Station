@@ -104,9 +104,10 @@ public sealed partial class PlantMutationSystem : EntitySystem
         else
             _plant.PlantingPlant(newPlantUid);
 
-        _plant.ForceUpdate(newPlantUid);
+        // Transfer any pending crop before the new species can attempt a self-harvest.
         var ev = new PlantSpeciesChangedEvent(oldPlant.Owner, newPlantUid, newPlantProto);
         RaiseLocalEvent(ref ev);
+        _plant.ForceUpdate(newPlantUid);
         QueueDel(oldPlant);
     }
 

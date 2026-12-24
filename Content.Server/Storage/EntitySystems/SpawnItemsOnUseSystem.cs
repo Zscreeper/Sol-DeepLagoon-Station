@@ -1,6 +1,7 @@
 using Content.Server.Administration.Logs;
 using Content.Server.Cargo.Systems;
 using Content.Server.Storage.Components;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Database;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
@@ -19,6 +20,7 @@ namespace Content.Server.Storage.EntitySystems
         [Dependency] private PricingSystem _pricing = default!;
         [Dependency] private SharedAudioSystem _audio = default!;
         [Dependency] private SharedTransformSystem _transform = default!;
+        [Dependency] private SharedReconstructionSystem _trace = default!;
 
         public override void Initialize()
         {
@@ -50,6 +52,7 @@ namespace Content.Server.Storage.EntitySystems
             foreach (var proto in spawnEntities)
             {
                 entityToPlaceInHands = _expeditionLoot.SpawnLootAtPosition(uid, proto, coords);
+                _trace.Record(TraceKind.Origin, args.User, entityToPlaceInHands, source: uid, detail: "распаковка");
                 _adminLogger.Add(LogType.EntitySpawn, LogImpact.Low, $"{ToPrettyString(args.User)} used {ToPrettyString(uid)} which spawned {ToPrettyString(entityToPlaceInHands.Value)}");
             }
 

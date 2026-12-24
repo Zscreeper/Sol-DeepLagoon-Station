@@ -4,12 +4,23 @@ using Content.Shared._Shitmed.Targeting;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Shared.Input;
+using Robust.Shared.Localization;
 
 namespace Content.Client._Shitmed.Medical.Surgery;
 
 public sealed class SurgeryDollControl : Control
 {
-    public readonly record struct Part(Texture? Texture, Color Fallback, bool Bleeding, bool Selected, string Name, Action Select);
+    public readonly record struct Part(
+        Texture? Texture,
+        Color Fallback,
+        bool Bleeding,
+        bool Selected,
+        string Name,
+        Action Select,
+        bool IncisionOpen = false,
+        bool Fractured = false,
+        bool InternalBleeding = false,
+        bool Shrapnel = false);
 
     private const float Scale = 7f;
     private static readonly (TargetBodyPart Slot, int X, int Y, int W, int H)[] Regions =
@@ -66,7 +77,18 @@ public sealed class SurgeryDollControl : Control
         foreach (var (slot, hit) in _hitAreas)
         {
             hit.Visible = parts.TryGetValue(slot, out var data);
-            hit.ToolTip = hit.Visible ? data.Name : null;
+            if (!hit.Visible)
+            {
+                hit.ToolTip = null;
+                continue;
+            }
+            var tooltip = data.Name;
+            if (data.IncisionOpen) tooltip += "\n" + Loc.GetString("dl-surgery-marker-incision");
+            if (data.Fractured) tooltip += "\n" + Loc.GetString("dl-surgery-marker-fracture");
+            if (data.InternalBleeding) tooltip += "\n" + Loc.GetString("dl-surgery-marker-internal-bleeding");
+            if (data.Shrapnel) tooltip += "\n" + Loc.GetString("dl-surgery-marker-shrapnel");
+            if (data.Bleeding) tooltip += "\n" + Loc.GetString("dl-surgery-marker-external-bleeding");
+            hit.ToolTip = tooltip;
         }
     }
 
@@ -100,8 +122,37 @@ public sealed class SurgeryDollControl : Control
                 handle.DrawRect(UIBox2.FromDimensions(origin, new Vector2(line, size.Y)), color);
                 handle.DrawRect(UIBox2.FromDimensions(origin + new Vector2(size.X - line, 0), new Vector2(line, size.Y)), color);
             }
+            if (slot == TargetBodyPart.Groin)
+                continue; // Torso and groin are the same entity.
+
             if (part.Bleeding)
-                handle.DrawRect(UIBox2.FromDimensions(origin + new Vector2(size.X - 1.5f * scale, 0), new Vector2(1.5f * scale)), Color.FromHex("#f05050"));
+                handle.DrawRect(UIBox2.FromDimensions(origin + new Vector2(size.X - 0.4f * scale, 0),
+                    new Vector2(0.4f * scale, 1.3f * scale)), Color.FromHex("#f05050"));
+
+            var marker = origin + new Vector2(0.12f * scale, size.Y - 2.85f * scale);
+            var pixel = 0.42f * scale;
+            var stride = 1.42f * scale;
+            // Fixed slots: incision, fracture, vascular trauma, foreign body. Icons never overlap.
+            if (part.IncisionOpen)
+                DrawMarker(handle, marker, pixel, "001010100", Color.FromHex("#ffb45a"));
+            if (part.Fractured)
+                DrawMarker(handle, marker + new Vector2(stride, 0), pixel, "110010011", Color.FromHex("#f4e7bd"));
+            if (part.InternalBleeding)
+                DrawMarker(handle, marker + new Vector2(0, stride), pixel, "010111111", Color.FromHex("#ff4960"));
+            if (part.Shrapnel)
+                DrawMarker(handle, marker + new Vector2(stride, stride), pixel, "010111010", Color.FromHex("#a0dfff"));
+        }
+    }
+
+    private static void DrawMarker(DrawingHandleScreen handle, Vector2 origin, float pixel, string mask, Color color)
+    {
+        handle.DrawRect(UIBox2.FromDimensions(origin, new Vector2(pixel * 3.3f)), Color.FromHex("#20242b"));
+        for (var i = 0; i < mask.Length; i++)
+        {
+            if (mask[i] != '1')
+                continue;
+            var point = origin + new Vector2(i % 3 + 0.15f, i / 3 + 0.15f) * pixel;
+            handle.DrawRect(UIBox2.FromDimensions(point, new Vector2(pixel)), color);
         }
     }
 }

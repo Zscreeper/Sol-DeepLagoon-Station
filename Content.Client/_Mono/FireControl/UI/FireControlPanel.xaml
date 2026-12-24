@@ -83,6 +83,9 @@
                 <Label Name="ShieldHealthLabel" />
                 <ProgressBar Name="ShieldHealthBar" MinValue="0" MaxValue="1" MinHeight="12" />
                 <Label Name="ShieldLoadLabel" />
+                <!-- DeepLagoon start -->
+                <Label Name="ShieldGridLabel" />
+                <!-- DeepLagoon end -->
               </BoxContainer>
               <PanelContainer VerticalExpand="True" Margin="0 3 0 3">
                 <PanelContainer.PanelOverride>

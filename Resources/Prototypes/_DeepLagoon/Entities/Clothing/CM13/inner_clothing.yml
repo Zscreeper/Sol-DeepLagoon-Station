@@ -1,0 +1,394 @@
+# Sprite attribution/license: see each RSI meta.json.
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerAgent007
+  name: "Agent 007 suit"
+  description: "Part of a uniform set."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/agent_007.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/agent_007.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerBesslavnyeUblyudki
+  name: "Inglourious Basterds uniform"
+  description: "Part of a uniform set."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/besslavnye_ublyudki.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/besslavnye_ublyudki.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerDelovaya
+  name: "business suit"
+  description: "Formal attire for meetings and negotiations."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/delovaya.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/delovaya.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerDelovayaZhen
+  name: "women's business suit"
+  description: "Formal attire for meetings and negotiations."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/delovaya_zhen.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/delovaya_zhen.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerDorogoBogato
+  name: "luxury suit"
+  description: "Formal attire for meetings and negotiations."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/dorogo_bogato.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/dorogo_bogato.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerFemboykoeNeTrogatRukiOtorvetNakhuyAstolfoNgYubka
+  name: "Astolfo holiday skirt"
+  description: "Part of a uniform set."
+  components:
+  - type: InteractionPanelCoverage
+    openHem: true
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/astolfo_ng/yubka.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/astolfo_ng/yubka.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerFemboykoeNeTrogatRukiOtorvetNakhuyAstolfoNgYubka18
+  name: "Astolfo holiday skirt No. 18"
+  description: "Part of a uniform set."
+  components:
+  - type: InteractionPanelCoverage
+    openHem: true
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/astolfo_ng/yubka_18.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/astolfo_ng/yubka_18.rsi
+  - type: Item
+    inhandVisuals:
+      left:
+      - state: inhand-left
+      right:
+      - state: inhand-right
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerKorpStorgiy
+  name: "formal corporate uniform"
+  description: "Formal attire for meetings and negotiations."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/korp_storgiy.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/korp_storgiy.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerStrogaya
+  name: "formal uniform"
+  description: "Part of a uniform set."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/strogaya.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/strogaya.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaAsoAsoBlack
+  name: "black ASO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_black.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_black.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+      jumpsuit-avali:
+      - state: equipped-INNERCLOTHING-avali
+      - state: jacket-equipped-INNERCLOTHING-avali
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaAsoAsoBlackAlt
+  name: "alternate black ASO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_black_alt.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_black_alt.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+      jumpsuit-avali:
+      - state: equipped-INNERCLOTHING-avali
+      - state: jacket-equipped-INNERCLOTHING-avali
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaAsoAsoFormal
+  name: "ASO dress uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_formal.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_formal.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+      jumpsuit-avali:
+      - state: equipped-INNERCLOTHING-avali
+      - state: jacket-equipped-INNERCLOTHING-avali
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaAsoAsoFormalAlt
+  name: "alternate ASO dress uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_formal_alt.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_formal_alt.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+      jumpsuit-avali:
+      - state: equipped-INNERCLOTHING-avali
+      - state: jacket-equipped-INNERCLOTHING-avali
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaAsoAsoOperations
+  name: "ASO operations uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_operations.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/aso/aso_operations.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+      jumpsuit-avali:
+      - state: equipped-INNERCLOTHING-avali
+      - state: jacket-equipped-INNERCLOTHING-avali
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaBo
+  name: "BO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/bo.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/bo.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoFormalBlack
+  name: "black CO dress uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/formal_black.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/formal_black.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoFormalWhite
+  name: "white CO dress uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/formal_white.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/formal_white.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoGreyJumpsuit
+  name: "grey CO jumpsuit"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/grey_jumpsuit.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/grey_jumpsuit.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoJumpsuit
+  name: "CO jumpsuit"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/jumpsuit.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/jumpsuit.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoService
+  name: "CO service uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/service.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/service.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandard
+  name: "standard CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandardClassic
+  name: "classic CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/classic.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/classic.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandardDesert
+  name: "desert CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/desert.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/desert.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandardJungle
+  name: "jungle CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/jungle.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/jungle.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandardSnow
+  name: "winter CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/snow.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/snow.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaCoStandardUrban
+  name: "urban CO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/urban.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/co/standard/urban.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaFormalService
+  name: "service dress uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/formal_service.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/formal_service.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaGeneral
+  name: "general's uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/general.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/general.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaIo
+  name: "IO uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/io.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/io.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: DLClothingInnerVoennayaFormaOperations
+  name: "operations uniform"
+  description: "Military clothing for duty and training."
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/operations.rsi
+  - type: Clothing
+    sprite: _DeepLagoon/Clothing/CM13/InnerClothing/voennaya_forma/operations.rsi
+    clothingVisuals:
+      jumpsuit:
+      - state: equipped-INNERCLOTHING
+      - state: jacket-equipped-INNERCLOTHING

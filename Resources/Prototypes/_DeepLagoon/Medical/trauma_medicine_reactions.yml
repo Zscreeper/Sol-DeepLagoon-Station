@@ -1,0 +1,51 @@
+- type: reaction
+  id: DLIbuprofen
+  reactants:
+    Inaprovaline:
+      amount: 4
+    Kelotane:
+      amount: 4
+  products:
+    DLIbuprofen: 5
+
+- type: reaction
+  id: DLTramadol
+  reactants:
+    DLIbuprofen:
+      amount: 5
+    Tricordrazine:
+      amount: 5
+    DexalinPlus:
+      amount: 5
+  products:
+    DLTramadol: 5
+
+- type: reaction
+  id: DLMorphine
+  reactants:
+    DLTramadol:
+      amount: 5
+    Diphenhydramine:
+      amount: 5
+    Leporazine:
+      amount: 5
+  products:
+    DLMorphine: 5
+
+- type: reaction
+  id: DLOrganex
+  # Inaprovaline + Kelotane also make ibuprofen. Prefer the complete Organex recipe.
+  priority: 1
+  reactants:
+    Inaprovaline:
+      amount: 3
+    Tricordrazine:
+      amount: 5
+    Kelotane:
+      amount: 3
+    TranexamicAcid:
+      amount: 4
+    Omnizine:
+      amount: 5
+  products:
+    DLOrganex: 2

@@ -1027,6 +1027,52 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.ToTable("preference", (string)null);
                 });
 
+            modelBuilder.Entity("Content.Server.Database.PrivateLoadoutChange", b =>
+                {
+                    b.Property<string>("Item")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account");
+
+                    b.Property<long>("ChangedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("comment");
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("granted");
+
+                    b.Property<string>("OperatorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("operator_name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Item", "Revision")
+                        .HasName("PK_private_loadout_changes");
+
+                    b.HasIndex("UserId", "Item", "Revision")
+                        .HasDatabaseName("IX_private_loadout_changes_user_id_item_revision");
+
+                    b.ToTable("private_loadout_changes", (string)null);
+                });
+
             modelBuilder.Entity("Content.Server.Database.Profile", b =>
                 {
                     b.Property<string>("ArousalPreferencesJson")
@@ -1799,6 +1845,16 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.ToTable("wayfarer_safety_deposit_box", (string)null);
                 });
 
+            modelBuilder.Entity("Content.Server.Database.SafetyDepositPart", b =>
+                {
+                    b.Property<int>("ItemId").HasColumnType("INTEGER").HasColumnName("item_id");
+                    b.Property<int>("Part").HasColumnType("INTEGER").HasColumnName("part");
+                    b.Property<byte[]>("Data").IsRequired().HasColumnType("BLOB").HasColumnName("data");
+                    b.Property<int>("Size").HasColumnType("INTEGER").HasColumnName("size");
+                    b.HasKey("ItemId", "Part").HasName("PK_safety_deposit_parts");
+                    b.ToTable("safety_deposit_parts", (string)null);
+                });
+
             modelBuilder.Entity("Content.Server.Database.WayfarerSafetyDepositBoxItem", b =>
                 {
                     b.Property<int>("Id")
@@ -2441,6 +2497,16 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.Navigation("Profile");
                 });
 
+            modelBuilder.Entity("Content.Server.Database.SafetyDepositPart", b =>
+                {
+                    b.HasOne("Content.Server.Database.WayfarerSafetyDepositBoxItem", null)
+                        .WithMany("Parts")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_safety_deposit_parts_item");
+                });
+
             modelBuilder.Entity("Content.Server.Database.WayfarerSafetyDepositBoxItem", b =>
                 {
                     b.HasOne("Content.Server.Database.WayfarerSafetyDepositBox", "Box")
@@ -2590,6 +2656,11 @@ namespace Content.Server.Database.Migrations.Sqlite
             modelBuilder.Entity("Content.Server.Database.WayfarerSafetyDepositBox", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Content.Server.Database.WayfarerSafetyDepositBoxItem", b =>
+                {
+                    b.Navigation("Parts");
                 });
 #pragma warning restore 612, 618
         }

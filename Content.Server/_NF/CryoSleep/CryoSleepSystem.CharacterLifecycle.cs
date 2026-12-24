@@ -19,6 +19,7 @@ public sealed partial class CryoSleepSystem
     private readonly Dictionary<(NetUserId User, int Slot), Guid> _roundCharacterIds = new();
     private readonly Dictionary<EntityUid, (NetUserId User, Guid Id)> _bodyCharacters = new();
     private readonly HashSet<Guid> _usedCharacters = new();
+    private readonly HashSet<NetUserId> _characterReentryPermissions = new();
     // Death history is not permission to spawn again. Keep an owner-local index
     // of the actual original bodies and minds until deep sleep or round cleanup.
     private readonly HashSet<Guid> _deadCharacters = new();
@@ -47,6 +48,11 @@ public sealed partial class CryoSleepSystem
 
     public void RegisterCharacterSlot(EntityUid body, NetUserId user, int slot)
     {
+        // Consume only after a replacement body has actually spawned. Keep old
+        // bodies under their old identity so their cleanup cannot unlock this one.
+        if (_characterReentryPermissions.Remove(user))
+            ForgetCharacterSlot(user, slot);
+
         var id = GetRoundCharacterId(user, slot);
         _bodyCharacters[body] = (user, id);
         RememberBodyMind(body);
@@ -66,8 +72,24 @@ public sealed partial class CryoSleepSystem
             ? info.Id : null;
     }
 
+    public bool TryGetBodyCharacterSlot(EntityUid body, NetUserId user, out int slot)
+    {
+        slot = -1;
+        if (!_bodyCharacters.TryGetValue(body, out var identity) || identity.User != user) return false;
+        foreach (var (key, id) in _roundCharacterIds)
+        {
+            if (key.User != user || id != identity.Id) continue;
+            slot = key.Slot;
+            return true;
+        }
+        return false;
+    }
+
     public string? GetCharacterSpawnBlock(NetUserId user, int slot)
     {
+        if (_characterReentryPermissions.Contains(user))
+            return null;
+
         var id = GetRoundCharacterId(user, slot);
         if (!_usedCharacters.Contains(id))
             return null;
@@ -90,6 +112,12 @@ public sealed partial class CryoSleepSystem
         // Also blocks abandoning a living body, deleting it, or using a ghost role
         // to create another copy. Revival of the original body is unaffected.
         return "cryo-character-already-played";
+    }
+
+    /// <summary>Allows one successful character spawn this round; repeated grants do not stack.</summary>
+    public void AllowCharacterReentry(NetUserId user)
+    {
+        _characterReentryPermissions.Add(user);
     }
 
     private void OnTrackedCharacterStateChanged(
@@ -284,6 +312,7 @@ public sealed partial class CryoSleepSystem
         _roundCharacterIds.Clear();
         _bodyCharacters.Clear();
         _usedCharacters.Clear();
+        _characterReentryPermissions.Clear();
         _deadCharacters.Clear();
         _registeredBodies.Clear();
         _administrativeDeletions.Clear();

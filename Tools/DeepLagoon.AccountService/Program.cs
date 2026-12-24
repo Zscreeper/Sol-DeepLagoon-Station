@@ -34,14 +34,14 @@ public static class Program
         var operations = app.Services.GetRequiredService<AccountOperations>();
         var slots = new SemaphoreSlim(16, 16);
         var healthSlots = new SemaphoreSlim(1, 1);
-        app.MapGet("/health/live", () => Results.Json(new { alive = true, economy_api_version = 1, paid_subscription_api_version = 1, paid_subscription_upgrade_api_version = 1, security_api_version = 2, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }));
+        app.MapGet("/health/live", () => Results.Json(new { alive = true, economy_api_version = 1, paid_subscription_api_version = 1, paid_subscription_upgrade_api_version = 1, paid_subscription_streak_api_version = 1, security_api_version = 2, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }));
         async Task<IResult> Readiness(HttpContext context)
         {
             using var lease = new AccountRequestLease(healthSlots);
             if (!lease.Acquired) return Results.Json(new { ready = false, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }, statusCode: 503);
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
             cancel.CancelAfter(TimeSpan.FromSeconds(3));
-            try { await operations.CheckSchema(cancel.Token); return Results.Json(new { ready = true, economy_api_version = 1, paid_subscription_api_version = 1, paid_subscription_upgrade_api_version = 1, security_api_version = 2, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }); }
+            try { await operations.CheckSchema(cancel.Token); return Results.Json(new { ready = true, economy_api_version = 1, paid_subscription_api_version = 1, paid_subscription_upgrade_api_version = 1, paid_subscription_streak_api_version = 1, security_api_version = 2, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }); }
             catch { return Results.Json(new { ready = false, economy_api_version = 1, paid_subscription_api_version = 1, paid_subscription_upgrade_api_version = 1, security_api_version = 2, bug_report_reward_api_version = 1, launcher_shop_api_version = 1 }, statusCode: 503); }
         }
         app.MapGet("/health", (Func<HttpContext, Task<IResult>>) Readiness);
@@ -52,10 +52,10 @@ public static class Program
                 return Results.Unauthorized();
             var token = action switch
             {
-                "whitelist" or "remove_whitelist" or "whitelist_check" => settings.WhitelistToken,
+                "whitelist" or "remove_whitelist" or "whitelist_check" or "discord_lookup" => settings.WhitelistToken,
                 "lc_add" or "lc_remove" or "lc_history" or "bug_report_reward" => settings.CoinToken,
                 "economy_supporter" => settings.SupporterToken,
-                "launcher_economy_state" or "launcher_economy_pass" or "launcher_economy_color" or "launcher_economy_referral" => settings.LauncherShopToken,
+                "launcher_economy_state" or "launcher_economy_pass" or "launcher_economy_bundle" or "launcher_economy_color" or "launcher_economy_referral" => settings.LauncherShopToken,
                 _ when action.StartsWith("economy_", StringComparison.Ordinal) => settings.CoinToken,
                 _ => null,
             };
@@ -70,6 +70,12 @@ public static class Program
             deadline.CancelAfter(TimeSpan.FromSeconds(10));
             try
             {
+                if (action == "discord_lookup")
+                {
+                    var lookup = await JsonSerializer.DeserializeAsync<DiscordLookupRequest>(context.Request.Body,
+                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }, deadline.Token);
+                    return Results.Json(operations.LookupDiscord(lookup?.Username));
+                }
                 if (action.StartsWith("economy_", StringComparison.Ordinal) || action.StartsWith("launcher_economy_", StringComparison.Ordinal))
                 {
                     var economy = await JsonSerializer.DeserializeAsync<EconomyRequest>(context.Request.Body,

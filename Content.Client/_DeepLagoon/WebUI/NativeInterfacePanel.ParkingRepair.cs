@@ -32,7 +32,7 @@ public sealed partial class NativeInterfacePanel
         if (!data.Bool("parked"))
         {
             Text(_body, "Для ремонта шаттл удерживается на бесплатной парковке до завершения работ.");
-            Button(_body, "Поставить на парковку", () => Send("park"), usable);
+            Button(_body, "Поставить на парковку", () => Send("park"), usable).HorizontalAlignment = Control.HAlignment.Center;
         }
         if (data.Bool("working")) Text(_body, "Ремонт выполняется. Осталось: " + data.String("remaining") + " с.");
         var layout = new ParkingRepairLayout { HorizontalExpand = true };
@@ -57,18 +57,18 @@ public sealed partial class NativeInterfacePanel
                 menu.AddChild(check);
             }
         }
-        Button(_body, "Починить всё", () =>
+        Button(menu, "Починить всё", () =>
         {
             _parkingRepairSelected.Clear(); _parkingRepairSelected.UnionWith(parts.Select(p => p.String("id")));
             RequestQuote(new TguiData().String("ranges", parts.Length == 1 ? "0" : "0-" + (parts.Length - 1)).String("selectionVersion", data.String("selectionVersion")));
             _body.RemoveAllChildren(); Parking();
         }, enabled && parts.Length > 0);
-        Button(_body, "Рассчитать выбранный ремонт", () => RequestQuote(new TguiData().String("selected", string.Join('|', _parkingRepairSelected))), enabled && _parkingRepairSelected.Count > 0);
+        Button(menu, "Рассчитать выбранный ремонт", () => RequestQuote(new TguiData().String("selected", string.Join('|', _parkingRepairSelected))), enabled && _parkingRepairSelected.Count > 0);
         if (data.String("token").Length > 0)
         {
-            Text(_body, "Материалы по рынку: " + data.String("materials") + " кр. · С комиссией верфи: " + data.String("credits") + " кр.");
-            Text(_body, "Время: " + data.String("seconds") + " с. · Мгновенно: " + data.String("coins") + " LC.");
-            Button(_body, "Подтвердить выбранный ремонт…", () => ShowParkingRepairConfirmation(data), enabled);
+            Text(menu, "Материалы по рынку: " + data.String("materials") + " кр. · С комиссией верфи: " + data.String("credits") + " кр.");
+            Text(menu, "Время: " + data.String("seconds") + " с. · Мгновенно: " + data.String("coins") + " LC.");
+            Button(menu, "Подтвердить выбранный ремонт…", () => ShowParkingRepairConfirmation(data), enabled);
         }
         if (_parkingRepairQuoteVersion is { } version && version != data.String("selectionVersion"))
         {
@@ -142,7 +142,6 @@ internal sealed class NativeParkingRepairPreview : MapGridControl
     internal sealed class View { public Vector2 Offset; public float Range; public bool Framed; }
     private readonly NativeUiData _data;
     private readonly HashSet<string> _selected;
-    private readonly Dictionary<string, List<(OwnedTexture Texture, Color Color)>> _textures = new();
     private readonly Vector2 _center;
     private readonly View _view;
     protected override bool Draggable { get; set; } = true;
@@ -156,16 +155,6 @@ internal sealed class NativeParkingRepairPreview : MapGridControl
         _center = (min + max) / 2;
         WorldRange = ActualRadarRange = view.Framed ? view.Range : Math.Max(2, Math.Max(max.X - min.X, max.Y - min.Y) * .6f);
         Offset = TargetOffset = view.Framed ? view.Offset : Vector2.Zero; view.Framed = true;
-        foreach (var visual in data.Array("visuals"))
-        {
-            var textures = new List<(OwnedTexture, Color)>();
-            foreach (var layer in visual.Array("images"))
-            {
-                using var image = NativeImage.Decode(layer.String("url"));
-                if (image != null) textures.Add(((OwnedTexture)Texture.LoadFromImage(image, "parking-repair-preview"), Color.TryFromHex(layer.String("color"), out var tint) ? tint : Color.White));
-            }
-            _textures[visual.String("id")] = textures;
-        }
     }
     protected override void Draw(DrawingHandleScreen handle)
     {
@@ -178,7 +167,7 @@ internal sealed class NativeParkingRepairPreview : MapGridControl
         foreach (var part in _data.Array("current").OrderBy(p => p.Bool("tile") ? 0 : 1).Concat(_data.Array("parts").OrderBy(p => p.Bool("tile") ? 0 : 1)))
         {
             var ghost = part.String("id").Length > 0;
-            var tint = ghost ? (_selected.Contains(part.String("id")) ? new Color(.3f, 1f, .6f, .85f) : new Color(1f, .5f, .1f, .45f)) : Color.White;
+            var tint = ghost ? (_selected.Contains(part.String("id")) ? new Color(101, 229, 160) : new Color(204, 68, 66)) : Color.White;
             var position = ScalePosition((new Vector2(part.Float("x"), part.Float("y")) - _center - Offset) * new Vector2(1, -1));
             handle.SetTransform(Matrix3x2.CreateRotation(-part.Float("rotation")) * Matrix3x2.CreateTranslation(position) * previous);
             var geometry = part.String("geometry");
@@ -187,13 +176,14 @@ internal sealed class NativeParkingRepairPreview : MapGridControl
             if (geometry == "floor") handle.DrawRect(bounds, ghost ? tint.WithAlpha(.3f) : new Color(67, 82, 87));
             else if (geometry is "wall" or "door")
             {
-                var inset = .165f * scale;
+                var inset = geometry == "door" ? .165f * scale : 0;
                 var outline = new UIBox2(bounds.Left + inset, bounds.Top + inset, bounds.Right - inset, bounds.Bottom - inset);
                 handle.DrawRect(outline, ghost ? tint : new Color(134, 147, 149), false);
                 if (geometry == "door") handle.DrawLine(new Vector2(0, outline.Top), new Vector2(0, outline.Bottom), ghost ? tint : new Color(134, 147, 149));
+                else handle.DrawLine(new Vector2(outline.Left, outline.Top), new Vector2(outline.Right, outline.Bottom), ghost ? tint : new Color(134, 147, 149));
             }
-            else if (_textures.TryGetValue(part.String("visual"), out var textures))
-                foreach (var (texture, color) in textures) handle.DrawTextureRect(texture, UIBox2.FromDimensions(new Vector2(-scale / 2), new Vector2(scale)), color * tint);
+            else
+                handle.DrawRect(UIBox2.FromDimensions(new Vector2(-scale / 4), new Vector2(scale / 2)), ghost ? tint : new Color(134, 147, 149));
             if (ghost) handle.DrawRect(UIBox2.FromDimensions(new Vector2(-scale / 2), new Vector2(scale)), tint, false);
         }
         handle.SetTransform(previous);
@@ -201,7 +191,6 @@ internal sealed class NativeParkingRepairPreview : MapGridControl
     protected override void ExitedTree()
     {
         _view.Offset = Offset; _view.Range = ActualRadarRange;
-        foreach (var texture in _textures.Values.SelectMany(t => t)) texture.Texture.Dispose();
-        _textures.Clear(); base.ExitedTree();
+        base.ExitedTree();
     }
 }

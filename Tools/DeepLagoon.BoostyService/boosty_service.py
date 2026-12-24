@@ -420,7 +420,19 @@ class Store:
                             (*fields.values(), key))
 
     def pending(self, now):
-        return self.db.execute("SELECT * FROM events WHERE state IN ('waiting','retry','sending') AND due<=? ORDER BY key LIMIT 100", (now,)).fetchall()
+        # A retry for an earlier month must finish before the next month of the same
+        # subscription. Other subscribers can still proceed during its backoff.
+        return self.db.execute("""
+            WITH ordered AS (
+                SELECT *, max(due) OVER (
+                    PARTITION BY json_extract(source,'$.user')
+                    ORDER BY json_extract(source,'$.paid_at'), json_extract(source,'$.kind')='up_subscription', key
+                    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                ) AS ready_at FROM events WHERE state IN ('waiting','retry','sending')
+            )
+            SELECT * FROM ordered WHERE ready_at <= ?
+            ORDER BY json_extract(source,'$.paid_at'), json_extract(source,'$.kind')='up_subscription', key LIMIT 100
+            """, (now,)).fetchall()
 
     def status(self):
         return dict(self.db.execute("SELECT state,count(*) FROM events GROUP BY state").fetchall())
@@ -448,7 +460,8 @@ class Accounts:
         result = self.http.request("GET", self.settings.account_url + "/health/ready")
         if result.get("ready") is not True or result.get("paid_subscription_api_version") != 1:
             raise ServiceError("account_upgrade_required")
-        if result.get("paid_subscription_upgrade_api_version") != 1:
+        if (result.get("paid_subscription_upgrade_api_version") != 1 or
+                result.get("paid_subscription_streak_api_version") != 1):
             raise ServiceError("account_upgrade_required")
 
 
@@ -518,17 +531,27 @@ def prepare(event, settings, accounts, resolve_discord=None):
 
 
 def acknowledgement(reply, payload, tier):
+    # The account service knows the complete confirmed history, including payments
+    # before the worker was installed. Validate its award against that exact month.
+    month = reply.get("boosty_month")
+    if type(month) is not int or (month <= 0 if reply.get("applied") else month != 0):
+        raise ServiceError("invalid_payment_acknowledgement")
+    percent = 40 if month >= 4 else 20 if month == 3 else 10 if month == 2 else 0
+    base = GIFTS[tier] - GIFTS.get(payload.get("previous_tier", 0), 0)
     if (reply.get("uid") != payload["expected_uid"] or reply.get("request_id") != payload["request_id"] or
             type(reply.get("balance")) is not int or reply["balance"] < 0 or
             type(reply.get("applied")) is not bool or type(reply.get("awarded")) is not int or
-            reply["awarded"] != (GIFTS[tier] - GIFTS.get(payload.get("previous_tier", 0), 0) if reply["applied"] else 0)):
+            reply["awarded"] != (base * (100 + percent) // 100 if reply["applied"] else 0)):
         raise ServiceError("invalid_payment_acknowledgement")
-    return {k: reply[k] for k in ("uid", "request_id", "balance", "applied", "awarded")}
+    return {k: reply[k] for k in ("uid", "request_id", "balance", "applied", "awarded", "boosty_month")}
 
 
 def deliver(store, settings, accounts, now, resolve_discord=None):
+    blocked = set()
     for row in store.pending(now):
         event = PaidEvent(**json.loads(row["source"]))
+        if event.user in blocked:
+            continue
         try:
             if row["payload"] is None:
                 payload = prepare(event, settings, accounts, resolve_discord)
@@ -542,6 +565,7 @@ def deliver(store, settings, accounts, now, resolve_discord=None):
             store.change(event.key, state="confirmed", acknowledgement=canonical(ack), error=None)
             LOG.info("payment_confirmed event=%s awarded=%d applied=%s", event.key[:12], ack["awarded"], ack["applied"])
         except ServiceError as error:
+            blocked.add(event.user)
             # Explicit account conflicts/authorization failures require attention.
             permanent = isinstance(error, HttpError) and error.status in (400, 401, 403, 409)
             attempts = row["attempts"] + 1

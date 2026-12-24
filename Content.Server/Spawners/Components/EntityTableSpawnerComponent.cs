@@ -4,7 +4,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server.Spawners.Components;
 
-[RegisterComponent, EntityCategory("Spawner"), Access(typeof(ConditionalSpawnerSystem))]
+[RegisterComponent, EntityCategory("Spawner"), Access(typeof(ConditionalSpawnerSystem), typeof(Content.Server.Worldgen.Systems.Debris.DebrisFeaturePlacerSystem))]
 public sealed partial class EntityTableSpawnerComponent : Component
 {
     /// <summary>
@@ -32,5 +32,8 @@ public sealed partial class EntityTableSpawnerComponent : Component
     /// </summary>
     [DataField]
     public bool BiomeTerrain;
+
+    /// <summary>Runtime outputs, so worldgen can own the actual results of nested disposable markers.</summary>
+    [ViewVariables] public readonly List<EntityUid> SpawnedEntities = new();
 }
 

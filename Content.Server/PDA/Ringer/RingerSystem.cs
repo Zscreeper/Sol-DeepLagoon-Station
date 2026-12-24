@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Content.Server.Store.Components;
@@ -20,6 +21,7 @@ namespace Content.Server.PDA.Ringer
 {
     public sealed partial class RingerSystem : SharedRingerSystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private PdaSystem _pda = default!;
         [Dependency] private IGameTiming _gameTiming = default!;
         [Dependency] private IRobustRandom _random = default!;
@@ -96,20 +98,30 @@ namespace Content.Server.PDA.Ringer
 
             // Delay on the client is 0.333, 0.25 is still enough and gives some leeway in case of small time differences
             if (exists && lastSetAt > _gameTiming.CurTime - TimeSpan.FromMilliseconds(250))
+            {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "КПК · слишком частая смена звонка");
                 return;
+            }
 
             lastSetAt = _gameTiming.CurTime;
 
             // Client sent us an updated ringtone so set it to that.
             if (args.Ringtone.Length != RingtoneLength)
+            {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "КПК · неверная длина звонка");
                 return;
+            }
 
             var ev = new BeforeRingtoneSetEvent(args.Ringtone);
             RaiseLocalEvent(uid, ref ev);
             if (ev.Handled)
+            {
+                _trace.Record(TraceKind.Action, args.Actor, uid, detail: "КПК · звонок обработан приложением");
                 return;
+            }
 
             UpdateRingerRingtone(uid, ringer, args.Ringtone);
+            _trace.Record(TraceKind.Action, args.Actor, uid, detail: "КПК · изменён звонок");
         }
 
         private void OnSetUplinkRingtone(EntityUid uid, RingerUplinkComponent uplink, ref BeforeRingtoneSetEvent args)

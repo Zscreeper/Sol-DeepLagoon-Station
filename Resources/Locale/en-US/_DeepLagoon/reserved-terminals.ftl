@@ -1,0 +1,14 @@
+ent-PaymentTerminalReserved = hotel payment terminal
+    .desc = Accepts spessos for the shared hotel treasury. Staff can issue invoices with their hotel ID.
+ent-PaymentTerminalReservedManager = hotel manager's payment terminal
+    .desc = Accepts hotel payments. The manager can check the treasury and withdraw cash with their own ID.
+dl-terminal-reserved-hotel = Laguna Hotel
+dl-terminal-hotel-balance = Hotel treasury holds { $balance } spessos
+dl-terminal-hotel-loading = Retrieving treasury balance…
+dl-terminal-hotel-amount = Amount in spessos
+dl-terminal-hotel-withdraw = Withdraw cash
+dl-terminal-status-hotel_amount = Enter a whole number between 1 and 1,000,000,000 spessos.
+dl-terminal-status-hotel_hand = You need a free hand to receive cash.
+dl-terminal-status-hotel_funds = The hotel treasury has insufficient funds. Enter a smaller amount.
+dl-terminal-status-hotel_cancelled = Cash delivery cancelled. Any debit will be reversed.
+dl-terminal-status-hotel_paid = You received cash from the hotel treasury.

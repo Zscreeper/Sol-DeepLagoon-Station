@@ -2,8 +2,8 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._DeepLagoon.CharacterInfo;
 public static class HeadshotLimits
 {
-    public static int ActiveSlots(int tier, bool booster) => tier > 0 ? Math.Clamp(tier + 1, 2, 4) : booster ? 2 : 1;
-    public static int LibrarySlots(int tier, bool booster) => tier >= 3 ? 10 : tier >= 2 ? 5 : ActiveSlots(tier, booster);
+    public static int ActiveSlots(int tier, bool booster) => Database.LagoonEconomyRules.ActivePortraits(Database.LagoonEconomyRules.ProductTier(tier, false, booster));
+    public static int LibrarySlots(int tier, bool booster) => Database.LagoonEconomyRules.LibraryPortraits(Database.LagoonEconomyRules.ProductTier(tier, false, booster));
     // The engine sandbox explicitly permits this hashing API on the client.
     public static string ContentHash(byte[] bytes) => Convert.ToHexString(SpaceWizards.Sodium.CryptoGenericHashBlake2B.Hash(32, bytes, default));
     public const int MaxBytes = 1024 * 1024;

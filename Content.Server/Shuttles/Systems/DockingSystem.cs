@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Doors.Systems;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Salvage.Expeditions;
@@ -23,6 +24,7 @@ namespace Content.Server.Shuttles.Systems
     {
         private SharedMapSystem _mapManager => Robust.Shared.IoC.IoCManager.Resolve<Robust.Shared.GameObjects.IEntityManager>().System<SharedMapSystem>();
         private SharedMapSystem _mapSystem => Robust.Shared.IoC.IoCManager.Resolve<Robust.Shared.GameObjects.IEntityManager>().System<SharedMapSystem>();
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private DoorSystem _doorSystem = default!;
         [Dependency] private EntityLookupSystem _lookup = default!;
         [Dependency] private PathfindingSystem _pathfinding = default!;
@@ -452,6 +454,7 @@ namespace Content.Server.Shuttles.Systems
             if (!TryGetEntity(args.DockEntity, out var dockEnt) ||
                 !TryComp(dockEnt, out DockingComponent? dockComp))
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Расстыковка · порт не найден");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-undock-fail"));
                 return;
             }
@@ -460,11 +463,14 @@ namespace Content.Server.Shuttles.Systems
 
             if (!CanUndock(dock))
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, dockEnt, detail: "Расстыковка · порт не готов");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-undock-fail"));
                 return;
             }
 
+            var other = dockComp.DockedWith;
             Undock(dock);
+            _trace.Record(TraceKind.Action, args.Actor, uid, dockEnt, other, "Порты расстыкованы");
         }
 
         private void OnRequestDock(EntityUid uid, ShuttleConsoleComponent component, DockRequestMessage args)
@@ -473,6 +479,7 @@ namespace Content.Server.Shuttles.Systems
 
             if (console == null)
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Стыковка · консоль недоступна");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
@@ -482,6 +489,7 @@ namespace Content.Server.Shuttles.Systems
                 !TryComp(ourDock, out DockingComponent? ourDockComp) ||
                 !TryComp(targetDock, out DockingComponent? targetDockComp))
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Стыковка · порт не найден");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
@@ -492,6 +500,7 @@ namespace Content.Server.Shuttles.Systems
             // Mono - check both grids
             if (!CanShuttleDock(shuttleUid, ourDockComp) || !CanShuttleDock(otherShuttleUid, targetDockComp))
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, ourDock, targetDock, "Стыковка · корабль не готов");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
@@ -499,6 +508,7 @@ namespace Content.Server.Shuttles.Systems
             // Frontier: ensure dock initiator isn't receive only.
             if (ourDockComp.ReceiveOnly)
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, ourDock, targetDock, "Стыковка · порт только для приёма");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
@@ -508,6 +518,7 @@ namespace Content.Server.Shuttles.Systems
             if (!TryComp(ourDock, out TransformComponent? xformA) ||
                 xformA.GridUid != shuttleUid)
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, ourDock, targetDock, "Стыковка · порт другого корабля");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
@@ -516,11 +527,15 @@ namespace Content.Server.Shuttles.Systems
             // Also need to check preventpilot + enabled / dockedwith
             if (!CanDock((ourDock.Value, ourDockComp), (targetDock.Value, targetDockComp)))
             {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, ourDock, targetDock, "Стыковка · порты не готовы");
                 _popup.PopupCursor(Loc.GetString("shuttle-console-dock-fail"));
                 return;
             }
 
             Dock((ourDock.Value, ourDockComp), (targetDock.Value, targetDockComp));
+            var docked = ourDockComp.DockedWith == targetDock;
+            _trace.Record(docked ? TraceKind.Action : TraceKind.Refusal, args.Actor, uid, ourDock, targetDock,
+                docked ? "Порты состыкованы" : "Стыковка · соединение не установлено");
         }
 
         public bool CanUndock(Entity<DockingComponent?> dock)
@@ -581,7 +596,7 @@ namespace Content.Server.Shuttles.Systems
             if (args.DockEntities.Count == 0)
                 return;
 
-            var undockedAny = false;
+            var undocked = 0;
 
             foreach (var dockEntity in args.DockEntities)
             {
@@ -598,11 +613,17 @@ namespace Content.Server.Shuttles.Systems
                     continue;
                 }
 
+                var other = dockComp.DockedWith;
                 Undock(dock);
-                undockedAny = true;
+                _trace.Record(TraceKind.Action, args.Actor, uid, dockEnt, other, "Порты расстыкованы");
+                undocked++;
             }
 
-            if (!undockedAny)
+            if (undocked < args.DockEntities.Count)
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Расстыковка · порты не найдены или не готовы",
+                    count: args.DockEntities.Count - undocked);
+
+            if (undocked == 0)
             {
                 _popup.PopupCursor(Loc.GetString("shuttle-console-undock-fail"));
             }

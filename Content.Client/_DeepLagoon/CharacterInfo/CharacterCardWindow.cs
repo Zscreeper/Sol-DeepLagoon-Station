@@ -3,10 +3,12 @@ using System.Linq;
 using Content.Client._DeepLagoon.InteractionPanel;
 using Content.Client._DeepLagoon.WebUI;
 using Content.Client.UserInterface.Controls;
+using Content.Shared.DetailExaminable;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Enums;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.Client._DeepLagoon.CharacterInfo;
 public sealed class CharacterCardWindow : FancyWindow
@@ -21,10 +23,12 @@ public sealed class CharacterCardWindow : FancyWindow
     private readonly CardHost _host;
     private readonly TguiData _data;
     private readonly Dictionary<string, string> _headshots = new();
+    private (byte Erp, byte NonCon, byte Vore) _consents;
     private CharacterCardWindow(EntityUid entity, string name, string speciesName, string flavor, string ooc, byte erp, byte nonCon, byte vore, int slot)
     {
         _entity = entity;
         _slot = slot;
+        _consents = (erp, nonCon, vore);
         Title=Loc.GetString("dl-character-card-title"); SetSize=new Vector2(950,740); MinSize=new Vector2(640,600);
         _sprite.SetEntity(entity);
         _data=new TguiData().String("name",name).String("speciesName",speciesName).String("flavor",flavor).String("ooc",ooc).Number("erp",erp).Number("noncon",nonCon).Number("vore",vore);
@@ -42,6 +46,23 @@ public sealed class CharacterCardWindow : FancyWindow
         _panel.SetState("CharacterCard",_data.ToString());
         OnClose+=Dispose;
     }
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        // Lobby previews use the edited profile; only live cards follow entity state.
+        if (_slot >= 0 || !IoCManager.Resolve<IEntityManager>().TryGetComponent<DetailExaminableComponent>(_entity, out var details))
+            return;
+
+        var consents = (details.Erp, details.NonCon, details.Vore);
+        if (_consents == consents)
+            return;
+
+        _consents = consents;
+        _data.Number("erp", details.Erp).Number("noncon", details.NonCon).Number("vore", details.Vore);
+        _panel.SetState("CharacterCard", _data.ToString());
+    }
+
     public static void Open(EntityUid entity,string name,string flavor,string ooc,byte erp,byte nonCon,byte vore,int slot,string speciesName = "")
     {
         var existing = IoCManager.Resolve<IUserInterfaceManager>().WindowRoot.Children

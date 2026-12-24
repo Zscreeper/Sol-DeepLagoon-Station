@@ -1,0 +1,24 @@
+ent-DLSaunaOven = банная печь
+    .desc = Скромная банная печь с камнями, созданная благодаря удивительным нано-обитателям окружающего пространства. Добавьте немного топлива, налейте воды и наслаждайтесь моментом.
+ent-DLSaunaSteam = пар
+construction-recipe-DLSaunaOven-name = Банная печь
+construction-recipe-DLSaunaOven-description = Печь с камнями для парной. Растопите её досками или бумагой и поддайте пару водой из ведра.
+
+dl-sauna-wet = Камни выглядят влажными.
+dl-sauna-dry = Камни выглядят суховатыми.
+dl-sauna-fuel = Внутри топки видны горючие материалы.
+dl-sauna-ash = Внутри топки видна куча тлеющей золы.
+dl-sauna-full = В топке нет места!
+dl-sauna-no-water = Нет воды!
+dl-sauna-light = Вы разжигаете банную печь.
+dl-sauna-light-other = { CAPITALIZE($user) } разжигает банную печь.
+dl-sauna-stop = Вы перекрываете подачу воздуха в печь.
+dl-sauna-stop-other = { CAPITALIZE($user) } перекрывает подачу воздуха в печь.
+dl-sauna-wood = Вы бросаете щепки в топку печи.
+dl-sauna-wood-other = { CAPITALIZE($user) } бросает щепки в топку печи.
+dl-sauna-bin = Вы добавляете в топку печи целый лоток бумаги.
+dl-sauna-bin-other = { CAPITALIZE($user) } добавляет в топку печи целый лоток бумаги.
+dl-sauna-paper = Вы бросаете немного бумаги в топку печи.
+dl-sauna-paper-other = { CAPITALIZE($user) } бросает немного бумаги в топку печи.
+dl-sauna-pour = Вы подливаете немного воды на камни.
+dl-sauna-pour-other = { CAPITALIZE($user) } подливает немного воды на камни.

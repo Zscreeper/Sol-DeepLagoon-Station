@@ -24,8 +24,10 @@ export const ShuttleConsole = () => {
   const nav = data.nav || {}, weapons = data.weapons || {}, map = data.map || {}, dock = data.dock || {};
   const shield = data.shield || {}, hull = data.hull || {};
   const mode = data.mode || 0;
+  const accent = /^#[\da-f]{6}$/i.test(data.propertyAccent || '') ? data.propertyAccent : undefined;
   const send = (channel, id, value) => act(channel, { id, ...(value === undefined ? {} : { value: String(value) }) });
-  return <ShipConsoleFrame className="ShuttleConsole" data-mode={mode}>
+  return <ShipConsoleFrame className="ShuttleConsole" data-mode={mode} data-custom-accent={!!accent}
+    style={accent ? { '--property-accent': accent } : undefined}>
     <header><span className="ShuttleConsole__sticker">{nav.name || 'Консоль шаттла'}</span>
       <nav>{['Пилот / орудия', 'Карта / FTL', 'Стыковка', 'Состояние'].map((name, i) =>
         <Key key={name} selected={mode === i} onClick={() => act('mode', { value: i })}>{name}</Key>)}</nav>
@@ -44,6 +46,8 @@ export const ShuttleConsole = () => {
           <Key selected={map.ftl} disabled={map.disabled} onClick={() => send('map', 'ftl')}>FTL</Key>
           <Key selected={map.autopilot} disabled={map.autopilotDisabled} onClick={() => send('map', 'autopilot')}>Автопилот</Key>
           <Key disabled={map.refreshDisabled} onClick={() => send('map', 'refresh')}>Обновить</Key></div>
+        {map.finishExpedition && <Key disabled={map.finishExpeditionDisabled} onClick={() => send('map', 'finishExpedition')}>
+          {map.finishExpeditionLabel}</Key>}
         <Field label="Найти объект сектора" value={map.search} live onCommit={value => send('map', 'search', value)} />
       </section>}
       <div className="ShuttleConsole__sidebar-scroll">
@@ -68,6 +72,11 @@ export const ShuttleConsole = () => {
         <progress className="ShuttleConsole__progress" max="1" value={shield.health || 0}
           aria-label="Прочность щита" />
         <div>{Math.round((shield.health || 0) * 100)}% · {Math.round((shield.draw || 0) / 1000)} / {Math.round((shield.maxDraw || 0) / 1000)} кВт</div>
+        {/* DeepLagoon start */}
+        {shield.gridBonus > 0 && <div className="ShuttleConsole__status">
+          {`Запас сети: +${Math.round(shield.gridBonus * 100)}% · ${Math.round((shield.gridSurplus || 0) / 1000)} кВт свободно`}
+        </div>}
+        {/* DeepLagoon end */}
       </section>}
     </div></aside></main>}
   </ShipConsoleFrame>;

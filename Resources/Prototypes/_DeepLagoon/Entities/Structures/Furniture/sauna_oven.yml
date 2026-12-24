@@ -1,0 +1,54 @@
+- type: entity
+  parent: BaseStructure
+  id: DLSaunaOven
+  name: sauna oven
+  description: A modest sauna oven with stones. Add fuel, pour on some water and enjoy the moment.
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Structures/sauna_oven.rsi
+    noRot: true
+    layers:
+    - state: sauna_oven
+      map: ["enum.ToggleableVisuals.Layer"]
+    - state: sauna_oven_on_overlay
+      visible: false
+      map: ["fire"]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.ToggleableVisuals.Enabled:
+        enum.ToggleableVisuals.Layer:
+          True: { state: sauna_oven_on }
+          False: { state: sauna_oven }
+        fire:
+          True: { visible: true }
+          False: { visible: false }
+  - type: SaunaOven
+  - type: Damageable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: Construction
+    graph: DLSaunaOven
+    node: oven
+
+- type: entity
+  id: DLSaunaSteam
+  name: steam
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/Effects/sauna_steam.rsi
+    state: smoke
+    drawdepth: Effects
+  - type: TimedDespawn
+    lifetime: 0.5
+  - type: Tag
+    tags:
+    - HideContextMenu

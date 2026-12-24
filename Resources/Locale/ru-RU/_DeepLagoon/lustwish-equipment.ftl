@@ -1,13 +1,14 @@
 
 dl-interaction-panel-tab-gear = Аксессуары
-dl-interaction-panel-gear-help = Держите аксессуар, ключ или пульт в активной руке. Действия в панели выполняются независимо от предпочтений участников. Соблюдайте правила сервера. Освобождение и экстренное снятие доступны для себя.
+dl-interaction-panel-gear-help = Держите предмет в активной руке. Предметы LustWish применяются без запроса. Освобождение занимает 10 с, из смирительной рубашки — 2 мин без движения. Экстренное снятие действует сразу.
 dl-interaction-panel-gear-held = В руке
 dl-interaction-panel-gear-empty = Закреплённых аксессуаров нет.
 dl-interaction-panel-gear-attach = Закрепить
 dl-lustwish-op-attach = Закрепить
 dl-interaction-panel-gear-remove = Снять
 dl-lustwish-op-remove = Снять
-dl-interaction-panel-gear-escape = Освободиться (10 с)
+dl-lustwish-shock-refusal = Вы не можете снять этот ошейник самостоятельно. Попросите о помощи или выберите «OOC-побег» в меню ошейника.
+dl-interaction-panel-gear-escape = Освободиться
 dl-lustwish-op-escape = Освободиться (10 с)
 dl-interaction-panel-gear-release-all = Снять всё с себя немедленно
 dl-lustwish-op-release-all = Снять всё с себя немедленно
@@ -45,6 +46,10 @@ dl-lustwish-wipe-used = dirty serviette
 dl-lustwish-wipe-used-description = Фу... Выбросьте это в мусор!
 
 dl-lustwish-color-action = Изменить цвет
+dl-lustwish-color-fabric = Ткань
+dl-lustwish-color-trim = Отделка
+dl-lustwish-color-fur = Уши снаружи и хвост
+dl-lustwish-color-inner-ears = Внутренняя часть ушей
 dl-lustwish-color-apply = Применить
 ent-ActionLustWishChooseColor = Изменить цвет
     .desc = Открыть цветовой круг для этого предмета.
@@ -55,3 +60,6 @@ dl-lustwish-slot-neck3 = Шея 3
 
 ent-DLLustWishPortalProjection = LustWish Portal
     .desc = Портал, в который человек может поместиться частично.
+
+dl-lustwish-pole-busy = Шест уже занят.
+dl-lustwish-pole-dance = { CAPITALIZE($user) } танцует на шесте!

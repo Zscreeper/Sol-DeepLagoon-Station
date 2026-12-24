@@ -4,6 +4,7 @@ using Robust.Shared.Threading;
 using System.Linq;
 using System.Numerics;
 using Content.Server.Destructible;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Server._DeepLagoon.SpaceEnvironment;
 using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
@@ -25,6 +26,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private GreenZoneSystem _greenZones = default!;
+    [Dependency] private CombatTraceSystem _combatTrace = default!;
 
     // <Mono>
     private EntityQuery<PhysicsComponent> _physQuery;
@@ -54,8 +56,9 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
             var start = _transformSystem.GetMapCoordinates(uid);
             var impact = collisionCoordinates ?? _transformSystem.GetMapCoordinates(target);
             if (start.MapId == impact.MapId &&
-                _greenZones.TryFindBoundary(start, impact.Position - start.Position, out _))
+                _greenZones.TryFindBoundary(start, impact.Position - start.Position, out var fraction))
             {
+                _combatTrace.End(uid, "граница зелёной зоны", start.Offset((impact.Position - start.Position) * fraction));
                 component.ProjectileSpent = true;
                 QueueDel(uid);
                 return null;
@@ -74,7 +77,17 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         // var deleted = Deleted(target); // Mono: Unused
 
         // Call base implementation to handle damage application and other effects
+        _combatTrace.Contact(uid, target, collisionCoordinates);
+        using var damageSource = _combatTrace.DamageFrom(uid);
+        var reflections = component.ReflectionCount;
         var modifiedDamage = base.ProjectileCollide(projectile, target, collisionCoordinates, predicted);
+
+        // A reflection returns no damage, but the projectile is still in flight.
+        if (component.ReflectionCount != reflections)
+        {
+            _combatTrace.Reflected(uid, target, collisionCoordinates);
+            return null;
+        }
 
         if (modifiedDamage == null)
         {
@@ -87,6 +100,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
             // mono end
 
             component.ProjectileSpent = true;
+            _combatTrace.End(uid, "остановлен без урона", collisionCoordinates);
             if (component.DeleteOnCollide)
                 QueueDel(uid);
             return null;
@@ -134,6 +148,8 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         }
 
         // Mono
+        if (_combatTrace.Enabled)
+            _combatTrace.Result(uid, target, (float) modifiedDamage.GetTotal(), component.ProjectileSpent, collisionCoordinates);
         if (component.ProjectileSpent)
         {
             var spEv = new ProjectileSpentEvent();
@@ -207,9 +223,11 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
             var travelVelocity = GetProjectileTravelVelocity(comp, body, xform);
             // Green zone / ship boundary checks operate in map space.
             var mapVelocity = comp.RaycastResetVelocity ?? _physics.GetMapLinearVelocity(uid, body, xform);
+            _combatTrace.Course(uid, mapVelocity, xform);
             if (_greenZones.IsShipProjectile(uid, comp) &&
-                _greenZones.TryFindBoundary(_transformSystem.GetMapCoordinates(xform), mapVelocity * frameTime, out _))
+                _greenZones.TryFindBoundary(_transformSystem.GetMapCoordinates(xform), mapVelocity * frameTime, out var fraction))
             {
+                _combatTrace.End(uid, "граница зелёной зоны", _transformSystem.GetMapCoordinates(xform).Offset(mapVelocity * frameTime * fraction));
                 comp.ProjectileSpent = true;
                 QueueDel(uid);
                 continue;

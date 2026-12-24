@@ -6,7 +6,7 @@
                       SetSize="1200 800"
                       MinSize="1100 700">
     <BoxContainer Orientation="Vertical">
-        <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="0 8 0 2">
+        <PanelContainer Name="PropertyFrame" VerticalExpand="True" HorizontalExpand="True" Margin="0 8 0 2">
             <PanelContainer.PanelOverride>
                 <graphics:StyleBoxFlat BorderThickness="7" BorderColor="#252525" BackgroundColor="#3d474d"/>
             </PanelContainer.PanelOverride>

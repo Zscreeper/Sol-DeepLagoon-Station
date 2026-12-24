@@ -1,5 +1,6 @@
 ﻿using Content.Shared.Administration;
 using Robust.Shared.Console;
+using Content.Server._DeepLagoon.Administration;
 
 namespace Content.Server.Administration.Commands
 {
@@ -29,6 +30,12 @@ namespace Content.Server.Administration.Commands
                     }
 
                     var componentType = registration.Type;
+                    if (componentType == typeof(GridEditorOriginComponent))
+                    {
+                        shell.WriteError("Grid Editor origin is protected.");
+                        break;
+                    }
+
                     var components = entityManager.GetAllComponents(componentType, true);
 
                     var i = 0;

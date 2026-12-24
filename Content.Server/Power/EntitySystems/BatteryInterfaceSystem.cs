@@ -1,4 +1,5 @@
-﻿using Content.Server.Power.Components;
+﻿using Content.Shared._DeepLagoon.Reconstruction;
+using Content.Server.Power.Components;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Robust.Server.GameObjects;
@@ -21,6 +22,7 @@ namespace Content.Server.Power.EntitySystems;
 public sealed partial class BatteryInterfaceSystem : EntitySystem
 {
     private static readonly Enum BatteryUiKeyBoxed = BatteryUiKey.Key;
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private UserInterfaceSystem _uiSystem = null!;
 
     public override void Initialize()
@@ -44,25 +46,37 @@ public sealed partial class BatteryInterfaceSystem : EntitySystem
     private void HandleSetInputBreaker(Entity<BatteryInterfaceComponent> ent, ref BatterySetInputBreakerMessage args)
     {
         var netBattery = Comp<PowerNetworkBatteryComponent>(ent);
+        if (netBattery.CanCharge == args.On)
+            return;
         netBattery.CanCharge = args.On;
+        _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: args.On ? "Вход батареи включён" : "Вход батареи выключен");
     }
 
     private void HandleSetOutputBreaker(Entity<BatteryInterfaceComponent> ent, ref BatterySetOutputBreakerMessage args)
     {
         var netBattery = Comp<PowerNetworkBatteryComponent>(ent);
+        if (netBattery.CanDischarge == args.On)
+            return;
         netBattery.CanDischarge = args.On;
+        _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: args.On ? "Выход батареи включён" : "Выход батареи выключен");
     }
 
     private void HandleSetChargeRate(Entity<BatteryInterfaceComponent> ent, ref BatterySetChargeRateMessage args)
     {
         var netBattery = Comp<PowerNetworkBatteryComponent>(ent);
+        var previous = netBattery.MaxChargeRate;
         netBattery.MaxChargeRate = Math.Clamp(args.Rate, ent.Comp.MinChargeRate, ent.Comp.MaxChargeRate);
+        if (_trace.Enabled && previous != netBattery.MaxChargeRate)
+            _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: $"Мощность заряда · {netBattery.MaxChargeRate:0.##} Вт");
     }
 
     private void HandleSetDischargeRate(Entity<BatteryInterfaceComponent> ent, ref BatterySetDischargeRateMessage args)
     {
         var netBattery = Comp<PowerNetworkBatteryComponent>(ent);
+        var previous = netBattery.MaxSupply;
         netBattery.MaxSupply = Math.Clamp(args.Rate, ent.Comp.MinSupply, ent.Comp.MaxSupply);
+        if (_trace.Enabled && previous != netBattery.MaxSupply)
+            _trace.Record(TraceKind.Action, args.Actor, ent.Owner, detail: $"Мощность разряда · {netBattery.MaxSupply:0.##} Вт");
     }
 
     public override void Update(float frameTime)

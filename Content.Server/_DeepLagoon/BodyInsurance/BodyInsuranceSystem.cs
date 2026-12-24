@@ -1,3 +1,6 @@
+using Content.Server.Administration.Logs;
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using Content.Server._Mono.Cleanup;
 using Content.Server._NF.Bank;
 using Content.Server.Body.Components;
@@ -36,6 +39,8 @@ namespace Content.Server._DeepLagoon.BodyInsurance;
 
 public sealed partial class BodyInsuranceSystem : EntitySystem
 {
+
+    [Dependency] private ISharedAdminLogManager _adminLogs = default!;
 
     [Dependency]
     private LagoonCoinSystem _lagoonCoins = default!;
@@ -199,13 +204,26 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
             SuitSensorMode.SensorCords);
     }
 
-    private bool TryEvacuateIntoBag(
-    EntityUid body,
-    EntityCoordinates destination)
-    {
+    private static AdminLogAccount? PolicyOwner(BodyInsuranceComponent policy) =>
+        policy.InsuranceAccount is { } account ? new AdminLogAccount(account.UserId) : null;
 
+    private void LogRescue(EntityUid body, BodyInsuranceComponent policy, EntityUid bag, MapCoordinates origin,
+        EntityCoordinates destination, bool consumed, string route)
+    {
+        var owner = PolicyOwner(policy);
+        var status = consumed ? "полис израсходован" : "полис не израсходован";
+        _adminLogs.Add(LogType.BodyInsurance, LogImpact.Medium,
+            $"{route} — тело {ToPrettyString(body):body}{(owner.HasValue ? ", владелец полиса " : ""):ownerLabel}{owner}, из {origin} в {destination} на {ToPrettyString(destination.EntityId):target}, мешок {ToPrettyString(bag):bag}, {status}.");
+    }
+
+    private bool TryEvacuateIntoBag(
+        EntityUid body,
+        EntityCoordinates destination,
+        out EntityUid bag)
+    {
+        bag = default;
         if (!TryComp<BodyInsuranceComponent>(
-        body, out var activeInsurance))
+                body, out var activeInsurance))
             return false;
 
         if (!activeInsurance.Insured ||
@@ -214,7 +232,7 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
 
         // Создаём мешок непосредственно
         // в точке назначения в космосе.
-        var bag = Spawn(
+        bag = Spawn(
             "BodyInsuranceRescueBag",
             destination);
 
@@ -467,7 +485,8 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
             return;
         }
 
-        if (!TryEvacuateIntoBag(uid, destination))
+        var origin = _transform.GetMapCoordinates(uid);
+        if (!TryEvacuateIntoBag(uid, destination, out var bag))
         {
             _popup.PopupEntity(
                 Loc.GetString(
@@ -484,7 +503,8 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
         RemoveEvacuationEquipment(uid);
 
         // Расходуем страховку.
-        ConsumeInsurance(uid);
+        var consumed = ConsumeInsurance(uid);
+        LogRescue(uid, component, bag, origin, destination, consumed, "Страховой возврат");
 
         // Урон, анимация и звук.
         ApplyReturnBite(uid, component);
@@ -1015,6 +1035,7 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
         if (destination.EntityId != shuttle)
             return false;
 
+        var origin = _transform.GetMapCoordinates(body);
         // Освобождаем персонажа из старого контейнера.
         if (_containers.TryGetContainingContainer(
                 body, out var container))
@@ -1026,7 +1047,7 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
 
         // Создаём эвакуационный мешок на шаттле
         // и помещаем в него персонажа.
-        if (!TryEvacuateIntoBag(body, destination))
+        if (!TryEvacuateIntoBag(body, destination, out var bag))
         {
             Log.Warning(
                 $"BodyInsurance: Expedition bag rescue failed for {body}.");
@@ -1038,7 +1059,8 @@ public sealed partial class BodyInsuranceSystem : EntitySystem
         RemoveEvacuationEquipment(body);
 
         // Расходуем страховку.
-        ConsumeInsurance(body);
+        var consumed = ConsumeInsurance(body);
+        LogRescue(body, insurance, bag, origin, destination, consumed, "Эвакуация на экспедиционный шаттл");
 
         // Наносим 200 единиц тупого урона.
         var damage = new DamageSpecifier();

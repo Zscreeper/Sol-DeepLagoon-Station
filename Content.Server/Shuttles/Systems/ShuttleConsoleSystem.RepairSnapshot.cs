@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server._DeepLagoon.ShuttleParking;
 using Content.Server._Mono.ShipRepair;
 using Content.Server.Shuttles.Components;
@@ -18,16 +19,33 @@ public sealed partial class ShuttleConsoleSystem
     private void OnRepairSnapshot(Entity<ShuttleConsoleComponent> ent, ref ShuttleRepairSnapshotMessage args)
     {
         if (!Transform(ent).Anchored || !this.IsPowered(ent.Owner, EntityManager) ||
-            !_blocker.CanInteract(args.Actor, ent.Owner) || !_access.IsAllowed(args.Actor, ent.Owner) || !_tags.HasTag(args.Actor, CanPilotTag)) return;
+            !_blocker.CanInteract(args.Actor, ent.Owner) || !_access.IsAllowed(args.Actor, ent.Owner) || !_tags.HasTag(args.Actor, CanPilotTag))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Снимок ремонта · консоль недоступна или нет прав");
+            return;
+        }
         if (TryComp<ShuttleConsoleLockComponent>(ent, out var locked) &&
-            EntityManager.System<Content.Shared.Shuttles.Systems.SharedShuttleConsoleLockSystem>().GetEffectiveLockState(ent.Owner, locked)) return;
+            EntityManager.System<Content.Shared.Shuttles.Systems.SharedShuttleConsoleLockSystem>().GetEffectiveLockState(ent.Owner, locked))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Снимок ремонта · консоль заблокирована");
+            return;
+        }
         var ev = new ConsoleShuttleEvent { Console = ent.Owner };
         RaiseLocalEvent(ent.Owner, ref ev);
-        if (ev.Console is not { } console || Transform(console).GridUid is not { } grid || !HasComp<ShuttleComponent>(grid)) return;
+        if (ev.Console is not { } console || Transform(console).GridUid is not { } grid || !HasComp<ShuttleComponent>(grid))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Снимок ремонта · корабль не найден");
+            return;
+        }
         if (!TryComp<ActorComponent>(args.Actor, out var actor) ||
             TryComp<ParkingShuttleComponent>(grid, out var parked) && parked.OwnerAccount != actor.PlayerSession.UserId.UserId ||
-            TryComp<ShipOwnershipComponent>(grid, out var owned) && owned.OwnerUserId != actor.PlayerSession.UserId) return;
+            TryComp<ShipOwnershipComponent>(grid, out var owned) && owned.OwnerUserId != actor.PlayerSession.UserId)
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Снимок ремонта · требуются права владельца");
+            return;
+        }
         var message = "";
+        var captured = false;
         var repairs = EntityManager.System<ShipRepairSystem>();
         var data = EnsureComp<ShipRepairDataComponent>(grid);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -46,6 +64,7 @@ public sealed partial class ShuttleConsoleSystem
                 data.SnapshotReadyAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 20 * 60 * 1000;
                 Dirty(grid, data);
                 message = "Текущее состояние шаттла сохранено для Ship Repair Device. Котировки ремонта по старому снимку недействительны.";
+                captured = true;
             }
             catch (Exception error)
             {
@@ -55,6 +74,7 @@ public sealed partial class ShuttleConsoleSystem
                 _sawmill.Error($"Repair snapshot failed: {error}");
             }
         }
+        _trace.Record(captured ? TraceKind.Action : TraceKind.Refusal, args.Actor, ent.Owner, grid, detail: message);
         _ui.ServerSendUiMessage(ent.Owner, ShuttleConsoleUiKey.Key, new ShuttleRepairSnapshotState(data.SnapshotReadyAt, data.ShipyardLocked, message), args.Actor);
         foreach (var (viewerConsole, viewers) in _hullViewers)
             if (GetHullGrid(viewerConsole) == grid)

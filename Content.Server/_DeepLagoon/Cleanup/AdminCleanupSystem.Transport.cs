@@ -7,6 +7,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Station.Components;
 using Content.Shared._DeepLagoon.Apartments;
 using Content.Shared._Mono.Company;
+using Content.Shared._NF.Shipyard.Components;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Roles;
@@ -177,6 +178,13 @@ public sealed partial class AdminCleanupSystem
         return result.ToList();
     }
 
+    private void VerifyPassenger(Operation job, Target target, EntityUid uid)
+    {
+        if (job.Manager && (!job.Evacuate || target.Evacuation == null ||
+            !target.Evacuation.TryGetValue(uid, out var route) || route != PassengerRoute(uid, target.Route)))
+            throw new InvalidOperationException("изменились пассажиры или маршрут эвакуации");
+    }
+
     private void StepGrid(Operation job)
     {
         if (job.CurrentGrid == null)
@@ -194,6 +202,7 @@ public sealed partial class AdminCleanupSystem
             if (job.Passengers.Count == 0)
             {
                 var occupants = Occupants(target.Uid);
+                foreach (var uid in occupants) VerifyPassenger(job, target, uid);
                 foreach (var route in occupants.Select(uid => PassengerRoute(uid, target.Route)).Distinct()) Landing(job, route);
                 foreach (var uid in occupants) job.Passengers.Enqueue(uid);
                 if (occupants.Count > 0 && ++job.EvacuationPasses > 30) throw new InvalidOperationException("occupants_keep_boarding_grid_retained");
@@ -202,6 +211,7 @@ public sealed partial class AdminCleanupSystem
             while (job.Passengers.TryDequeue(out var passenger))
             {
                 if (!Exists(passenger) || !Aboard(passenger, target.Uid)) continue;
+                VerifyPassenger(job, target, passenger);
                 var route = PassengerRoute(passenger, target.Route); var landing = Landing(job, route);
                 _parking.MoveForAdministrativeCleanup(passenger, landing);
                 if (Aboard(passenger, target.Uid) || Transform(passenger).GridUid != landing.EntityId) throw new InvalidOperationException("passenger_teleport_failed");
@@ -210,7 +220,7 @@ public sealed partial class AdminCleanupSystem
                 if (moved >= 8 || System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 3) break;
             }
             if (job.Passengers.Count > 0 || Occupants(target.Uid).Count > 0) { target.State = "EVACUATING"; return; }
-            CheckGrid(job, target);
+            if (moved != 0) CheckGrid(job, target);
             if (job.Mode == Mode.ParkShips && !target.DeleteOrphan)
             {
                 var console = RequireDestination(job, target.Route);
@@ -232,8 +242,8 @@ public sealed partial class AdminCleanupSystem
 
     private void RetireGrid(Operation job, Target target)
     {
-        CheckGrid(job, target);
-        if (Occupants(target.Uid).Count != 0) throw new InvalidOperationException("occupants_still_aboard");
+        // StepGrid just revalidated the empty hull. Recheck after isolation,
+        // since undocking and moving it can run arbitrary gameplay callbacks.
         var previous = Transform(target.Uid).Coordinates; var previousStation = _stations.GetOwningStation(target.Uid);
         var retired = _maps.CreateMap(out var mapId); _maps.SetPaused(mapId, true);
         EnsureComp<ParkingStagingSnapshotComponent>(retired); EnsureComp<ApartmentIsolationComponent>(retired);
@@ -245,9 +255,14 @@ public sealed partial class AdminCleanupSystem
             _transform.SetCoordinates(target.Uid, new EntityCoordinates(retired, Vector2.Zero));
             if (Occupants(target.Uid).Count != 0 || job.Mode == Mode.Grids && PlayerShipTrace(target.Uid) || job.Mode == Mode.ParkShips && RecordedOwner(target.Uid) != Guid.Empty)
                 throw new InvalidOperationException("occupant_or_owner_appeared_during_isolation");
+            if (job.Mode == Mode.ParkShips && target.DeleteOrphan) CheckOrphan(target.Uid);
             _deletion.Queue(retired);
             if (!_deletion.IsPending(retired)) throw new InvalidOperationException("staged_deletion_not_accepted");
+            EntityManager.System<Content.Server._NF.Shipyard.Systems.ShipyardSystem>().DetachShuttleFragments(target.Uid);
+            if (job.Mode == Mode.ParkShips && target.DeleteOrphan)
+                RemComp<ShipOwnershipComponent>(target.Uid);
             target.Retirement = retired;
+            job.Pending.Add(target);
         }
         catch
         {

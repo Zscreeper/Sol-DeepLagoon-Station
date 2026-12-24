@@ -1,3 +1,5 @@
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using System.IO;
 using System.Linq;
 using Content.Server._DeepLagoon.CrashRecovery;
@@ -10,10 +12,17 @@ namespace Content.Server._DeepLagoon.PersonalStorage;
 
 public sealed partial class PersonalStorageSystem
 {
+    [Dependency] private ISharedAdminLogManager _adminLogs = default!;
+
+    // The operation may finish after a disconnect or a mind transfer.
+    private EntityStringRepresentation StorageActor(Work work) =>
+        ToPrettyString(work.Context.Actor) with { Session = work.Context.Session };
+
     private EntityUid Stage(Work work)
     {
         if (work.Staging is { } existing) return existing;
         var map = _maps.CreateMap(out var id, runMapInit: false); _maps.SetPaused(id, true);
+        EnsureComp<Reconstruction.ItemStagingComponent>(map);
         work.Staging = map;
         return map;
     }
@@ -34,7 +43,7 @@ public sealed partial class PersonalStorageSystem
     {
         work.IsDeposit = true;
         RequireTransporterAccess(work.Context);
-        if (root == work.Context.Console || !_interaction.InRangeUnobstructed(work.Context.Actor, root) || !_reserved.Add(root))
+        if (root == work.Context.Console || !DepositCanReach(work.Context, root) || !_reserved.Add(root))
             throw new InvalidOperationException("storage_invalid_item");
         work.Reservations.Add(root);
         work.Source = root;
@@ -44,9 +53,12 @@ public sealed partial class PersonalStorageSystem
         if (InAnotherActorsInventory(root, work.Context.Actor)) throw new InvalidOperationException("storage_graph_changed");
         var capture = new PersonalStorageCapture(EntityManager, _dependencies);
         foreach (var step in capture.Discover(root, work.Graph)) yield return step;
+        // Once the live graph is deleted, blueprint references cannot recover a missing lineage.
+        foreach (var step in EntityManager.System<Content.Server._Mono.ShipRepair.ShipRepairLineageSystem>()
+                     .BindStorageOriginsSteps(work.Graph)) yield return step;
         RequireTransporterAccess(work.Context);
         var contained = _containers.TryGetContainingContainer(root, out var currentContainer);
-        if (!StillValid(work.Context) || !_interaction.InRangeUnobstructed(work.Context.Actor, root) ||
+        if (!StillValid(work.Context) || !DepositCanReach(work.Context, root) ||
             Transform(root).ParentUid != work.Original.EntityId ||
             contained != (work.OriginalContainerOwner != null) ||
             contained && (currentContainer!.Owner != work.OriginalContainerOwner || currentContainer.ID != work.OriginalContainerId) ||
@@ -83,8 +95,10 @@ public sealed partial class PersonalStorageSystem
             yield return true;
         }
         PersonalStorageSnapshot? snapshot = null;
+        capture.TraceManifest = _items.BeginManifest();
         foreach (var step in capture.Capture(root, work.Graph, value => snapshot = value, work.Request)) yield return step;
         if (snapshot == null) throw new InvalidOperationException("storage_serialization_failed");
+        snapshot = snapshot with { SavedRun = work.Context.Run };
         // No entity mutation can be acknowledged between the final paused-manifest check and this commit.
         verified.Clear();
         foreach (var step in capture.Discover(root, verified)) yield return step;
@@ -116,6 +130,14 @@ public sealed partial class PersonalStorageSystem
                 while (_timing.RealTime < retry) yield return true;
             }
         }
+        var storedItem = snapshot.Item.Id;
+        var count = work.Graph.Count;
+        var method = work.Context.Magnet ? "автосбор магнитом" :
+            work.Context.RequiresNearbyTerminal ? "транспортёр" : "вручную";
+        _adminLogs.Add(LogType.PersonalStorage, LogImpact.Medium,
+            $"Личное хранилище. {StorageActor(work):actor} сдал ({method:method}) {ToPrettyString(root):item} через {ToPrettyString(work.Context.Console):terminal}. Запись {storedItem}, сущностей {count}.");
+        _items.Stored(work.Request, capture.TraceManifest, "личное хранилище", root,
+            work.Context.Actor, work.Context.Console);
         _recovery.Persisted(work.Graph);
         for (var index = work.Graph.Count - 1; index >= 0; index--)
         {
@@ -146,7 +168,8 @@ public sealed partial class PersonalStorageSystem
         var stagingGrid = StageGrid(work);
         var mapId = Transform(work.Staging!.Value).MapID;
         work.Load = _loader.BeginIncrementalEntityLoad(mapId, () => new StringReader(snapshot.Data),
-            new DeserializationOptions { LogInvalidEntities = false }, maximumEntities: snapshot.Item.Entities, stagingParent: stagingGrid);
+            new DeserializationOptions { LogInvalidEntities = false, StoreYamlUids = _items.Enabled },
+            maximumEntities: snapshot.Item.Entities, stagingParent: stagingGrid);
         while (work.Load.MoveNext())
         {
             if (work.CancelRequested) throw new InvalidOperationException("storage_run_closed");
@@ -157,10 +180,31 @@ public sealed partial class PersonalStorageSystem
         var capture = new PersonalStorageCapture(EntityManager, _dependencies);
         foreach (var step in capture.Discover(root, work.Graph)) yield return step;
         if (work.Graph.Count != snapshot.Item.Entities) throw new InvalidOperationException("storage_graph_changed");
-        foreach (var step in EntityManager.System<Content.Server._Mono.ShipRepair.ShipRepairLineageSystem>().PurgeObsoleteSteps(root))
+        var repairAudit = new Content.Server._Mono.ShipRepair.ShipRepairAuditContext("personal-storage", work.Context.Actor,
+            work.Context.Console, work.Context.User, $"stored_item={item} withdrawal={work.Request} storage_root={root}");
+        foreach (var step in EntityManager.System<Content.Server._Mono.ShipRepair.ShipRepairLineageSystem>()
+                     .PurgeObsoleteSteps(root, auditContext: repairAudit))
             yield return step;
         work.Graph.RemoveAll(uid => TerminatingOrDeleted(uid));
+        if (snapshot.SavedRun != work.Context.Run && !TerminatingOrDeleted(root))
+        {
+            var before = work.Graph.Count;
+            foreach (var step in EntityManager.System<Persistence.FactionServerTransferSystem>().RemoveFromSnapshot(root))
+                yield return step;
+            work.Graph.RemoveAll(uid => TerminatingOrDeleted(uid));
+            work.FactionEquipmentRemoved = work.Graph.Count < before;
+        }
         work.InvalidatedEntities = snapshot.Item.Entities - work.Graph.Count;
+        // Post-mapinit snapshots preserve the entity's lifecycle, so Gun's MapInit
+        // handler does not run again. Rebuild its unsaved derived values only after
+        // the complete graph (including attachments and contained guns) is ready.
+        var guns = EntityManager.System<Content.Server.Weapons.Ranged.Systems.GunSystem>();
+        foreach (var uid in work.Graph)
+        {
+            if (TryComp<Content.Shared.Weapons.Ranged.Components.GunComponent>(uid, out var gun))
+                guns.RefreshModifiers((uid, gun));
+            yield return true;
+        }
         RecoveryExternal? delivery = null;
         if (work.Graph.Count > 0)
             foreach (var step in _recovery.CaptureExternalDeliverySteps(work.Context.User, work.Context.Profile, work.Graph, value => delivery = value))
@@ -186,11 +230,22 @@ public sealed partial class PersonalStorageSystem
                 while (_timing.RealTime < retry) yield return true;
             }
         }
+        if (work.InvalidatedEntities > 0)
+            EntityManager.System<Content.Server._Mono.ShipRepair.ShipRepairAuditSystem>().Write("storage-cleaned", null, null,
+                $"invalidated_entities={work.InvalidatedEntities} snapshot_consumed=true", repairAudit);
         if (work.CancelRequested) yield break;
         if (delivery != null) _recovery.AcceptExternalDelivery(delivery, work.Graph);
         work.BridgeAccepted = true;
-        if (work.Graph.Count == 0) work.Released = true;
-        else ReleaseWithdrawal(work);
+        if (work.Graph.Count == 0)
+        {
+            work.Released = true;
+            var storedItem = item;
+            var removed = work.InvalidatedEntities;
+            _adminLogs.Add(LogType.PersonalStorage, LogImpact.High,
+                $"Личное хранилище. Для {StorageActor(work):actor} запись {storedItem} списана без выдачи через {ToPrettyString(work.Context.Console):terminal}. Исключено сущностей {removed}.");
+        }
+        else
+            ReleaseWithdrawal(work);
         foreach (var uid in work.Graph)
         { RemComp<PersonalStorageMechStateComponent>(uid); _recovery.ExternalDeliveryPublished(uid); yield return true; }
 #else
@@ -209,6 +264,17 @@ public sealed partial class PersonalStorageSystem
         else if (!TerminatingOrDeleted(work.Context.Actor)) _transform.DropNextTo(root, work.Context.Actor);
         else throw new InvalidOperationException("storage_delivery_unavailable");
         work.Released = true;
+        // Voucher deliveries share this method but do not withdraw a stored item.
+        if (work.ClaimedItem != Guid.Empty)
+        {
+            var storedItem = work.ClaimedItem;
+            var count = work.Graph.Count;
+            var removed = work.InvalidatedEntities;
+            _adminLogs.Add(LogType.PersonalStorage, LogImpact.Medium,
+                $"Личное хранилище. {StorageActor(work):actor} получил {ToPrettyString(root):item} через {ToPrettyString(work.Context.Console):terminal}. Запись {storedItem}, сущностей {count}, исключено {removed}.");
+        }
+        _items.Published(work.ClaimedItem, "личное хранилище", root, work.Graph,
+            work.Context.Actor, work.Context.Console);
     }
 
     private IEnumerable<bool> Retire(Work work)

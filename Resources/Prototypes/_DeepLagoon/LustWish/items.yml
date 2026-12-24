@@ -8,6 +8,7 @@
     sprite: _DeepLagoon/LustWish/Chaps.rsi
     state: icon
   - type: Clothing
+    bodyFit: LegsOnly
     sprite: _DeepLagoon/LustWish/Chaps.rsi
     slots:
     - INNERCLOTHING
@@ -23,6 +24,7 @@
     sprite: _DeepLagoon/LustWish/BunnySuit.rsi
     state: icon
   - type: Clothing
+    bodyFit: Sleeveless
     sprite: _DeepLagoon/LustWish/BunnySuit.rsi
     slots:
     - INNERCLOTHING
@@ -38,6 +40,7 @@
     sprite: _DeepLagoon/LustWish/BunnySuitWhite.rsi
     state: icon
   - type: Clothing
+    bodyFit: Partial
     sprite: _DeepLagoon/LustWish/BunnySuitWhite.rsi
     slots:
     - INNERCLOTHING
@@ -53,6 +56,7 @@
     sprite: _DeepLagoon/LustWish/RabbitEars.rsi
     state: icon
   - type: Clothing
+    hairOcclusion: false
     sprite: _DeepLagoon/LustWish/RabbitEars.rsi
     slots:
     - HEAD
@@ -66,9 +70,23 @@
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/KittyEars.rsi
-    state: icon
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+    - state: trim-icon
+      map: [lustwish-trim]
+      color: "#FF9090"
+  - type: LustWishPalette
+    color: "#FFFFFF"
+    trimColor: "#FF9090"
   - type: Clothing
+    hairOcclusion: false
     sprite: _DeepLagoon/LustWish/KittyEars.rsi
+    clothingVisuals:
+      head:
+      - state: equipped-HELMET
+      - state: trim-equipped-HELMET
+        color: "#FF9090"
     slots:
     - HEAD
   - type: StaticPrice
@@ -128,6 +146,7 @@
     sprite: _DeepLagoon/LustWish/Harness.rsi
     state: icon
   - type: Clothing
+    bodyFit: Transparent
     sprite: _DeepLagoon/LustWish/Harness.rsi
     slots:
     - INNERCLOTHING
@@ -158,6 +177,7 @@
     sprite: _DeepLagoon/LustWish/LatexSuit.rsi
     state: icon
   - type: Clothing
+    bodyFit: Partial
     sprite: _DeepLagoon/LustWish/LatexSuit.rsi
     slots:
     - INNERCLOTHING
@@ -173,6 +193,7 @@
     sprite: _DeepLagoon/LustWish/Corset.rsi
     state: icon
   - type: Clothing
+    bodyFit: OpenChest
     sprite: _DeepLagoon/LustWish/Corset.rsi
     slots:
     - OUTERCLOTHING
@@ -188,6 +209,7 @@
     sprite: _DeepLagoon/LustWish/LatexHalfSuit.rsi
     state: icon
   - type: Clothing
+    bodyFit: Partial
     sprite: _DeepLagoon/LustWish/LatexHalfSuit.rsi
     slots:
     - INNERCLOTHING
@@ -224,18 +246,30 @@
   - type: StaticPrice
     price: 25
 - type: entity
-  parent: ClothingShoesBase
+  parent: ClothingUnderSocksBase
   id: DLLustWishLatexSocks
   name: "latex socks"
   description: "A pair of shiny, split-toe socks made of some strange material."
   components:
   - type: Sprite
     sprite: _DeepLagoon/LustWish/LatexSocks.rsi
-    state: icon
+    layers:
+    - state: icon
+      map: [lustwish-dye]
+      color: "#36353B"
   - type: Clothing
     sprite: _DeepLagoon/LustWish/LatexSocks.rsi
     slots:
-    - FEET
+    - SOCKS
+    clothingVisuals:
+      socks:
+      - state: equipped-SOCKS
+      - state: foot-equipped-SOCKS
+      socks-digitigrade:
+      - state: equipped-SOCKS-reptilian
+      - state: foot-equipped-SOCKS-reptilian
+  - type: LustWishPalette
+    color: "#36353B"
   - type: StaticPrice
     price: 25
 - type: entity
@@ -264,6 +298,7 @@
     sprite: _DeepLagoon/LustWish/MaidUniform.rsi
     state: icon
   - type: Clothing
+    bodyFit: Partial
     sprite: _DeepLagoon/LustWish/MaidUniform.rsi
     slots:
     - INNERCLOTHING
@@ -279,6 +314,7 @@
     sprite: _DeepLagoon/LustWish/LatexMaid.rsi
     state: icon
   - type: Clothing
+    bodyFit: Partial
     sprite: _DeepLagoon/LustWish/LatexMaid.rsi
     slots:
     - INNERCLOTHING
@@ -311,6 +347,7 @@
     sprite: _DeepLagoon/LustWish/Loincloth.rsi
     state: icon
   - type: Clothing
+    bodyFit: Loincloth
     sprite: _DeepLagoon/LustWish/Loincloth.rsi
     slots:
     - INNERCLOTHING
@@ -326,6 +363,7 @@
     sprite: _DeepLagoon/LustWish/ClothLoincloth.rsi
     state: icon
   - type: Clothing
+    bodyFit: Loincloth
     sprite: _DeepLagoon/LustWish/ClothLoincloth.rsi
     slots:
     - INNERCLOTHING
@@ -430,6 +468,13 @@
   - type: Sprite
     sprite: _DeepLagoon/LustWish/Pillow.rsi
     state: icon
+    drawdepth: Items
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Pillow.rsi
+  - type: LustWishStudio
+    kind: Pillow
+    variants: [icon, pink-square, teal-round, teal-square]
+    labels: [pink-round, pink-square, teal-round, teal-square]
   - type: StaticPrice
     price: 25
 - type: entity
@@ -492,10 +537,13 @@
     state: icon
   - type: StaticPrice
     price: 25
-  - type: LustWishArousalItem
-    amount: 8
-  - type: UseDelay
-    delay: 3
+  - type: Item
+    sprite: _DeepLagoon/LustWish/Massager.rsi
+  - type: LustWishAccessory
+    slot: massager
+  - type: LustWishStudio
+    kind: Massager
+    level: 2
 - type: entity
   parent: BaseItem
   id: DLLustWishFeather
@@ -535,6 +583,7 @@
   - type: StaticPrice
     price: 25
   - type: Clothing
+    bodyFit: HighCut
     sprite: _DeepLagoon/LustWish/StageOutfit.rsi
     slots:
     - INNERCLOTHING
@@ -564,3 +613,41 @@
     state: icon
   - type: StaticPrice
     price: 25
+
+- type: entity
+  id: DLLustWishPillowPile
+  name: pillow pile
+  description: Add a pillow of the same colour or Alt-click to take the top one.
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+    canCollide: false
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/PillowPile.rsi
+    state: pink-round
+    drawdepth: BelowMobs
+    noRot: true
+  - type: Appearance
+  - type: Strap
+    position: Down
+    rotation: -90
+  - type: ContainerContainer
+    containers:
+      pillows: !type:Container {}
+  - type: LustWishPillowPile
+
+- type: entity
+  id: DLLustWishFeathers
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _DeepLagoon/LustWish/Pillow.rsi
+    state: feathers
+    drawdepth: OverMobs
+    noRot: true
+  - type: TimedDespawn
+    lifetime: 1.4

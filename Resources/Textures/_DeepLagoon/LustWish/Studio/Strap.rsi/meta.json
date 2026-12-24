@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'strapon_human'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | equipped-BELT: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'strapon_human'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | handle: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'dildo_human'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | slim: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'strapon_avian'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | slim-equipped-BELT: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'strapon_avian'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | curved: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_items/lewd_items.dmi (state 'strapon_dragon'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | curved-equipped-BELT: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_items/lewd_items.dmi (state 'strapon_dragon'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "equipped-BELT",
+      "directions": 4
+    },
+    {
+      "name": "handle"
+    },
+    {
+      "name": "slim"
+    },
+    {
+      "name": "slim-equipped-BELT",
+      "directions": 4
+    },
+    {
+      "name": "curved"
+    },
+    {
+      "name": "curved-equipped-BELT",
+      "directions": 4
+    }
+  ]
+}

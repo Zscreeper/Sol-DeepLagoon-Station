@@ -2,6 +2,7 @@
   id: NFMobPet
   abstract: true
   components:
+  - type: AdminCleanupPet
   - type: GhostRole
   - type: IntrinsicRadioReceiver
   - type: CargoSellBlacklist

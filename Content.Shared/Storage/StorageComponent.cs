@@ -272,7 +272,7 @@ namespace Content.Shared.Storage
     public record struct StorageItemClickedEvent(EntityUid User, EntityUid Item, bool Handled = false);
 
     [ByRefEvent]
-    public record struct StorageInteractUsingAttemptEvent(bool Cancelled = false);
+    public record struct StorageInteractUsingAttemptEvent(EntityUid Used, bool Cancelled = false);
 
     [NetSerializable]
     [Serializable]
@@ -281,7 +281,10 @@ namespace Content.Shared.Storage
         Open,
         HasContents,
         StorageUsed,
-        Capacity
+        Capacity,
+        CratePaint,
+        CrateStyle,
+        LockerStyle,
     }
 
     [Serializable, NetSerializable]

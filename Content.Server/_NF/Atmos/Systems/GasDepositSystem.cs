@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Numerics;
 using Content.Server._NF.Atmos.Components;
 using Content.Server.Administration.Logs;
@@ -32,6 +33,7 @@ namespace Content.Server._NF.Atmos.Systems;
 /// </summary>
 public sealed partial class GasDepositSystem : SharedGasDepositSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AmbientSoundSystem _ambientSound = default!;
     [Dependency] private AppearanceSystem _appearance = default!;
     [Dependency] private AtmosphereSystem _atmosphere = default!;
@@ -264,6 +266,7 @@ public sealed partial class GasDepositSystem : SharedGasDepositSystem
         var xform = Transform(ent);
         if (xform.GridUid is not { } gridUid)
         {
+            _trace.Record(TraceKind.Refusal, args.Actor, ent.Owner, detail: "Продажа газа · нет подключённого грида");
             UI.SetUiState(ent.Owner,
                 GasSaleConsoleUiKey.Key,
                 new GasSaleConsoleBoundUserInterfaceState(0, new GasMixture(), false));
@@ -282,7 +285,8 @@ public sealed partial class GasDepositSystem : SharedGasDepositSystem
             amount *= priceMod.Mod;
 
         var stackPrototype = _prototype.Index(ent.Comp.CashType);
-        _stack.Spawn((int)amount, stackPrototype, xform.Coordinates);
+        var payment = _stack.Spawn((int)amount, stackPrototype, xform.Coordinates);
+        _trace.Record(TraceKind.Payment, args.Actor, ent.Owner, payment, detail: "Продажа газа", count: (int)amount);
         _audio.PlayPvs(ent.Comp.ApproveSound, ent);
         UI.SetUiState(ent.Owner,
             GasSaleConsoleUiKey.Key,

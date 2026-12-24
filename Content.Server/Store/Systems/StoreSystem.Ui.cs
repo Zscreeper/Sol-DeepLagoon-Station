@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Linq;
 using Content.Server.Actions;
 using Content.Server.Administration.Logs;
@@ -21,6 +22,7 @@ namespace Content.Server.Store.Systems;
 
 public sealed partial class StoreSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private IAdminLogManager _admin = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private ActionsSystem _actions = default!;
@@ -133,6 +135,7 @@ public sealed partial class StoreSystem
 
         if (listing == null) //make sure this listing actually exists
         {
+            _trace.Record(TraceKind.Refusal, msg.Actor, uid, detail: "Магазин · нет такой позиции");
             Log.Debug("listing does not exist");
             return;
         }
@@ -141,7 +144,10 @@ public sealed partial class StoreSystem
 
         //verify that we can actually buy this listing and it wasn't added
         if (!ListingHasCategory(listing, component.Categories))
+        {
+            _trace.Record(TraceKind.Refusal, buyer, uid, detail: "Магазин · позиция недоступна");
             return;
+        }
 
         //condition checking because why not
         if (listing.Conditions != null)
@@ -150,7 +156,10 @@ public sealed partial class StoreSystem
             var conditionsMet = listing.Conditions.All(condition => condition.Condition(args));
 
             if (!conditionsMet)
+            {
+                _trace.Record(TraceKind.Refusal, buyer, uid, detail: "Магазин · не выполнены условия покупки");
                 return;
+            }
         }
 
         //check that we have enough money
@@ -159,6 +168,7 @@ public sealed partial class StoreSystem
         {
             if (!component.Balance.TryGetValue(currency, out var balance) || balance < amount)
             {
+                _trace.Record(TraceKind.Refusal, buyer, uid, detail: "Магазин · недостаточно средств");
                 return;
             }
         }
@@ -176,10 +186,15 @@ public sealed partial class StoreSystem
             component.BalanceSpent[currency] += amount;
         }
 
+        var link = _trace.Enabled ? _trace.NewLink() : 0;
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Payment, buyer, uid, detail: $"Магазин · {listing.ID} · {string.Join(", ", cost.Select(p => $"{p.Value} {p.Key}"))}", link: link);
+
         //spawn entity
         if (listing.ProductEntity != null)
         {
             var product = Spawn(listing.ProductEntity, Transform(buyer).Coordinates);
+            _trace.Record(TraceKind.Dispense, buyer, product, source: uid, detail: "Выдано магазином", link: link);
             _hands.PickupOrDrop(buyer, product);
 
             HandleRefundComp(uid, component, product);
@@ -337,7 +352,10 @@ public sealed partial class StoreSystem
         }
 
         if (!component.RefundAllowed || component.BoughtEntities.Count == 0)
+        {
+            _trace.Record(TraceKind.Refusal, buyer, uid, detail: "Магазин · возврат недоступен");
             return;
+        }
 
         _admin.Add(LogType.StoreRefund, LogImpact.Low, $"{ToPrettyString(buyer):player} has refunded their purchases from {ToPrettyString(uid):store}");
 
@@ -348,6 +366,7 @@ public sealed partial class StoreSystem
             if (!Exists(purchase))
                 continue;
 
+            _trace.Record(TraceKind.Refund, buyer, purchase, source: uid, detail: "Возврат покупки в магазин");
             component.BoughtEntities.RemoveAt(i);
 
             if (_actions.TryGetActionData(purchase, out var actionComponent, logError: false))

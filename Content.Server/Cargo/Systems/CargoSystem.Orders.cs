@@ -1,3 +1,5 @@
+using Content.Shared._DeepLagoon.Reconstruction;
+using Content.Server._DeepLagoon.Reserved;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._NF.Bank; // Frontier
 using Content.Server.Cargo.Components;
@@ -26,6 +28,7 @@ namespace Content.Server.Cargo.Systems
 {
     public sealed partial class CargoSystem
     {
+        [Dependency] private SharedReconstructionSystem _trace = default!;
         [Dependency] private SharedTransformSystem _transformSystem = default!;
         [Dependency] private EmagSystem _emag = default!;
 
@@ -33,6 +36,34 @@ namespace Content.Server.Cargo.Systems
         /// How much time to wait (in seconds) before increasing bank accounts balance.
         /// </summary>
         private const int Delay = 10;
+
+        private static readonly ProtoId<CargoProductPrototype> ReservedProduct = "DLReservedLustWish";
+        // CargoOrderData retains the delivered entity ID, not the catalogue ID.
+        private const string ReservedVendor = "VendingMachineLustWish";
+
+        private bool IsReservedConsole(EntityUid uid)
+            => MetaData(uid).EntityPrototype?.ID == "ComputerCargoOrders" &&
+               Transform(uid).GridUid is { } grid && HasComp<DLReservedHotelGridComponent>(grid);
+
+        // A console can be deleted before delivery. Bind the real order object, not its station-local number.
+        private sealed record CargoTrace(EntityUid Console, EntityUid Actor, long Link);
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CargoOrderData, CargoTrace> _orderTraces = new();
+
+        private void TraceOrder(TraceKind kind, CargoOrderData order, EntityUid console, EntityUid player, int cost = 0)
+        {
+            if (!_trace.Enabled)
+                return;
+            var link = _orderTraces.TryGetValue(order, out var previous) ? previous.Link : _trace.NewLink();
+            if (kind is TraceKind.Order or TraceKind.Payment)
+                _orderTraces.AddOrUpdate(order, new CargoTrace(console, player, link));
+            var text = kind switch
+            {
+                TraceKind.Order => $"Груз №{order.OrderId} · {order.ProductId} · {order.Reason}",
+                TraceKind.Payment => $"Оплачен груз №{order.OrderId} · {order.ProductId} · {cost} кр.",
+                _ => $"Отменён груз №{order.OrderId} · {order.ProductId}",
+            };
+            _trace.Record(kind, player, console, detail: text, count: order.OrderQuantity, value: cost, link: link);
+        }
 
         /// <summary>
         /// Keeps track of how much time has elapsed since last balance increase.
@@ -153,10 +184,15 @@ namespace Content.Server.Cargo.Systems
 
             var deferred = EntityManager.System<Content.Server._DeepLagoon.Economy.DeferredPurchaseSystem>();
             var pendingKey = "cargo:" + args.OrderId;
-            if (deferred.IsPending(uid, player, pendingKey)) return;
+            if (deferred.IsPending(uid, player, pendingKey))
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · заказ уже обрабатывается");
+                return;
+            }
 
             if (!_accessReaderSystem.IsAllowed(player, uid))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · нет доступа");
                 ConsolePopup(args.Actor, Loc.GetString("cargo-console-order-not-allowed"));
                 PlayDenySound(uid, component);
                 return;
@@ -167,6 +203,7 @@ namespace Content.Server.Cargo.Systems
             // Frontier: orders require a bank account.
             if (!TryComp<BankAccountComponent>(player, out var bankAccount))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · нет счёта");
                 ConsolePopup(args.Actor, Loc.GetString("cargo-console-nf-no-bank-account"));
                 PlayDenySound(uid, component);
                 return;
@@ -177,6 +214,7 @@ namespace Content.Server.Cargo.Systems
             if (station == null
                 || !TryGetOrderDatabase(uid, out var dbUid, out var orderDatabase, component))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · не найдена станция или база заказов");
                 ConsolePopup(args.Actor, Loc.GetString("cargo-console-station-not-found"));
                 PlayDenySound(uid, component);
                 return;
@@ -188,12 +226,15 @@ namespace Content.Server.Cargo.Systems
                 args.OrderId == order.OrderId && order.Computer == console && !order.Approved);
             if (order == null)
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · заказ не найден или уже одобрен");
                 return;
             }
 
             // Invalid order
-            if (!_protoMan.HasIndex<EntityPrototype>(order.ProductId))
+            if (!_protoMan.HasIndex<EntityPrototype>(order.ProductId) ||
+                order.ProductId == ReservedVendor && !IsReservedConsole(uid))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · недопустимый товар");
                 ConsolePopup(args.Actor, Loc.GetString("cargo-console-invalid-product"));
                 PlayDenySound(uid, component);
                 return;
@@ -202,6 +243,7 @@ namespace Content.Server.Cargo.Systems
             var available = Math.Max(0, orderDatabase.Capacity - GetOutstandingOrderCount(orderDatabase));
             if (order.OrderQuantity > available)
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · превышена вместимость");
                 ConsolePopup(player, Loc.GetString("cargo-console-order-capacity",
                     ("requested", order.OrderQuantity), ("available", available)));
                 PlayDenySound(uid, component);
@@ -223,6 +265,7 @@ namespace Content.Server.Cargo.Systems
                             _station.GetOwningStation(uid) == station && orderDatabase.Orders.Contains(order) &&
                             !order.Approved && order.OrderQuantity == quantity && order.ProductId == product,
                         () => ApproveOrder(uid, component, args, refreshed: true));
+                    _trace.Record(TraceKind.Action, player, uid, detail: "Карго · согласование изменённой цены", count: currentPrice);
                     ConsolePopup(player, Loc.GetString("dl-economy-price-changed"));
                     return;
                 }
@@ -230,6 +273,7 @@ namespace Content.Server.Cargo.Systems
             var total = (long) order.Price * order.OrderQuantity;
             if (order.OrderQuantity <= 0 || total < 0 || total > int.MaxValue)
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · неверное количество или цена");
                 ConsolePopup(player, Loc.GetString("cargo-console-invalid-product"));
                 PlayDenySound(uid, component);
                 return;
@@ -238,16 +282,22 @@ namespace Content.Server.Cargo.Systems
             var cost = (int) total;
             if (cost > bankAccount.Balance)
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · недостаточно средств");
                 ConsolePopup(args.Actor, Loc.GetString("cargo-console-insufficient-funds", ("cost", cost)));
                 PlayDenySound(uid, component);
                 return;
             }
 
             var recovery = EntityManager.System<Content.Server._DeepLagoon.CrashRecovery.CrashRecoverySystem>();
-            if (!recovery.CanProtectBuyer(player)) return;
+            if (!recovery.CanProtectBuyer(player))
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · недоступна защита покупки");
+                return;
+            }
             var recoveryPayment = recovery.BeginPurchase(player, cost, order.OrderQuantity);
             if (cost > 0 && !_bank.TryBankWithdraw(player, cost, recoveryPayment))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · платёж отклонён");
                 ConsolePopup(player, Loc.GetString("cargo-console-payment-failed"));
                 PlayDenySound(uid, component);
                 return;
@@ -274,6 +324,7 @@ namespace Content.Server.Cargo.Systems
 
             EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>().Purchased("cargo:" + order.ProductId, order.OrderQuantity);
             order.Approved = true;
+            TraceOrder(TraceKind.Payment, order, uid, player, cost);
             _audio.PlayPvs(component.ConfirmSound, uid);
 
             if (!_emag.CheckFlag(uid, EmagType.Interaction))
@@ -372,13 +423,19 @@ namespace Content.Server.Cargo.Systems
             var console = GetNetEntity(uid);
             var order = orderDatabase.Orders.Find(order => order.OrderId == args.OrderId && order.Computer == console);
             if (order == null)
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · заказ не найден");
                 return;
+            }
 
             if (!RemoveOrder(dbUid!.Value, order.OrderId, orderDatabase))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · заказ уже оплачен");
                 ConsolePopup(player, Loc.GetString("cargo-console-order-already-paid"));
                 PlayDenySound(uid, component);
             }
+            else
+                TraceOrder(TraceKind.Action, order, uid, player);
         }
 
         private void OnAddOrderMessage(EntityUid uid, CargoOrderConsoleComponent component, CargoConsoleAddOrderMessage args)
@@ -387,18 +444,28 @@ namespace Content.Server.Cargo.Systems
                 return;
 
             if (args.Amount <= 0)
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · неверное количество");
                 return;
+            }
 
             var bank = GetBankAccount(uid, component);
 
-            if (!HasComp<BankAccountComponent>(player) && bank == null) return;
-
+            if (!HasComp<BankAccountComponent>(player) && bank == null)
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · нет счёта");
+                return;
+            }
 
             if (!TryGetOrderDatabase(uid, out var dbUid, out var orderDatabase, component))
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · база заказов недоступна");
                 return;
+            }
 
             if (args.Amount > orderDatabase.Capacity)
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · превышена вместимость");
                 ConsolePopup(player, Loc.GetString("cargo-console-order-capacity",
                     ("requested", args.Amount), ("available", orderDatabase.Capacity)));
                 PlayDenySound(uid, component);
@@ -407,21 +474,29 @@ namespace Content.Server.Cargo.Systems
 
             if (!_protoMan.TryIndex<CargoProductPrototype>(args.CargoProductId, out var product))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · товар не найден");
                 Log.Error($"Tried to add invalid cargo product {args.CargoProductId} as order!");
                 return;
             }
 
-            if (!component.AllowedGroups.Contains(product.Group))
+            if (product.Group == CargoProductPrototype.ReservedGroup
+                ? !IsReservedConsole(uid)
+                : !component.AllowedGroups.Contains(product.Group))
+            {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · запрещённая группа товаров");
                 return;
+            }
 
             var data = GetOrderData(GetNetEntity(uid), args, product, GenerateOrderId(orderDatabase));
 
             if (!TryAddOrder(orderDatabase.Owner, data, orderDatabase))
             {
+                _trace.Record(TraceKind.Refusal, player, uid, detail: "Карго · заказ отклонён");
                 PlayDenySound(uid, component);
                 return;
             }
 
+            TraceOrder(TraceKind.Order, data, uid, player);
             // Log order addition
             _adminLogger.Add(LogType.Action, LogImpact.Low,
                 $"{ToPrettyString(player):user} added order [orderId:{data.OrderId}, quantity:{data.OrderQuantity}, product:{data.ProductId}, requester:{data.Requester}, reason:{data.Reason}]");
@@ -478,7 +553,15 @@ namespace Content.Server.Cargo.Systems
 
                 if (EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>().Enabled)
                     foreach (var product in _protoMan.EnumeratePrototypes<CargoProductPrototype>())
-                        if (component.AllowedGroups.Contains(product.Group)) state.Prices[product.ID] = CargoPrice(product.Product.Id, product.Cost);
+                        if (product.Group != CargoProductPrototype.ReservedGroup && component.AllowedGroups.Contains(product.Group))
+                            state.Prices[product.ID] = CargoPrice(product.Product.Id, product.Cost);
+
+                // This entry also publishes availability when dynamic prices are disabled.
+                if (IsReservedConsole(uid))
+                {
+                    var vendor = _protoMan.Index(ReservedProduct);
+                    state.Prices[vendor.ID] = vendor.Cost;
+                }
                 _uiSystem.SetUiState(uid, CargoConsoleUiKey.Orders, state);
             }
         }
@@ -495,7 +578,9 @@ namespace Content.Server.Cargo.Systems
         }
 
         private int CargoPrice(string prototype, int basis)
-            => (int)EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>().Quote("cargo:" + prototype, basis, _protoMan.Index<EntityPrototype>(prototype));
+            => prototype == ReservedVendor
+                ? _protoMan.Index(ReservedProduct).Cost
+                : (int)EntityManager.System<Content.Server._DeepLagoon.Economy.SectorEconomySystem>().Quote("cargo:" + prototype, basis, _protoMan.Index<EntityPrototype>(prototype));
 
         private CargoOrderData GetOrderData(NetEntity consoleUid, CargoConsoleAddOrderMessage args, CargoProductPrototype cargoProduct, int id)
         {
@@ -620,6 +705,10 @@ namespace Content.Server.Cargo.Systems
                     || order.Computer is not { } console || !consoleUidList.Contains(console))
                     continue;
 
+                // A telepad on another grid must not redirect local stock through a relinked console.
+                if (order.ProductId == ReservedVendor && !HasComp<DLReservedHotelGridComponent>(spawn.EntityId))
+                    continue;
+
                 if (!FulfillOrder(order, spawn, paperProto))
                     continue;
 
@@ -646,10 +735,15 @@ namespace Content.Server.Cargo.Systems
             }
             catch (EntityCreationException e)
             {
+                if (_trace.Enabled && _orderTraces.TryGetValue(order, out var failed))
+                    _trace.Record(TraceKind.Refusal, failed.Actor, failed.Console, detail: "Карго · не удалось создать груз", link: failed.Link);
                 Log.Error($"Could not deliver cargo order {order.OrderId} ({order.ProductId}): {e}");
                 return false;
             }
 
+            if (_trace.Enabled && _orderTraces.TryGetValue(order, out var source))
+                _trace.Record(TraceKind.Dispense, source.Actor, item, source.Console,
+                    detail: $"Груз №{order.OrderId} · {order.ProductId}", link: source.Link);
             // Ensure the item doesn't start anchored
             _transformSystem.Unanchor(item, Transform(item));
 

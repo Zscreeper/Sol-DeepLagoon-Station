@@ -1,6 +1,7 @@
-﻿using System.Linq;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Server._DeepLagoon.Reconstruction;
 using Content.Server.Administration.Managers;
 using Content.Server.EUI;
 using Content.Server.GameTicking;
@@ -11,7 +12,6 @@ using Content.Shared.Database;
 using Content.Shared.Eui;
 using Microsoft.Extensions.ObjectPool;
 using Robust.Shared.Configuration;
-using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using static Content.Shared.Administration.Logs.AdminLogsEuiMsg;
 
@@ -52,6 +52,11 @@ public sealed partial class AdminLogsEui : BaseEui
         };
     }
 
+    public int InitialEntity { get; init; }
+    public bool InitialInventory { get; init; }
+    private int _revision, _playerRound;
+    private bool _sending;
+    private bool CanRead => !IsShutDown && _adminManager.HasAdminFlag(Player, AdminFlags.Logs);
     public Guid? InitialPlayer { get; init; }
 
     private int CurrentRoundId => _e.System<GameTicker>().RoundId;
@@ -62,8 +67,18 @@ public sealed partial class AdminLogsEui : BaseEui
 
         _adminManager.OnPermsChanged += OnPermsChanged;
 
-        var roundId = _filter.Round ?? CurrentRoundId;
-        await LoadFromDb(roundId);
+        if (!CanRead) { Close(); return; }
+        try
+        {
+            await LoadFromDb(CurrentRoundId);
+        }
+        catch (Exception ex)
+        {
+            _sawmill.Warning($"Admin log round unavailable: {ex.GetType().Name}");
+            if (!CanRead) return;
+            _isLoading = false;
+            StateDirty();
+        }
     }
 
     private void ClientBatchSizeChanged(int value)
@@ -73,15 +88,14 @@ public sealed partial class AdminLogsEui : BaseEui
 
     private void OnPermsChanged(AdminPermsChangedEventArgs args)
     {
-        if (args.Player == Player && !_adminManager.HasAdminFlag(Player, AdminFlags.Logs))
-        {
-            Close();
-        }
+        if (args.Player != Player) return;
+        if (!CanRead) Close();
+        else StateDirty();
     }
 
     public override EuiStateBase GetNewState()
     {
-        if (_isLoading)
+        if (_isLoading || !CanRead)
         {
             return new AdminLogsEuiState(CurrentRoundId, new Dictionary<Guid, string>(), 0)
             {
@@ -89,27 +103,39 @@ public sealed partial class AdminLogsEui : BaseEui
             };
         }
 
-        var state = new AdminLogsEuiState(CurrentRoundId, _players, _roundLogs) { InitialPlayer = InitialPlayer };
+        var state = new AdminLogsEuiState(CurrentRoundId, _players, _roundLogs)
+        {
+            InitialPlayer = InitialPlayer, InitialEntity = InitialEntity, InitialInventory = InitialInventory,
+            PlayerRound = _playerRound, CanReview = _adminManager.HasAdminFlag(Player, AdminFlags.Reconstruction)
+        };
 
         return state;
     }
 
-    public override async void HandleMessage(EuiMessageBase msg)
+    public override void HandleMessage(EuiMessageBase msg)
     {
         base.HandleMessage(msg);
 
-        if (!_adminManager.HasAdminFlag(Player, AdminFlags.Logs))
+        if (!CanRead)
         {
             return;
         }
 
         switch (msg)
         {
+            case ItemLogRequest items:
+                RequestItems(items);
+                break;
+            case ReviewLog review:
+                _e.System<ReconstructionSystem>().Open(Player, review.Round, review.At, review.Player, review.Entity);
+                break;
             case LogsRequest request:
             {
-                _sawmill.Info($"Admin log request from admin with id {Player.UserId.UserId} and name {Player.Name}");
-
+                if (request.Search?.Length > 512 || request.RoundId is <= 0 || request.RoundId > CurrentRoundId) return;
+                _sawmill.Info($"Admin logs requested by {Player.Name} ({Player.UserId}) for round {request.RoundId ?? CurrentRoundId}");
+                _revision = request.Revision;
                 _logSendCancellation.Cancel();
+                _logSendCancellation.Dispose();
                 _logSendCancellation = new CancellationTokenSource();
                 _filter = new LogFilter
                 {
@@ -128,19 +154,14 @@ public sealed partial class AdminLogsEui : BaseEui
                     Limit = _clientBatchSize
                 };
 
-                var roundId = _filter.Round ??= CurrentRoundId;
-                await LoadFromDb(roundId);
-
+                _filter.Round ??= CurrentRoundId;
                 SendLogs(true);
                 break;
             }
-            case NextLogsRequest:
-            {
-                _sawmill.Info($"Admin log next batch request from admin with id {Player.UserId.UserId} and name {Player.Name}");
-
+            case NextLogsRequest next when next.Revision == _revision && !_sending && _filter.Round != null:
+                _sawmill.Info($"Next admin log page requested by {Player.Name} ({Player.UserId})");
                 SendLogs(false);
                 break;
-            }
         }
     }
 
@@ -156,33 +177,42 @@ public sealed partial class AdminLogsEui : BaseEui
 
     private async void SendLogs(bool replace)
     {
-        var stopwatch = new Stopwatch();
-        stopwatch.Start();
-
-        var logs = await Task.Run(async () => await _adminLogs.All(_filter, _adminLogListPool.Get),
-            _filter.CancellationToken);
-
-        if (logs.Count > 0)
+        var filter = _filter;
+        var token = filter.CancellationToken;
+        var revision = _revision;
+        _sending = true;
+        List<SharedAdminLog>? logs = null;
+        try
         {
-            _filter.LogsSent += logs.Count;
-
-            var largestId = _filter.DateOrder switch
+            if (replace && filter.Round is { } round && round != _playerRound)
             {
-                DateOrder.Ascending => 0,
-                DateOrder.Descending => ^1,
-                _ => throw new ArgumentOutOfRangeException(nameof(_filter.DateOrder), _filter.DateOrder, null)
-            };
+                await LoadFromDb(round, token);
+                // The old round's player IDs cannot be used to filter the new one.
+                if (filter.IncludePlayers && filter.AnyPlayers != null) filter.AnyPlayers = _players.Keys.ToArray();
+            }
+            token.ThrowIfCancellationRequested();
+            logs = await Task.Run(() => _adminLogs.All(filter, _adminLogListPool.Get), token);
+            if (token.IsCancellationRequested || !CanRead) return;
+            if (logs.Count != 0)
+            {
+                filter.LogsSent += logs.Count;
+                filter.LastLogId = logs[^1].Id;
+            }
 
-            _filter.LastLogId = logs[largestId].Id;
+            SendMessage(new NewLogs(logs, replace, logs.Count >= filter.Limit) { Revision = revision });
         }
-
-        var message = new NewLogs(logs, replace, logs.Count >= _filter.Limit);
-
-        SendMessage(message);
-
-        _sawmill.Info($"Sent {logs.Count} logs to {Player.Name} in {stopwatch.Elapsed.TotalMilliseconds} ms");
-
-        _adminLogListPool.Return(logs);
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _sawmill.Error($"Admin log query failed: {ex.GetType().Name}");
+            if (!token.IsCancellationRequested && CanRead)
+                SendMessage(new NewLogs([], replace, false) { Revision = revision, Error = "Не удалось загрузить логи" });
+        }
+        finally
+        {
+            if (logs != null) _adminLogListPool.Return(logs);
+            if (!token.IsCancellationRequested) _sending = false;
+        }
     }
 
     public override void Closed()
@@ -191,26 +221,27 @@ public sealed partial class AdminLogsEui : BaseEui
 
         _configuration.UnsubValueChanged(CCVars.AdminLogsClientBatchSize, ClientBatchSizeChanged);
         _adminManager.OnPermsChanged -= OnPermsChanged;
+        _itemsCancellation?.Cancel();
+        _itemsCancellation?.Dispose();
 
         _logSendCancellation.Cancel();
         _logSendCancellation.Dispose();
     }
 
-    private async Task LoadFromDb(int roundId)
+    private async Task LoadFromDb(int roundId, CancellationToken token = default)
     {
-        _isLoading = true;
-        StateDirty();
+        _isLoading = _playerRound == 0;
 
-        var round = _adminLogs.Round(roundId);
+        var players = _adminLogs.LogPlayers(roundId);
         var count = _adminLogs.CountLogs(roundId);
-        await Task.WhenAll(round, count);
+        await Task.WhenAll(players, count);
 
-        var players = (await round).Players
-            .ToDictionary(player => player.UserId, player => player.LastSeenUserName);
+        if (token.IsCancellationRequested || !CanRead) return;
+        _playerRound = roundId;
 
         _players.Clear();
 
-        foreach (var (id, name) in players)
+        foreach (var (id, name) in await players)
         {
             _players.Add(id, name);
         }

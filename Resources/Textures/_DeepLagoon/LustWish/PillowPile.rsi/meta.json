@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "license": "CC-BY-SA-3.0",
+  "copyright": "MOLOT / BlueMoon / SPLURT / Citadel / tgstation contributors. Converted DMI to RSI; states renamed. Sources: https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillow_pink_round); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillow_pink_square); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_small_pink); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_small_pink_armrest); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_large_pink); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillow_teal_round); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillow_teal_square); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_small_teal); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_small_teal_armrest); https://github.com/iamasay/MOLOT-BlueMoon-Station/blob/e1b994d073514db0d716a342fee533668eea1eb4/modular_bluemoon/icons/obj/pillows.dmi (state pillowpile_large_teal)",
+  "states": [
+    {
+      "name": "pink-round",
+      "directions": 4
+    },
+    {
+      "name": "pink-square",
+      "directions": 4
+    },
+    {
+      "name": "small-pink"
+    },
+    {
+      "name": "front-pink"
+    },
+    {
+      "name": "large-pink"
+    },
+    {
+      "name": "teal-round",
+      "directions": 4
+    },
+    {
+      "name": "teal-square",
+      "directions": 4
+    },
+    {
+      "name": "small-teal"
+    },
+    {
+      "name": "front-teal"
+    },
+    {
+      "name": "large-teal"
+    }
+  ]
+}

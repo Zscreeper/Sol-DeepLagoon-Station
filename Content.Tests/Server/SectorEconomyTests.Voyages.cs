@@ -31,7 +31,7 @@ public sealed partial class SectorEconomyTests
     [Test]
     public async Task VoyageCannotPayAtDispatchOrDeliveryAndPaysOnceOnlyAfterReturnEvenAfterReload()
     {
-        var crew = await HireCrew(); var job = Job(crew);
+        var crew = await HireCrew(); var job = Job(crew) with { Customer = "test-customer", ReputationDiscount = true, ReputationRound = Guid.NewGuid() };
         await using (var db = new SqliteServerDbContext(_options)) await EconomyOperations.CommitVoyage(db, job, null);
         Assert.That((await AdvanceJob(job.Id, 60999)).Delivered, Is.False);
         Assert.That((await AdvanceJob(job.Id, 61000)).Delivered, Is.True);
@@ -51,7 +51,44 @@ public sealed partial class SectorEconomyTests
             Assert.That(await db.BankFinancialOperations.CountAsync(r => r.Kind == "voyage_reward"), Is.EqualTo(1));
             Assert.That(await EconomyOperations.ActiveVoyages(db), Is.Empty);
         }
+        await using (var db = new SqliteServerDbContext(_options))
+            Assert.ThrowsAsync<InvalidOperationException>(async () => await EconomyOperations.CommitVoyage(db, job with { Reward = 9000 }, null));
+        await using (var db = new SqliteServerDbContext(_options))
+            Assert.ThrowsAsync<InvalidOperationException>(async () => await EconomyOperations.CommitVoyage(db, job with { ReputationDiscount = false }, null));
     }
+    [Test]
+    public async Task VoyageDismissalRequiresTheOwningCharacterAndAFreeCrew()
+    {
+        var crew = await HireCrew();
+        var otherProfile = await ProfileId(_user, 1);
+        var job = Job(crew);
+        await using (var db = new SqliteServerDbContext(_options))
+        {
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await EconomyOperations.DismissVoyageCrew(db, _user, otherProfile, 1, crew.Id));
+            await EconomyOperations.CommitVoyage(db, job, null);
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await EconomyOperations.DismissVoyageCrew(db, _user, crew.Profile, 0, crew.Id));
+        }
+
+        Assert.That((await AdvanceJob(job.Id, job.Return)).Paid, Is.True);
+        await using (var db = new SqliteServerDbContext(_options))
+        {
+            await EconomyOperations.DismissVoyageCrew(db, _user, crew.Profile, 0, crew.Id);
+            await EconomyOperations.DismissVoyageCrew(db, _user, crew.Profile, 0, crew.Id);
+        }
+
+        await using (var db = new SqliteServerDbContext(_options))
+        {
+            var state = await EconomyOperations.ReadVoyages(db, _user, crew.Profile);
+            Assert.That(state.Crews, Is.Empty);
+            Assert.That(state.Bank, Is.EqualTo(800000 - 6000 + job.Reward));
+            await EconomyOperations.CommitVoyage(db, job, null);
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await EconomyOperations.CommitVoyage(db, job with { Id = Guid.NewGuid() }, null));
+        }
+    }
+
     [Test]
     public async Task VoyageRejectsUnhiredOrBusyCrewsAndUnaffordableHireWithoutCreatingMoney()
     {

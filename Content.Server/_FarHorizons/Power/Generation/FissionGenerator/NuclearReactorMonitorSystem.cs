@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.Administration.Logs;
 using Content.Server.DeviceLinking.Systems;
@@ -11,6 +12,7 @@ namespace Content.Server._FarHorizons.Power.Generation.FissionGenerator;
 
 public sealed partial class NuclearReactorMonitorSystem : EntitySystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private EntityManager _entityManager = default!;
     [Dependency] private IAdminLogManager _adminLog = default!;
     [Dependency] private NuclearReactorSystem _reactorSystem = default!;
@@ -109,10 +111,22 @@ public sealed partial class NuclearReactorMonitorSystem : EntitySystem
     private void OnControlRodMessage(EntityUid uid, NuclearReactorMonitorComponent comp, ref ReactorControlRodModifyMessage args)
     {
         if (!TryGetReactorComp(comp, out var reactor))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Стержни · реактор недоступен");
             return;
+        }
 
         if (SharedNuclearReactorSystem.AdjustControlRods(reactor, args.Change))
+        {
+            if (_trace.Enabled)
+            {
+                _entityManager.TryGetEntity(comp.reactor, out var target);
+                _trace.Record(TraceKind.Action, args.Actor, uid, target, detail: $"Погружение стержней · {reactor.ControlRodInsertion:0.###}");
+            }
             _adminLog.Add(LogType.Action, $"{ToPrettyString(args.Actor):actor} set control rod insertion of {ToPrettyString(comp.reactor):target} to {reactor.ControlRodInsertion} through {ToPrettyString(uid):monitor}");
+        }
+        else if (args.Change != 0)
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Стержни · достигнут предел");
         _reactorSystem.UpdateUI(uid, reactor);
     }
     #endregion

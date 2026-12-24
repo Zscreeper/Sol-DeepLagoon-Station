@@ -155,6 +155,9 @@ namespace Content.Server.Atmos.Piping.EntitySystems
             var ev = new AtmosDeviceUpdateEvent(_atmosphereSystem.AtmosTime, null, null);
             foreach (var device in _joinedDevices)
             {
+                if (EntityManager.IsPaused(device.Owner))
+                    continue;
+
                 var deviceGrid = Transform(device).GridUid;
                 if (HasComp<GridAtmosphereComponent>(deviceGrid))
                 {

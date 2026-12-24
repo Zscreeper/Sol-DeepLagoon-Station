@@ -6,6 +6,21 @@ namespace Content.Server.Arcade.BlockGame;
 
 public sealed partial class BlockGame
 {
+    internal uint Revision { get; private set; }
+
+    internal (List<BlockGameBlock> Field, BlockGameBlock[] Next, BlockGameBlock[] Held, int Points, int Level) Snapshot() =>
+        (ComputeField(), NextPiece.BlocksForPreview(), HeldPiece?.BlocksForPreview() ?? [], Points, Level);
+
+    internal void PauseAndReleaseInputs()
+    {
+        _leftPressed = false;
+        _rightPressed = false;
+        _softDropPressed = false;
+        _accumulatedLeftPressTime = 0;
+        _accumulatedRightPressTime = 0;
+        ProcessInput(BlockGamePlayerAction.Pause);
+    }
+
     /// <summary>
     /// How often to check the currently pressed inputs for whether to move the active piece horizontally.
     /// </summary>
@@ -157,7 +172,7 @@ public sealed partial class BlockGame
     /// <param name="message">The message to broadcase to all players/spectators.</param>
     private void SendMessage(BoundUserInterfaceMessage message)
     {
-        _uiSystem.ServerSendUiMessage(_owner, BlockGameUiKey.Key, message);
+        _uiSystem?.ServerSendUiMessage(_owner, BlockGameUiKey.Key, message);
     }
 
     /// <summary>
@@ -167,7 +182,7 @@ public sealed partial class BlockGame
     /// <param name="actor">The target recipient.</param>
     private void SendMessage(BoundUserInterfaceMessage message, EntityUid actor)
     {
-        _uiSystem.ServerSendUiMessage(_owner, BlockGameUiKey.Key, message, actor);
+        _uiSystem?.ServerSendUiMessage(_owner, BlockGameUiKey.Key, message, actor);
     }
 
     /// <summary>
@@ -225,6 +240,12 @@ public sealed partial class BlockGame
         if (!Started)
             return;
 
+        if (_uiSystem == null)
+        {
+            Revision++;
+            return;
+        }
+
         var computedField = ComputeField();
         SendMessage(new BlockGameMessages.BlockGameVisualUpdateMessage(computedField.ToArray(), BlockGameMessages.BlockGameVisualType.GameField));
     }
@@ -273,6 +294,8 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendNextPieceUpdate()
     {
+        if (_uiSystem == null)
+            return;
         SendMessage(new BlockGameMessages.BlockGameVisualUpdateMessage(NextPiece.BlocksForPreview(), BlockGameMessages.BlockGameVisualType.NextBlock));
     }
 
@@ -289,6 +312,8 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendHoldPieceUpdate()
     {
+        if (_uiSystem == null)
+            return;
         if (HeldPiece.HasValue)
             SendMessage(new BlockGameMessages.BlockGameVisualUpdateMessage(HeldPiece.Value.BlocksForPreview(), BlockGameMessages.BlockGameVisualType.HoldBlock));
         else
@@ -311,6 +336,11 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendLevelUpdate()
     {
+        if (_uiSystem == null)
+        {
+            Revision++;
+            return;
+        }
         SendMessage(new BlockGameMessages.BlockGameLevelUpdateMessage(Level));
     }
 
@@ -327,6 +357,11 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendPointsUpdate()
     {
+        if (_uiSystem == null)
+        {
+            Revision++;
+            return;
+        }
         SendMessage(new BlockGameMessages.BlockGameScoreUpdateMessage(Points));
     }
 
@@ -343,7 +378,8 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendHighscoreUpdate()
     {
-        SendMessage(new BlockGameMessages.BlockGameHighScoreUpdateMessage(_arcadeSystem.GetLocalHighscores(), _arcadeSystem.GetGlobalHighscores()));
+        if (_arcadeSystem != null)
+            SendMessage(new BlockGameMessages.BlockGameHighScoreUpdateMessage(_arcadeSystem.GetLocalHighscores(), _arcadeSystem.GetGlobalHighscores()));
     }
 
     /// <summary>
@@ -351,6 +387,7 @@ public sealed partial class BlockGame
     /// </summary>
     private void SendHighscoreUpdate(EntityUid actor)
     {
-        SendMessage(new BlockGameMessages.BlockGameHighScoreUpdateMessage(_arcadeSystem.GetLocalHighscores(), _arcadeSystem.GetGlobalHighscores()), actor);
+        if (_arcadeSystem != null)
+            SendMessage(new BlockGameMessages.BlockGameHighScoreUpdateMessage(_arcadeSystem.GetLocalHighscores(), _arcadeSystem.GetGlobalHighscores()), actor);
     }
 }

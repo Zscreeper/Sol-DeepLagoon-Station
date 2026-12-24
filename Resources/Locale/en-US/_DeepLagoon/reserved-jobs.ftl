@@ -1,0 +1,17 @@
+dl-reserved-department = Laguna Hotel
+dl-reserved-department-description = Welcome guests, service the rooms and keep the hotel running.
+job-name-dl-reserved-manager = Hotel Manager
+job-description-dl-reserved-manager = Oversee hotel operations, manage revenue and withdraw cash for staff wages using your manager terminal.
+job-name-dl-reserved-guard = Hotel Guard
+job-description-dl-reserved-guard = Keep the hotel safe, respond to guest complaints and supervise the brig.
+job-name-dl-reserved-worker = Hotel Worker
+job-description-dl-reserved-worker = Welcome guests, run the bar, service rooms and maintain hotel equipment.
+job-name-dl-reserved-doctor = Hotel Doctor
+job-description-dl-reserved-doctor = Provide medical care for hotel guests and staff.
+dl-reserved-supervisors-owners = the owners of the Laguna Hotel
+dl-reserved-supervisors-manager = the manager of the Laguna Hotel
+dl-reserved-access-staff = Laguna • Staff
+dl-reserved-access-service = Laguna • Service and maintenance
+dl-reserved-access-medical = Laguna • Medical
+dl-reserved-access-security = Laguna • Security and brig
+dl-reserved-access-management = Laguna • Management

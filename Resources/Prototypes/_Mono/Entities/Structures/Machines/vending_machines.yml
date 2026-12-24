@@ -237,6 +237,8 @@
   - type: LagoonCoinVendingCatalog
     prices:
       ExpeditionUpgradeKit: 30
+      DLVideoCamera: 10
+      DLDigitalCamera: 100
   - type: VendingMachine
     pack: FlatpackVendPremiumInventory
 

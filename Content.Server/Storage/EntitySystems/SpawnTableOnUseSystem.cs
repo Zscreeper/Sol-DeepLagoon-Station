@@ -1,5 +1,6 @@
 using Content.Server.Administration.Logs;
 using Content.Server.Storage.Components;
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Database;
 using Content.Shared.EntityTable;
 using Content.Shared.Hands.EntitySystems;
@@ -13,6 +14,7 @@ public sealed partial class SpawnTableOnUseSystem : EntitySystem
     [Dependency] private IAdminLogManager _adminLogger = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedReconstructionSystem _trace = default!;
 
     public override void Initialize()
     {
@@ -37,6 +39,7 @@ public sealed partial class SpawnTableOnUseSystem : EntitySystem
         foreach (var id in spawns)
         {
             var spawned = Spawn(id, coords);
+            _trace.Record(TraceKind.Origin, args.User, spawned, source: ent.Owner, detail: "распаковка");
             _adminLogger.Add(LogType.EntitySpawn, LogImpact.Low, $"{ToPrettyString(args.User):user} used {ToPrettyString(ent):spawner} which spawned {ToPrettyString(spawned)}");
             _hands.PickupOrDrop(args.User, spawned);
         }

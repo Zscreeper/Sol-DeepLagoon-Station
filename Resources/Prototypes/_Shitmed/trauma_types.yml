@@ -4,10 +4,7 @@
   blocksHealing: true
   target: Woundable
   traumaEntity: NerveDamage
-  causes:
-  - !type:WoundSeverityCause
-    damageTypes: [ Blunt, Piercing, Slash, Heat, Cold, Holy, Shock, Cellular, Caustic, Radiation, Poison ]
-    chance: !type:NerveTraumaChance
+  # Legacy ID retained for existing wound/armor prototypes; never generated.
 
 - type: traumaType
   id: BoneDamage

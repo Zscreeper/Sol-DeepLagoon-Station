@@ -157,18 +157,29 @@ public abstract partial class SharedGunSystem : EntitySystem
     {
         var user = args.SenderSession.AttachedEntity;
 
-        if (user == null || !_combatMode.IsInCombatMode(user))
+        if (user == null)
             return;
+        if (!_combatMode.IsInCombatMode(user))
+        {
+            RecordShotDenial(user.Value, user.Value, null, "вне боевого режима");
+            return;
+        }
 
         if (TryComp<MechPilotComponent>(user.Value, out var mechPilot))
             user = mechPilot.Mech;
 
         if (!TryGetGun(user.Value, out var ent) ||
             HasComp<ItemComponent>(user))
+        {
+            RecordShotDenial(user.Value, user.Value, null, "нет доступного оружия");
             return;
+        }
 
         if (ent.Owner != GetEntity(msg.Gun))
+        {
+            RecordShotDenial(user.Value, ent.Owner, null, "запрошено другое оружие");
             return;
+        }
 
         ent.Comp.ShootCoordinates = GetCoordinates(msg.Coordinates);
         // Goob edit start
@@ -189,15 +200,24 @@ public abstract partial class SharedGunSystem : EntitySystem
         var gunUid = GetEntity(gun);
         var user = session.AttachedEntity;
 
-        if (user == null ||
-            !_combatMode.IsInCombatMode(user) ||
-            !TryGetGun(user.Value, out var ent))
+        if (user == null)
+            return null;
+        if (!_combatMode.IsInCombatMode(user))
         {
+            RecordShotDenial(user.Value, user.Value, null, "вне боевого режима");
+            return null;
+        }
+        if (!TryGetGun(user.Value, out var ent))
+        {
+            RecordShotDenial(user.Value, user.Value, null, "нет доступного оружия");
             return null;
         }
 
         if (ent.Owner != gunUid)
+        {
+            RecordShotDenial(user.Value, ent.Owner, null, "запрошено другое оружие");
             return null;
+        }
 
         ent.Comp.ShootCoordinates = GetCoordinates(coordinates);
         ent.Comp.Target = GetEntity(target);
@@ -351,29 +371,43 @@ public abstract partial class SharedGunSystem : EntitySystem
     /// <summary>
     /// Mono - attempts to shoot at the target coordinates for specified duration, or refreshes duration if already shooting.
     /// </summary>
-    public void AttemptShots(EntityUid user, EntityUid gunUid, GunComponent gun, EntityCoordinates toCoordinates, TimeSpan duration)
+    /// <returns>The local request ID for matching a later shot to its source.</returns>
+    public uint AttemptShots(EntityUid user, EntityUid gunUid, GunComponent gun, EntityCoordinates toCoordinates, TimeSpan duration)
     {
         gun.ShootCoordinates = toCoordinates;
         var autoShoot = EnsureComp<AutoShootGunComponent>(gunUid);
         if (autoShoot.RemainingTime < duration)
             autoShoot.RemainingTime = duration;
+
+        return unchecked(++autoShoot.RequestId);
     }
+
+    // Server records authoritative rejections. Client prediction is deliberately silent.
+    protected virtual void RecordShotDenial(EntityUid user, EntityUid gunUid, EntityCoordinates? aim, string reason) { }
 
     protected void AttemptShoot(EntityUid user, EntityUid gunUid, GunComponent gun)
     {
         if (_autoShootGunQuery.TryComp(gunUid, out var auto) && !auto.CanFire && auto.RemainingTime <= TimeSpan.Zero) // Frontier // Mono
-            return; // Frontier
+        {
+            RecordShotDenial(user, gunUid, gun.ShootCoordinates, "автоматика отключена");
+            return;
+        }
 
         if (gun.FireRateModified <= 0f ||
             !_actionBlockerSystem.CanAttack(user))
         {
+            RecordShotDenial(user, gunUid, gun.ShootCoordinates,
+                gun.FireRateModified <= 0f ? "нулевая скорострельность" : "атака запрещена");
             return;
         }
 
         var toCoordinates = gun.ShootCoordinates;
 
         if (toCoordinates == null)
+        {
+            RecordShotDenial(user, gunUid, null, "нет точки прицеливания");
             return;
+        }
 
         var curTime = Timing.CurTime;
 
@@ -385,16 +419,25 @@ public abstract partial class SharedGunSystem : EntitySystem
         };
         RaiseLocalEvent(gunUid, ref prevention);
         if (prevention.Cancelled)
+        {
+            RecordShotDenial(user, gunUid, toCoordinates, "заблокировано оружием");
             return;
+        }
 
         RaiseLocalEvent(user, ref prevention);
         if (prevention.Cancelled)
+        {
+            RecordShotDenial(user, gunUid, toCoordinates, "заблокировано у стрелка");
             return;
+        }
 
         // Need to do this to play the clicking sound for empty automatic weapons
         // but not play anything for burst fire.
         if (gun.NextFire > curTime)
+        {
+            RecordShotDenial(user, gunUid, toCoordinates, "интервал между выстрелами");
             return;
+        }
 
         var fireRate = TimeSpan.FromSeconds(1f / gun.FireRateModified);
 
@@ -448,6 +491,7 @@ public abstract partial class SharedGunSystem : EntitySystem
 
         if (attemptEv.Cancelled)
         {
+            RecordShotDenial(user, gunUid, toCoordinates, attemptEv.Message ?? "выстрел запрещён");
             if (attemptEv.Message != null)
             {
                 PopupSystem.PopupClient(attemptEv.Message, gunUid, user);
@@ -480,6 +524,9 @@ public abstract partial class SharedGunSystem : EntitySystem
 
         if (ev.Ammo.Count <= 0)
         {
+            RecordShotDenial(user, gunUid, toCoordinates, shots > 0
+                ? ev.Reason ?? "боеприпас не подан"
+                : "ограничение режима огня");
             // triggers effects on the gun if it's empty
             var emptyGunShotEvent = new OnEmptyGunShotEvent();
             RaiseLocalEvent(gunUid, ref emptyGunShotEvent);

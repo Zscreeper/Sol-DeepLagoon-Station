@@ -8,15 +8,34 @@ public sealed partial class FireControlPanel
 {
     private readonly StyleBoxFlat _shieldHealthStyle = new();
 
-    public TguiData ShieldTguiState() => new TguiData().Bool("present", ShieldContainer.Visible)
-        .String("status", ShieldStatusLabel.Text).Number("health", ShieldHealthBar.Value)
-        .String("load", ShieldLoadLabel.Text);
+    // DeepLagoon start
+    private float _shieldGridBonus;
+    private float _shieldGridSurplus;
+    // DeepLagoon end
+
+    public TguiData ShieldTguiState()
+    {
+        var state = new TguiData().Bool("present", ShieldContainer.Visible)
+            .String("status", ShieldStatusLabel.Text).Number("health", ShieldHealthBar.Value)
+            .String("load", ShieldLoadLabel.Text);
+
+        // DeepLagoon start
+        state.Number("gridBonus", _shieldGridBonus).Number("gridSurplus", _shieldGridSurplus);
+        // DeepLagoon end
+
+        return state;
+    }
 
     internal void UpdateShieldState(ShipShieldState? state)
     {
         ShieldContainer.Visible = state.HasValue;
         if (state is not { } shield)
             return;
+
+        // DeepLagoon start
+        _shieldGridBonus = shield.GridPowerBonus;
+        _shieldGridSurplus = shield.GridSurplus;
+        // DeepLagoon end
         var status = !shield.Powered ? "ship-shield-no-power"
             : shield.OverloadAccumulator > 0 ? "ship-shield-overload"
             : shield.Recharging && shield.HealthFraction < 1f ? "ship-shield-recharging"
@@ -30,5 +49,15 @@ public sealed partial class FireControlPanel
         ShieldLoadLabel.Text = Loc.GetString("ship-shield-load",
             ("draw", Math.Round((shield.BaseDraw + shield.Draw) / 1000f, 1)),
             ("maximum", Math.Round((shield.BaseDraw + shield.MaxDraw) / 1000f, 1)));
+
+        // DeepLagoon start
+        ShieldGridLabel.Visible = shield.GridPowerBonus > 0f;
+        if (shield.GridPowerBonus > 0f)
+        {
+            ShieldGridLabel.Text = Loc.GetString("ship-shield-grid-boost",
+                ("percent", Math.Round(shield.GridPowerBonus * 100f)),
+                ("surplus", Math.Round(shield.GridSurplus / 1000f)));
+        }
+        // DeepLagoon end
     }
 }

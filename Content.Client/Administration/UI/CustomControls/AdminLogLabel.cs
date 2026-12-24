@@ -11,9 +11,13 @@ public sealed class AdminLogLabel : RichTextLabel
         Log = log;
         Separator = separator;
 
-        SetMessage($"{log.Date:HH:mm:ss}: {log.Message}");
+        SetMessage($"{FormatTime(log.Date)}: {log.Message}");
         OnVisibilityChanged += VisibilityChanged;
     }
+
+    // The database and the review link use UTC even when the serializer drops DateTime.Kind.
+    internal static string FormatTime(DateTime utc) =>
+        utc.AddHours(3).ToString("dd.MM.yyyy HH:mm:ss 'МСК'", System.Globalization.CultureInfo.InvariantCulture);
 
     public SharedAdminLog Log { get; }
 

@@ -117,7 +117,7 @@ public sealed class ParkingRepairOrderTests
             Assert.That(quote.Token, Is.Not.EqualTo(Guid.Empty));
             Assert.That(quote.Selected, Is.EqualTo(new[] { "t:1:0" }));
             Assert.That(quote.Credits, Is.GreaterThanOrEqualTo(quote.Materials));
-            Assert.That(quote.Seconds, Is.InRange(1, 3600));
+            Assert.That(quote.Seconds, Is.EqualTo(4), "A floor tile takes four seconds with the doubled shipyard duration.");
         });
         await SettleRequest(new("confirm", token: quote.Token));
         await server.WaitAssertion(() =>
@@ -155,7 +155,7 @@ public sealed class ParkingRepairOrderTests
         await server.WaitAssertion(() =>
         {
             quote = View(parking, ship, player.UserId.UserId);
-            Assert.That(quote.Seconds, Is.EqualTo(3600), "Even a pathological repair time must be capped at one hour.");
+            Assert.That(quote.Seconds, Is.EqualTo(7200), "Even a pathological repair time must be capped at two hours.");
             repairs.GenerateRepairData(ship);
         });
         var bankBeforeChangedQuote = (await db.ReadEconomyAccountAsync(player.UserId.UserId, before.Slot)).Bank;

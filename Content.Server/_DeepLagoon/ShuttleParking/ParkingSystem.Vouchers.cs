@@ -200,7 +200,7 @@ public sealed partial class ParkingSystem
         return owner != Guid.Empty && owner == currentOwner && profile > 0 && profile == currentProfile &&
             !string.IsNullOrEmpty(faction) && !string.IsNullOrEmpty(currentFaction) &&
             !string.IsNullOrEmpty(vessel) && _prototypes.TryIndex<VesselPrototype>(vessel, out var prototype) &&
-            prototype.Group is ShipyardConsoleUiKey.Shipyard or ShipyardConsoleUiKey.Expedition;
+            prototype.Group is ShipyardConsoleUiKey.Shipyard or ShipyardConsoleUiKey.Expedition or ShipyardConsoleUiKey.Scrap;
     }
 
     public static bool ParkingOriginMatches(Guid owner, int profile, string? faction,

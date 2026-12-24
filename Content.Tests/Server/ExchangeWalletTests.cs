@@ -98,10 +98,14 @@ public sealed partial class ExchangeBankTests
         var extra = await ExchangeOperations.Login(setup, _user, 0, new("", "second-secret", first.ProfileId, true));
         await ExchangeOperations.Deposit(setup, _user, 0, "contrib", 1000, Guid.NewGuid(), null, 1);
         var request = new ExchangeTransferRequest(Guid.NewGuid(), 0, first.ProfileId, extra, first.ProfileId, "contrib", 333, first.Address);
-        await ExchangeOperations.Transfer(setup, _user, request, 2);
+        var committed = await ExchangeOperations.Transfer(setup, _user, request, 2);
+        Assert.That(committed.Transfer, Is.Not.Null);
+        Assert.That((committed.Transfer!.Operation, committed.Transfer.SenderAddress, committed.Transfer.RecipientAddress),
+            Is.EqualTo((request.Operation, first.Address, extra)));
         await using var retry = new SqliteServerDbContext(_options);
         var result = await ExchangeOperations.Transfer(retry, _user, request, 3);
         Assert.That(result.Applied, Is.False);
+        Assert.That(result.Transfer, Is.Null);
         Assert.That(result.Wallet["contrib"], Is.EqualTo(667));
         var target = await ExchangeOperations.Read(retry, _user, 0, 3, walletAddress: extra);
         Assert.That(target.Wallet["contrib"], Is.EqualTo(333));
@@ -109,6 +113,25 @@ public sealed partial class ExchangeBankTests
         Assert.That(await retry.BankFinancialOperations.CountAsync(r => r.Kind == "crypto_transfer"), Is.EqualTo(1));
         Assert.ThrowsAsync<InvalidOperationException>(async () => await ExchangeOperations.Transfer(retry, _user,
             request with { Operation = Guid.NewGuid(), Units = 668 }, 4));
+    }
+
+    [Test]
+    public async Task CommittedTransferDistinguishesActorAndBothWalletOwners()
+    {
+        var (owner, source) = await TerminalRecipient();
+        var (recipient, target) = await TerminalRecipient();
+        await using var db = new SqliteServerDbContext(_options);
+        var actor = await ExchangeOperations.Read(db, _user, 0, 0);
+        var access = await ExchangeOperations.LoginAccess(db, owner, 0, new(source.Address, "wallet-secret", source.ProfileId));
+        await ExchangeOperations.Deposit(db, owner, 0, "ideas", 120, Guid.NewGuid(), null, 1);
+        var request = new ExchangeTransferRequest(Guid.NewGuid(), 0, actor.ProfileId, target.Address,
+            target.ProfileId, "ideas", 35, source.Address, access.Version);
+        var result = await ExchangeOperations.Transfer(db, _user, request, 2);
+        var transfer = result.Transfer!;
+        Assert.That((transfer.Initiator, transfer.Sender, transfer.Recipient), Is.EqualTo((_user, owner, recipient)));
+        Assert.That((transfer.Asset, transfer.Units), Is.EqualTo(("ideas", 35L)));
+        Assert.That(JsonSerializer.Serialize(transfer), Does.Not.Contain("wallet-secret")
+            .And.Not.Contain(access.Version.ToString()).And.Not.Contain("Balance"));
     }
 
     [Test]

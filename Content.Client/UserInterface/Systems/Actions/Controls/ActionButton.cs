@@ -12,7 +12,6 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Input;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
-using static Robust.Client.UserInterface.Controls.BoxContainer;
 using static Robust.Client.UserInterface.Controls.TextureRect;
 using Direction = Robust.Shared.Maths.Direction;
 
@@ -20,6 +19,8 @@ namespace Content.Client.UserInterface.Systems.Actions.Controls;
 
 public sealed class ActionButton : Control, IEntityControl
 {
+    internal static readonly Vector2 SlotSize = new(64);
+
     private IEntityManager _entities;
     private SpriteSystem? _spriteSys;
     private ActionUIController? _controller;
@@ -68,11 +69,14 @@ public sealed class ActionButton : Control, IEntityControl
         _spriteSys = spriteSys;
         _controller = controller;
 
+        // The slot determines the grid size, independently of the texture or item bounds.
+        SetSize = SlotSize;
         MouseFilter = MouseFilterMode.Pass;
         Button = new TextureRect
         {
             Name = "Button",
-            TextureScale = new Vector2(2, 2)
+            CanShrink = true,
+            Stretch = StretchMode.Scale
         };
         HighlightRect = new PanelContainer
         {
@@ -82,16 +86,17 @@ public sealed class ActionButton : Control, IEntityControl
         };
         _bigActionIcon = new TextureRect
         {
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            Stretch = StretchMode.Scale,
+            CanShrink = true,
+            Stretch = StretchMode.KeepAspectCentered,
             Visible = false
         };
         _smallActionIcon = new TextureRect
         {
             HorizontalAlignment = HAlignment.Right,
             VerticalAlignment = VAlignment.Bottom,
-            Stretch = StretchMode.Scale,
+            SetSize = SlotSize / 2,
+            CanShrink = true,
+            Stretch = StretchMode.KeepAspectCentered,
             Visible = false
         };
         Label = new Label
@@ -107,38 +112,19 @@ public sealed class ActionButton : Control, IEntityControl
             HorizontalExpand = true,
             VerticalExpand = true,
             Scale = new Vector2(2, 2),
-            SetSize = new Vector2(64, 64),
+            SetSize = SlotSize,
             Visible = false,
             OverrideDirection = Direction.South,
         };
         _smallItemSpriteView = new SpriteView
         {
             Name = "Small Sprite",
+            SetSize = SlotSize / 2,
             HorizontalAlignment = HAlignment.Right,
             VerticalAlignment = VAlignment.Bottom,
             Visible = false,
             OverrideDirection = Direction.South,
         };
-        // padding to the left of the small icon
-        var paddingBoxItemIcon = new BoxContainer
-        {
-            Orientation = LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            VerticalExpand = true,
-            MinSize = new Vector2(64, 64)
-        };
-        paddingBoxItemIcon.AddChild(new Control()
-        {
-            MinSize = new Vector2(32, 32),
-        });
-        paddingBoxItemIcon.AddChild(new Control
-        {
-            Children =
-            {
-                _smallActionIcon,
-                _smallItemSpriteView
-            }
-        });
         Cooldown = new CooldownGraphic {Visible = false};
 
         AddChild(Button);
@@ -147,7 +133,8 @@ public sealed class ActionButton : Control, IEntityControl
         AddChild(HighlightRect);
         AddChild(Label);
         AddChild(Cooldown);
-        AddChild(paddingBoxItemIcon);
+        AddChild(_smallActionIcon);
+        AddChild(_smallItemSpriteView);
 
         Button.Modulate = new Color(255, 255, 255, 150);
 
@@ -268,7 +255,6 @@ public sealed class ActionButton : Control, IEntityControl
             _bigActionIcon.Texture = texture;
             _bigActionIcon.Modulate = _action.IconColor;
             _bigActionIcon.Margin = new Thickness(_action.IconPadding);
-            _bigActionIcon.Stretch = _action.IconPadding > 0 ? StretchMode.KeepAspectCentered : StretchMode.Scale;
             _bigActionIcon.Visible = true;
             _smallActionIcon.Texture = null;
             _smallActionIcon.Visible = false;

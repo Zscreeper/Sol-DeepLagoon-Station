@@ -260,6 +260,9 @@ public sealed partial class WoundSystem
     /// </summary>
     private void CheckWoundableSeverityThresholds(EntityUid woundable, WoundableComponent? component = null)
     {
+        if (!_net.IsServer || _timing.ApplyingState)
+            return;
+
         if (!Resolve(woundable, ref component, false))
             return;
 
@@ -310,6 +313,9 @@ public sealed partial class WoundSystem
     /// </summary>
     public void UpdateWoundableIntegrity(EntityUid uid, WoundableComponent? component = null, DamageableComponent? damageable = null)
     {
+        if (!_net.IsServer || _timing.ApplyingState)
+            return;
+
         if (!Resolve(uid, ref component, false)
             || component.Wounds == null)
             return;

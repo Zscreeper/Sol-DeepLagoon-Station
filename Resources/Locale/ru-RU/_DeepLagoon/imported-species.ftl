@@ -21,7 +21,13 @@ reagent-desc-ariral-sweat = Говорят, его токсичность — э
 
 generic-reagent-effect-dizzy = Вы чувствуете головокружение и видите разноцветные фигуры...
 
-petting-failure-ariral = Вы вспоминаете, что прикосновение к ариралу токсично!
+ariral-hug-toxic-contact = Кожу жжёт от ядовитого пота арирала.
+ariral-saliva-contact = Слюна арирала оставляет лёгкий химический ожог.
+reagent-name-arinax = Аринакс
+reagent-desc-arinax = Введите сразу 10 ед. для защиты от токсинов пота и крови ариралов. Не защищает от ожогов слюной.
+arinax-protection-active = Вы чувствуете, как по телу разливается лёгкое тепло.
+arinax-guide-effect = нейтрализует токсины пота и крови ариралов и надолго защищает организм от их действия
+arinax-guide-susceptible = организм не защищён Аринаксом
 
 ent-OrganAriralBrain = мозг
     .desc = 90% времени думает о креветках.
@@ -191,6 +197,9 @@ language-Ariral-description = Родной язык ариралов.
 language-Demon-name = Язык аркана
 chat-language-Demon-name = АРК
 language-Demon-description = Родной язык аркана.
+language-Dwarven-name = Дворфийский
+chat-language-Dwarven-name = ДВР
+language-Dwarven-description = Родной язык дворфов.
 
 marking-MobDemonTailColorAnimated = обычный, хвост (движущийся, другой цвет)
 ent-ActionAriralLayEgg = Отложить яйцо

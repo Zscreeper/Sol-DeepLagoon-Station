@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Popups;
 using Content.Shared.Station.Components;
 using Content.Shared.Shuttles.Components;
@@ -26,6 +27,7 @@ public sealed partial class SalvageSystem
     private const float ShuttleFTLRange = 256f;
     private const float ShuttleFTLMassThreshold = 100f;
 
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private AccessReaderSystem _expeditionAccess = default!;
     [Dependency] private SharedHandsSystem _expeditionHands = default!;
@@ -48,6 +50,16 @@ public sealed partial class SalvageSystem
         return TryComp<StationDataComponent>(source, out var station)
             ? _station.GetLargestGrid((source, station))
             : null;
+    }
+
+    private EntityUid? GetOutpostFinishSource(TransformComponent xform)
+    {
+        if (xform.GridUid is not { } grid || !HasComp<ShuttleComponent>(grid) ||
+            !TryComp<SalvageExpeditionComponent>(xform.MapUid, out var expedition) ||
+            !expedition.DispatchedFromOutpost || !expedition.ReturnLocations.ContainsKey(grid))
+            return null;
+
+        return expedition.Station;
     }
 
     public bool GridExpeditionsEnabled(EntityUid grid) => GridExpeditionSettings(grid).Enabled;
@@ -108,14 +120,21 @@ public sealed partial class SalvageSystem
 
     private void OnSalvageClaimMessage(EntityUid uid, SalvageExpeditionConsoleComponent component, ClaimSalvageMessage args)
     {
-        if (!component.DispatchByDisk && _cfgManager.GetCVar(Content.Shared._DeepLagoon.Voyages.SectorExpeditionCVars.Enabled)) return;
+        if (!component.DispatchByDisk && _cfgManager.GetCVar(Content.Shared._DeepLagoon.Voyages.SectorExpeditionCVars.Enabled))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Для экспедиции требуется отдельная заявка");
+            return;
+        }
         var station = GetExpeditionSource(uid, component);
 
         // Frontier
         if (!TryComp<SalvageExpeditionDataComponent>(station, out var data) || !data.Enabled || data.Claimed ||
             HasComp<SalvageExpeditionComponent>(Transform(uid).MapUid) ||
             component.DispatchByDisk && !_expeditionAccess.IsAllowed(args.Actor, uid))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция недоступна, уже принята или нет доступа");
             return;
+        }
 
         var activeExpeditionCount = 0;
         var expeditionQuery = AllEntityQuery<SalvageExpeditionDataComponent, MetaDataComponent>();
@@ -126,6 +145,7 @@ public sealed partial class SalvageSystem
         if (activeExpeditionCount >= _cfgManager.GetCVar(NFCCVars.SalvageExpeditionMaxActive))
         {
             PlayDenySound(uid, component);
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · достигнут лимит");
             _popupSystem.PopupEntity(Loc.GetString("shuttle-ftl-too-many"), uid, PopupType.MediumCaution);
             UpdateConsoles(station.Value, data);
             return;
@@ -133,13 +153,19 @@ public sealed partial class SalvageSystem
         // End Frontier
 
         if (!data.Missions.TryGetValue(args.Index, out var missionparams))
+        {
+            _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · задания нет в списке");
             return;
+        }
 
         var departureGrid = GetExpeditionDepartureGrid(station.Value);
         if (!component.DispatchByDisk)
         {
             if (departureGrid is not { Valid: true } ship || !HasComp<ShuttleComponent>(ship))
+            {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · корабль не найден");
                 return;
+            }
 
             if (HasComp<ForceAnchorComponent>(ship) || IsExpeditionShuttleDocked(ship))
             {
@@ -147,6 +173,7 @@ public sealed partial class SalvageSystem
                 var reason = HasComp<ForceAnchorComponent>(ship)
                     ? "shuttle-console-force-anchored"
                     : "salvage-expedition-shuttle-docked";
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, ship, detail: Loc.GetString(reason));
                 _popupSystem.PopupEntity(Loc.GetString(reason), uid, PopupType.MediumCaution);
                 return;
             }
@@ -157,14 +184,21 @@ public sealed partial class SalvageSystem
         if (!component.Debug && !component.DispatchByDisk)
         {
             if (departureGrid is not { Valid: true } grid)
+            {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · корабль не выбран");
                 return;
+            }
             if (!TryComp<MapGridComponent>(grid, out var gridComp))
+            {
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · корабль недоступен");
                 return;
+            }
 
             // Frontier: check for FTL component - if one exists, the station won't be taken into FTL.
             if (IsExpeditionFtlBusy(grid))
             {
                 PlayDenySound(uid, component);
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · перезарядка FTL");
                 _popupSystem.PopupEntity(Loc.GetString("shuttle-ftl-recharge"), uid, PopupType.MediumCaution);
                 UpdateConsoles(station.Value, data); // Sure, why not?
                 return;
@@ -174,7 +208,9 @@ public sealed partial class SalvageSystem
             var bounds = xform.WorldMatrix.TransformBox(gridComp.LocalAABB).Enlarged(ShuttleFTLRange);
             var bodyQuery = GetEntityQuery<PhysicsComponent>();
 
-            foreach (var other in _mapManager.FindGridsIntersecting(xform.MapID, bounds))
+            var intersecting = new List<Entity<MapGridComponent>>();
+            _mapManager.FindGridsIntersecting(xform.MapID, bounds, ref intersecting);
+            foreach (var other in intersecting)
             {
                 if (other.Owner == grid ||
                     !bodyQuery.TryGetComponent(other.Owner, out var body) ||
@@ -184,6 +220,7 @@ public sealed partial class SalvageSystem
                 }
 
                 PlayDenySound(uid, component);
+                _trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Экспедиция · другой грид слишком близко");
                 _popupSystem.PopupEntity(Loc.GetString("shuttle-ftl-proximity"), uid, PopupType.Medium);
                 UpdateConsoles(station.Value, data);
                 return;
@@ -195,6 +232,7 @@ public sealed partial class SalvageSystem
         if (component.DispatchByDisk)
         {
             disk = Spawn(CoordinatesDisk, Transform(args.Actor).Coordinates);
+            _trace.Record(TraceKind.Dispense, args.Actor, disk, source: uid, detail: "Координаты экспедиции");
             _expeditionHands.TryPickupAnyHand(args.Actor, disk.Value);
             _popupSystem.PopupEntity(Loc.GetString("dl-underground-expedition-disk"), uid, args.Actor);
         }
@@ -202,6 +240,8 @@ public sealed partial class SalvageSystem
         SpawnMission(missionparams, station.Value, uid, disk);
 
         data.ActiveMission = args.Index;
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Order, args.Actor, uid, departureGrid, disk, $"Экспедиция · {missionparams.MissionType} · {missionparams.Difficulty}");
         var mission = GetMission(missionparams.MissionType, missionparams.Difficulty, missionparams.Seed);
         data.NextOffer = _timing.CurTime + mission.Duration + TimeSpan.FromSeconds(1);
 
@@ -212,76 +252,98 @@ public sealed partial class SalvageSystem
         UpdateConsoles(station.Value, data); // Frontier: add station
     }
 
-    // Frontier: early expedition end
     private void OnSalvageFinishMessage(EntityUid entity, SalvageExpeditionConsoleComponent component, FinishSalvageMessage e)
     {
-        var map = Transform(entity).MapUid;
-        if (!TryComp<SalvageExpeditionComponent>(map, out var expedition))
-            return;
-
-        var station = expedition.DispatchedFromOutpost ? expedition.Station : GetExpeditionSource(entity, component);
-        if (!TryComp<SalvageExpeditionDataComponent>(station, out var data) || !data.CanFinish)
-            return;
-
-        // Based on SalvageSystem.Runner:OnConsoleFTLAttempt
-        if (!TryComp(entity, out TransformComponent? xform)) // Get the console's grid (if you move it, rip you)
+        var xform = Transform(entity);
+        if (xform.MapUid is not { } map || !TryComp<SalvageExpeditionComponent>(map, out var expedition) ||
+            expedition.Stage >= ExpeditionStage.Countdown)
         {
-            PlayDenySound(entity, component);
-            _popupSystem.PopupEntity(Loc.GetString("salvage-expedition-shuttle-not-found"), entity, PopupType.MediumCaution);
-            UpdateConsoles(station.Value, data);
+            _trace.Record(TraceKind.Refusal, e.Actor, entity, detail: "Экспедиция не запущена или завершается");
             return;
         }
 
-        // Frontier: check if any player characters or friendly ghost roles are outside
-        var query = EntityQueryEnumerator<MindContainerComponent, MobStateComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var mindContainer, out var _, out var mobXform))
+        var station = expedition.DispatchedFromOutpost ? GetOutpostFinishSource(xform) : GetExpeditionSource(entity, component, xform);
+        if (station is not { } source || !TryComp<SalvageExpeditionDataComponent>(source, out var data) || !data.CanFinish)
         {
-            if (mobXform.MapUid != xform.MapUid)
+            _trace.Record(TraceKind.Refusal, e.Actor, entity, detail: "Экспедицию пока нельзя завершить");
+            return;
+        }
+
+        if (FindCrewOutside(map, xform.GridUid, expedition.DispatchedFromOutpost) is { } crew)
+        {
+            PlayDenySound(entity, component);
+            _trace.Record(TraceKind.Refusal, e.Actor, entity, detail: "Экспедиция · экипаж вне корабля");
+            _popupSystem.PopupEntity(CrewOutsideReason(crew), entity, e.Actor, PopupType.MediumCaution);
+            UpdateConsoles(source, data);
+            return;
+        }
+
+        StartExpeditionFinish(map, expedition, source, data);
+        _trace.Record(TraceKind.Action, e.Actor, entity, xform.GridUid, detail: "Начат отсчёт до завершения экспедиции");
+    }
+
+    public void TryFinishOutpostExpedition(EntityUid shuttle, EntityUid actor)
+    {
+        if (Transform(shuttle).MapUid is not { } map || !TryComp<SalvageExpeditionComponent>(map, out var expedition) ||
+            !expedition.DispatchedFromOutpost || expedition.Stage != ExpeditionStage.Running ||
+            !expedition.ReturnLocations.ContainsKey(shuttle) || HasComp<FTLComponent>(shuttle) ||
+            !TryComp<SalvageExpeditionDataComponent>(expedition.Station, out var data) || !data.CanFinish)
+        {
+            _trace.Record(TraceKind.Refusal, actor, shuttle, detail: "Возврат с экспедиции сейчас недоступен");
+            return;
+        }
+
+        if (FindCrewOutside(map, shuttle, dispatchedFromOutpost: true) is { } crew)
+        {
+            _trace.Record(TraceKind.Refusal, actor, shuttle, detail: "Возврат · экипаж вне корабля");
+            _popupSystem.PopupCursor(CrewOutsideReason(crew), actor, PopupType.MediumCaution);
+            return;
+        }
+
+        StartExpeditionFinish(map, expedition, expedition.Station, data);
+        _trace.Record(TraceKind.Action, actor, shuttle, detail: "Начат отсчёт до возврата с экспедиции");
+    }
+
+    private void StartExpeditionFinish(EntityUid map, SalvageExpeditionComponent expedition, EntityUid source, SalvageExpeditionDataComponent data)
+    {
+        data.CanFinish = false;
+        const int departTime = 20;
+        expedition.EndTime = _timing.CurTime + TimeSpan.FromSeconds(departTime);
+        expedition.Stage = ExpeditionStage.FinalCountdown;
+        UpdateConsoles(source, data);
+        Dirty(map, expedition);
+        Announce(map, Loc.GetString("salvage-expedition-announcement-early-finish", ("departTime", departTime)));
+    }
+
+    private EntityUid? FindCrewOutside(EntityUid map, EntityUid? shuttle, bool dispatchedFromOutpost)
+    {
+        var query = EntityQueryEnumerator<MindContainerComponent, MobStateComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var mindContainer, out var mobState, out var xform))
+        {
+            if (xform.MapUid != map || xform.GridUid == shuttle || !mindContainer.HasMind ||
+                HasComp<ActiveNPCComponent>(uid) || HasComp<NFSalvageMobRestrictionsComponent>(uid))
                 continue;
 
-            // Not player controlled (ghosted)
-            if (!mindContainer.HasMind)
-                continue;
-
-            // NPC, definitely not a person
-            if (HasComp<ActiveNPCComponent>(uid) || HasComp<NFSalvageMobRestrictionsComponent>(uid))
-                continue;
-
-            // Hostile ghost role, continue
-            if (TryComp(uid, out NpcFactionMemberComponent? npcFaction))
+            if (dispatchedFromOutpost)
+            {
+                if (_mobState.IsDead(uid, mobState) || HasComp<ExpeditionDefenderMindComponent>(mindContainer.Mind))
+                    continue;
+            }
+            else if (TryComp(uid, out NpcFactionMemberComponent? npcFaction))
             {
                 var hostileFactions = npcFaction.HostileFactions;
-                if (hostileFactions.Contains("NanoTrasen")) // Nasty - what if we need pirate expeditions?
+                if (hostileFactions.Contains("NanoTrasen"))
                     continue;
             }
 
-            // Okay they're on salvage, so are they on the shuttle.
-            if (mobXform.GridUid != xform.GridUid)
-            {
-                PlayDenySound(entity, component);
-                _popupSystem.PopupEntity(Loc.GetString("salvage-expedition-not-everyone-aboard", ("target", Identity.Entity(uid, EntityManager))), entity, PopupType.MediumCaution);
-                UpdateConsoles(station.Value, data);
-                return;
-            }
+            return uid;
         }
-        // End SalvageSystem.Runner:OnConsoleFTLAttempt
 
-        data.CanFinish = false;
-        UpdateConsoles(station.Value, data);
-
-        const int departTime = 20;
-        var newEndTime = _timing.CurTime + TimeSpan.FromSeconds(departTime);
-
-        if (expedition.Stage >= ExpeditionStage.Countdown)
-            return;
-
-        expedition.EndTime = newEndTime;
-        expedition.Stage = ExpeditionStage.FinalCountdown;
-        Dirty(map.Value, expedition);
-
-        Announce(map.Value, Loc.GetString("salvage-expedition-announcement-early-finish", ("departTime", departTime)));
+        return null;
     }
-    // End Frontier: early expedition end
+
+    private string CrewOutsideReason(EntityUid crew) =>
+        Loc.GetString("salvage-expedition-not-everyone-aboard", ("target", Identity.Entity(crew, EntityManager)));
 
     private void OnSalvageConsoleInit(Entity<SalvageExpeditionConsoleComponent> console, ref ComponentInit args)
     {

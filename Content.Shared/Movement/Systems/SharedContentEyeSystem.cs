@@ -8,6 +8,7 @@ using Content.Shared.Movement.Components;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Player;
 using Robust.Shared.Serialization;
+using Content.Shared.Bed.Sleep;
 
 namespace Content.Shared.Movement.Systems;
 
@@ -142,14 +143,21 @@ public abstract partial class SharedContentEyeSystem : EntitySystem
 
     public void UpdateEyeOffset(Entity<EyeComponent> eye)
     {
-        var ev = new GetEyeOffsetEvent();
-        RaiseLocalEvent(eye, ref ev);
+        // DeepLagoon: Prevent camera movement while sleeping.
+        if (HasComp<SleepingComponent>(eye.Owner))
+        {
+            _eye.SetOffset(eye, Vector2.Zero, eye);
+            return;
+        }
 
-        var evRelayed = new GetEyeOffsetRelayedEvent();
-        RaiseLocalEvent(eye, ref evRelayed);
+    var ev = new GetEyeOffsetEvent();
+    RaiseLocalEvent(eye, ref ev);
 
-        _eye.SetOffset(eye, ev.Offset + evRelayed.Offset, eye);
-    }
+    var evRelayed = new GetEyeOffsetRelayedEvent();
+    RaiseLocalEvent(eye, ref evRelayed);
+
+    _eye.SetOffset(eye, ev.Offset + evRelayed.Offset, eye);
+}
 
     public void UpdatePvsScale(EntityUid uid, ContentEyeComponent? contentEye = null, EyeComponent? eye = null)
     {

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. idle: ss220-space/Paradise contributors, https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/icons/obj/items.dmi (state \u0027camera\u0027), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "idle"
+    }
+  ],
+  "provenance": [
+    {
+      "name": "idle",
+      "ss13": "ss220-space/Paradise",
+      "commit": "b3b59ff2f7de355abdb6caf87af94462e21490bb",
+      "path": "icons/obj/items.dmi",
+      "state": "camera",
+      "author": "ss220-space/Paradise contributors",
+      "url": "https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/icons/obj/items.dmi",
+      "license": "CC-BY-SA-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "licenseSource": "https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/README.md",
+      "sha256": "2D1AE2BB4261B036D166286FFC61956C20BDFEB0AA9D0F9732521E633B69DF6E",
+      "offset": 17,
+      "movement": false,
+      "rewind": false,
+      "loop": 0
+    }
+  ]
+}

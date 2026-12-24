@@ -14,6 +14,7 @@ public sealed partial class GunSystem
         if (!Resolve(ent, ref ent.Comp) || !ent.Comp.Container.Contains(ammoEntity))
             return;
         ent.Comp.Entities.Add(ammoEntity);
+        UpdateAmmoCount(ent.Owner);
         DirtyField(ent, ent.Comp, nameof(BallisticAmmoProviderComponent.Entities));
     }
 

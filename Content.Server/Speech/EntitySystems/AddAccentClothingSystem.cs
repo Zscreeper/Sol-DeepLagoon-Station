@@ -52,7 +52,7 @@ public sealed class AddAccentClothingSystem : EntitySystem
     /// </summary>
     private void OnGetAltVerbs(EntityUid uid, AddAccentClothingComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanInteract || args.User != component.Wearer) //only the wearer can toggle the effect
+        if (!component.CanToggle || !args.CanInteract || args.User != component.Wearer) //only the wearer can toggle the effect
             return;
 
         AlternativeVerb verb = new()

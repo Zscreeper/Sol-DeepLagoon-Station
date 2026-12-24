@@ -11,9 +11,15 @@ public sealed record ExchangeQuote(long Units, long BuyCost, long SellProceeds, 
 public sealed record ExchangePosition(string Asset, long Units);
 public sealed record ExchangeTradeRequest(Guid Operation, int Slot, string Asset, long Units, bool Buy, long Limit, int ExpectedProfileId = 0,
     bool Cash = false, RecoveryExternal? CashRecovery = null, string WalletAddress = "", Guid? WalletVersion = null);
+public sealed record CommittedExchangeTransfer(Guid Operation, Guid Initiator, string InitiatorName,
+    Guid Sender, string SenderName, string SenderAddress, Guid Recipient, string RecipientName,
+    string RecipientAddress, string Asset, long Units);
 public sealed record ExchangeResult(long Bank, int ProfileId, int Slot, ExchangeMarket Market,
     Dictionary<string, long> Wallet, bool Applied = false)
 {
+    // Only the call that committed a transfer receives this. Never replay it from a receipt.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CommittedExchangeTransfer? Transfer { get; init; }
     public string Address { get; init; } = "";
     public Guid WalletVersion { get; init; }
     public bool NeedsPassword { get; init; }

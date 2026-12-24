@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_suits.dmi (state 'sleepbag_pink_deflated_folded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | open: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_suits.dmi (state 'sleepbag_pink_deflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inflated: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/obj/lewd_clothing/lewd_suits.dmi (state 'sleepbag_pink_inflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | open-inhand-left: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_left.dmi (state 'sleepbag_pink_deflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | open-inhand-right: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_right.dmi (state 'sleepbag_pink_deflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inflated-inhand-left: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_left.dmi (state 'sleepbag_pink_inflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | inflated-inhand-right: Skyrat-SS13/Skyrat-tg contributors, https://github.com/Skyrat-SS13/Skyrat-tg/blob/e507f9120bb0c3beecfe169d14193d90e7229a58/modular_skyrat/modules/modular_items/lewd_items/icons/mob/lewd_inhands/lewd_inhand_right.dmi (state 'sleepbag_pink_inflated_unfolded'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "open"
+    },
+    {
+      "name": "inflated"
+    },
+    {
+      "name": "open-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "open-inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "inflated-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inflated-inhand-right",
+      "directions": 4
+    }
+  ]
+}

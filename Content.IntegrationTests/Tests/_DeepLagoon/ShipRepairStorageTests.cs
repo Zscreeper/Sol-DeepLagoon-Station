@@ -15,6 +15,7 @@ using Content.Shared.Mobs.Components;
 using Robust.Shared.Asynchronous;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Log;
 
 namespace Content.IntegrationTests.Tests._DeepLagoon;
 
@@ -58,12 +59,18 @@ public sealed class ShipRepairStorageTests
         await pair.CleanReturnAsync();
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task WithdrawingInvalidatedEquipmentConsumesItsSnapshotAndPreservesUnrelatedContents(bool nested)
+    [TestCase(false, "WeaponTurretRAC30", false)]
+    [TestCase(true, "WeaponTurretRAC30", false)]
+    [TestCase(false, "MachineOutpostCore", false)]
+    [TestCase(true, "MachineOutpostCore", false)]
+    [TestCase(false, "MachineOutpostCore", true)]
+    [TestCase(true, "MachineOutpostCore", true)]
+    public async Task WithdrawingInvalidatedEquipmentConsumesItsSnapshotAndPreservesUnrelatedContents(
+        bool nested, string prototype, bool untrackedOriginal)
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, Connected = false });
         var server = pair.Server;
+        using var audit = new ShipRepairAuditCapture(server.ResolveDependency<ILogManager>());
         var entities = server.EntMan;
         var map = await pair.CreateTestMap();
         var session = await server.AddDummySession("repair_storage");
@@ -97,12 +104,15 @@ public sealed class ShipRepairStorageTests
             entities.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>().SetCanCollide(box, false);
             entities.System<SharedUserInterfaceSystem>().OpenUi(box, PersonalStorageUiKey.Key, actor);
             entities.SpawnEntity("HardpointDebugMedium", map.GridCoords);
-            gun = entities.SpawnEntity("WeaponTurretRAC30", map.GridCoords);
+            gun = entities.SpawnEntity(prototype, map.GridCoords);
             entities.System<ShipRepairSystem>().GenerateRepairData(map.Grid);
             var blueprint = entities.GetComponent<ShipRepairDataComponent>(map.Grid);
             spec = blueprint.Chunks.Values.SelectMany(c => c.Entities.Values)
-                .Single(s => blueprint.EntityPalette[s.ProtoIndex].Id == "WeaponTurretRAC30");
+                .Single(s => blueprint.EntityPalette[s.ProtoIndex].Id == prototype);
             Assert.That(spec.RepairLineage, Is.Not.EqualTo(Guid.Empty));
+            // Legacy/admin-created originals can still be referenced by a blueprint without
+            // carrying its identity themselves. Storage must repair that link before saving.
+            if (untrackedOriginal) entities.RemoveComponent<ShipRepairOriginComponent>(gun);
             entities.System<SharedTransformSystem>().Unanchor(gun);
             root = gun;
             if (nested)
@@ -121,7 +131,7 @@ public sealed class ShipRepairStorageTests
         await server.WaitAssertion(() =>
         {
             Assert.That(entities.Deleted(root), Is.True);
-            Assert.That(lineages.TryReconstruct(map.Grid, spec, "WeaponTurretRAC30", out replacement, out var error), Is.True, error);
+            Assert.That(lineages.TryReconstruct(map.Grid, spec, prototype, out replacement, out var error), Is.True, error);
             entities.EventBus.RaiseLocalEvent(box, new PersonalStorageAction("withdraw", Guid.NewGuid(), stored.Id)
                 { Actor = actor, UiKey = PersonalStorageUiKey.Key });
         });
@@ -132,6 +142,9 @@ public sealed class ShipRepairStorageTests
             var copies = entities.EntityQuery<ShipRepairOriginComponent>(true).Where(c => c.Identity == spec.RepairLineage).ToArray();
             Assert.That(copies, Has.Length.EqualTo(1));
             Assert.That(copies.Single().Owner, Is.EqualTo(replacement));
+            Assert.That(entities.EntityQuery<MetaDataComponent, TransformComponent>(true)
+                .Count(e => e.Item1.EntityPrototype?.ID == prototype && e.Item2.MapUid == map.MapUid), Is.EqualTo(1),
+                "An untracked saved original must not escape the lineage check");
             if (nested)
             {
                 var crate = entities.EntityQuery<MetaDataComponent, TransformComponent>(true)
@@ -140,8 +153,39 @@ public sealed class ShipRepairStorageTests
                     .Select(uid => entities.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID), Is.EquivalentTo(new[] { "Crowbar" }));
             }
         });
+        // Repeat with the restored generation: the exploit must not work on its next cycle either.
+        await server.WaitAssertion(() =>
+        {
+            entities.System<SharedTransformSystem>().Unanchor(replacement);
+            entities.EventBus.RaiseLocalEvent(box, new InteractUsingEvent(actor, replacement, box, map.GridCoords));
+        });
+        await PoolManager.WaitUntil(server, () => work.Count == 0, 3600);
+        var storedReplacement = (await db.GetPersonalStorageAsync(scope, recovery.RunIdentity, session.UserId.UserId)).Catalog.Single();
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.Deleted(replacement), Is.True);
+            Assert.That(lineages.TryReconstruct(map.Grid, spec, prototype, out replacement, out var error), Is.True, error);
+            entities.EventBus.RaiseLocalEvent(box, new PersonalStorageAction("withdraw", Guid.NewGuid(), storedReplacement.Id)
+                { Actor = actor, UiKey = PersonalStorageUiKey.Key });
+        });
+        await PoolManager.WaitUntil(server, () => work.Count == 0, 3600);
+        Assert.That((await db.GetPersonalStorageAsync(scope, recovery.RunIdentity, session.UserId.UserId)).Catalog, Is.Empty);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entities.GetComponent<ShipRepairOriginComponent>(replacement).Generation, Is.EqualTo(2));
+            Assert.That(entities.EntityQuery<MetaDataComponent, TransformComponent>(true)
+                .Count(e => e.Item1.EntityPrototype?.ID == prototype && e.Item2.MapUid == map.MapUid), Is.EqualTo(1));
+            var cleanups = audit.Messages.Where(m => m.Contains("event=storage-cleaned ")).ToArray();
+            Assert.That(cleanups, Has.Length.EqualTo(2));
+            Assert.That(cleanups.All(m => m.Contains("source=personal-storage") && m.Contains("user=" + session.UserId.UserId)), Is.True);
+            Assert.That(audit.Messages.Any(m => m.Contains("event=obsolete-deleted ") && m.Contains("stored_item=" + stored.Id)
+                && m.Contains("lineage=" + spec.RepairLineage)), Is.True);
+            Assert.That(entities.System<ShipRepairAuditSystem>().Current, Is.Null,
+                "Incremental storage loading must not leak its audit context across ticks");
+        });
         await recovery.CloseNormally();
         await recovery.StopWorker();
+        audit.Dispose();
         await pair.CleanReturnAsync();
     }
 }

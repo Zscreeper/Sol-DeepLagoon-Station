@@ -2,6 +2,8 @@ using System.Numerics;
 using Content.Client.Actions.UI;
 using Content.Client.Cooldown;
 using Content.Shared.Alert;
+using Content.Shared._DeepLagoon.LustWish;
+using Robust.Client.Player;
 using Robust.Client.GameObjects;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -82,6 +84,12 @@ namespace Content.Client.UserInterface.Systems.Alerts.Controls
         {
             var msg = FormattedMessage.FromMarkupOrThrow(Loc.GetString(Alert.Name));
             var desc = FormattedMessage.FromMarkupOrThrow(Loc.GetString(Alert.Description));
+            if (Alert.ID == HypnoVisionComponent.AlertId &&
+                _entityManager.TryGetComponent(IoCManager.Resolve<IPlayerManager>().LocalEntity, out HypnoVisionComponent? vision))
+            {
+                desc.PushNewline();
+                desc.AddText(vision.Suggestion);
+            }
             return new ActionAlertTooltip(msg, desc) { Cooldown = Cooldown };
         }
 

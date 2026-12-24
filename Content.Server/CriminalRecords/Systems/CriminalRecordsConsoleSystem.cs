@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Server.Popups;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.Station.Systems;
@@ -24,6 +25,7 @@ namespace Content.Server.CriminalRecords.Systems;
 /// </summary>
 public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecordsConsoleSystem
 {
+    [Dependency] private SharedReconstructionSystem _trace = default!;
     [Dependency] private AccessReaderSystem _access = default!;
     [Dependency] private CriminalRecordsSystem _criminalRecords = default!;
     [Dependency] private PopupSystem _popup = default!;
@@ -90,7 +92,10 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
         // prevent malf client violating wanted/reason nullability
         if (msg.Status == SecurityStatus.Wanted != (msg.Reason != null) &&
             msg.Status == SecurityStatus.Suspected != (msg.Reason != null))
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Криминальное досье · статус и причина несовместимы");
             return;
+        }
 
         if (!CheckSelected(ent, msg.Actor, out var mob, out var key))
             return;
@@ -104,7 +109,10 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
         {
             reason = msg.Reason.Trim();
             if (reason.Length < 1 || reason.Length > ent.Comp.MaxStringLength)
+            {
+                _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Криминальное досье · неверная длина причины");
                 return;
+            }
         }
 
         var oldStatus = record.Status;
@@ -135,7 +143,10 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
         if (tryGetIdentityShortInfoEvent.Title != null)
             officer = tryGetIdentityShortInfoEvent.Title;
 
-        _criminalRecords.TryChangeStatus(key.Value, msg.Status, msg.Reason, officer);
+        var changed = _criminalRecords.TryChangeStatus(key.Value, msg.Status, msg.Reason, officer);
+        if (_trace.Enabled)
+            _trace.Record(changed ? TraceKind.Document : TraceKind.Refusal, msg.Actor, ent.Owner,
+                detail: changed ? $"Досье · {name} · {oldStatus} → {msg.Status} · {reason}" : "Криминальное досье · статус не изменён");
 
         (string, object)[] args;
         if (reason != null)
@@ -180,12 +191,21 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
 
         var line = msg.Line.Trim();
         if (line.Length < 1 || line.Length > ent.Comp.MaxStringLength)
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Криминальное досье · неверная длина записи");
             return;
+        }
 
         GetOfficer(mob.Value, out var officer);
 
         if (!_criminalRecords.TryAddHistory(key.Value, line, officer))
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Криминальное досье · не удалось добавить запись");
             return;
+        }
+
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Document, msg.Actor, ent.Owner, detail: $"Дополнено досье · {_records.RecordName(key.Value)} · {line}");
 
         // no radio message since its not crucial to officers patrolling
 
@@ -197,8 +217,17 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
         if (!CheckSelected(ent, msg.Actor, out _, out var key))
             return;
 
+        var removed = _trace.Enabled && _records.TryGetRecord<CriminalRecord>(key.Value, out var record) && msg.Index < record.History.Count
+            ? record.History[(int) msg.Index].Crime
+            : null;
         if (!_criminalRecords.TryDeleteHistory(key.Value, msg.Index))
+        {
+            _trace.Record(TraceKind.Refusal, msg.Actor, ent.Owner, detail: "Криминальное досье · запись не найдена");
             return;
+        }
+
+        if (_trace.Enabled)
+            _trace.Record(TraceKind.Document, msg.Actor, ent.Owner, detail: $"Удалено из досье · {_records.RecordName(key.Value)} · {removed}");
 
         // a bit sus but not crucial to officers patrolling
 
@@ -256,12 +285,16 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
 
         if (!_access.IsAllowed(user, ent))
         {
+            _trace.Record(TraceKind.Refusal, user, ent.Owner, detail: "Криминальное досье · нет доступа");
             _popup.PopupEntity(Loc.GetString("criminal-records-permission-denied"), ent, user);
             return false;
         }
 
         if (ent.Comp.ActiveKey is not { } id)
+        {
+            _trace.Record(TraceKind.Refusal, user, ent.Owner, detail: "Криминальное досье · запись не выбрана");
             return false;
+        }
 
         // Frontier: sector-wide records
         // checking the console's station since the user might be off-grid using on-grid console
@@ -270,7 +303,10 @@ public sealed partial class CriminalRecordsConsoleSystem : SharedCriminalRecords
         var station = _sectorService.GetServiceEntity();
 
         if (!TryComp<StationRecordsComponent>(station, out var stationRecords))
+        {
+            _trace.Record(TraceKind.Refusal, user, ent.Owner, detail: "Криминальное досье · база недоступна");
             return false;
+        }
         // End Frontier
 
         key = new StationRecordKey(id, station);

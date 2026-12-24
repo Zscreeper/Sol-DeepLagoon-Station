@@ -1,0 +1,29 @@
+- type: entity
+  parent: SurgeryBase
+  id: DLSurgeryReducePainSensitivity
+  name: Reduce pain sensitivity
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    complex: true
+    requirement: SurgeryOpenIncision
+    steps:
+    - DLSurgeryStepReducePainSensitivity
+  - type: DeepLagoonReducePainSurgery
+  - type: DeepLagoonSurgeryResearchCondition
+    technology: DeepLagoonExperimentalSurgery
+
+- type: entity
+  parent: SurgeryStepBase
+  id: DLSurgeryStepReducePainSensitivity
+  name: Reduce pain sensitivity
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Stitches
+    duration: 18
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medical.rsi
+    state: medicated-suture
+  - type: DeepLagoonReducePainSurgery

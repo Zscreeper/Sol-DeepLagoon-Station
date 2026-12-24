@@ -23,6 +23,29 @@ public sealed partial class VoyageSystem
         public bool Taken, Busy;
     }
     private readonly Dictionary<Guid, LaunchWork> _launches = new();
+    private readonly Dictionary<Guid, (Guid Cycle, Content.Shared._NF.Bank.Components.SectorBankAccount Payer, long Amount)> _unusedFunding = new();
+    private readonly HashSet<Guid> _returnedFunding = new();
+
+    private void RecordLaunchFunding(LaunchWork work)
+    {
+        if (work.Order is not { } order) return;
+        _bounties[work.Job.Id] = (order.Station, order.Data with { FundedReward = (int)work.Job.Reward });
+        var surplus = Math.Max(0, order.Data.FundedReward - work.Job.Reward);
+        if (surplus > 0 && !_returnedFunding.Contains(work.Job.Id))
+            _unusedFunding.TryAdd(work.Job.Id, (work.Job.Cycle, order.Payer, surplus));
+        RetryUnusedFunding();
+    }
+
+    private void RetryUnusedFunding()
+    {
+        foreach (var (id, funding) in _unusedFunding.ToArray())
+        {
+            if (funding.Cycle != _world.Cycle || _world.Closed) { _unusedFunding.Remove(id); continue; }
+            if (!_bank.TrySectorDeposit(funding.Payer, funding.Amount, LedgerEntryType.StationDepositOther)) continue;
+            _returnedFunding.Add(id);
+            _unusedFunding.Remove(id);
+        }
+    }
     private async Task<bool> Launch(EntityUid console, VoyageJob job, Order? order)
         => await CommitLaunch(PrepareLaunch(console, job, order));
     private LaunchWork PrepareLaunch(EntityUid console, VoyageJob job, Order? order, bool standalone = true)
@@ -32,6 +55,11 @@ public sealed partial class VoyageSystem
         var plan = new Dictionary<EntityUid, int>();
         if (order != null && !_cargo.PlanVoyageCargo(console, order.Prototype, out plan))
             throw new InvalidOperationException("На продающих поддонах недостаточно подходящего груза");
+        // Quotes can outlive a pallet change. Never consume a dearer replacement at an old price.
+        if (order != null && !order.Prototype.VoyageRareTechnology &&
+            job.Reward < Content.Shared._DeepLagoon.Voyages.VoyageOrderPolicy.ProfitablePrice(0,
+                _cargo.AppraiseVoyageCargo(console, plan), order.Expenses, beforeDiscount: false))
+            throw new InvalidOperationException("Стоимость груза изменилась. Пересчитайте заказ перед отправкой");
         var work = new LaunchWork { Job = job, Order = order, Escrow = Spawn(null, MapCoordinates.Nullspace) };
         try
         {
@@ -89,7 +117,7 @@ public sealed partial class VoyageSystem
             await _db.CommitVoyageAsync(work.Job, work.Removal);
             committed = true;
             _jobs.TryAdd(work.Job.Id, work.Job);
-            if (work.Order is { } order) _bounties[work.Job.Id] = (order.Station, order.Data);
+            RecordLaunchFunding(work);
             // The durable manifest now owns these units; crash recovery removes them in the same DB transaction.
             QueueDel(work.Escrow);
             _launches.Remove(work.Job.Id);

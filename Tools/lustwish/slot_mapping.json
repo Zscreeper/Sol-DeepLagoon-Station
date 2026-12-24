@@ -305,10 +305,10 @@
   "DLLustWishLatexSocks": {
     "source": "ITEM_SLOT_FEET",
     "nativeFlags": [
-      "FEET"
+      "SOCKS"
     ],
     "nativeSlots": [
-      "shoes"
+      "socks"
     ]
   },
   "DLLustWishMaidHeadband": {

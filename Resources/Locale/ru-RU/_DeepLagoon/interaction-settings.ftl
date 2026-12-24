@@ -1,0 +1,13 @@
+dl-interaction-panel-tab-settings = Настройки
+dl-interaction-panel-settings-body = Настройки возбуждения и частей тела
+dl-interaction-panel-settings-visibility = Настройки видимости частей тела
+dl-interaction-panel-settings-consent = Настройки согласия
+dl-interaction-panel-settings-sizes = Максимальные размеры частей тела
+dl-interaction-panel-settings-chemicals = Разрешить изменение размеров реагентами
+dl-interaction-panel-size-minimum = Минимум
+dl-interaction-panel-size-maximum = Максимум
+dl-interaction-panel-size-current = Текущий размер
+dl-interaction-panel-size-help = Число — ступень размера; справа указан размер спрайта. Границы сохраняются для персонажа и применяются сразу. Ручной размер действует до конца раунда. Выключение реагентов запрещает рост, уменьшение и появление частей.
+dl-interaction-panel-size-absent = Часть отсутствует. Можно настроить границы на случай её появления.
+dl-interaction-panel-settings-saved = Настройки персонажа сохранены.
+dl-interaction-panel-settings-no-profile = У этого тела нет сохранённого слота персонажа. Настройки действуют только в текущем раунде.

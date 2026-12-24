@@ -2,6 +2,7 @@ using Content.Server._NF.Salvage;
 using Content.Server.Body.Components;
 using Content.Server.Medical;
 using Content.Shared._Mono.CorticalBorer;
+using Content.Shared.Database;
 using Content.Shared.DoAfter;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Mobs;
@@ -109,7 +110,10 @@ public sealed partial class CorticalBorerSystem
             AttemptFrequency = AttemptFrequency.StartAndEnd,
             Hidden = true,
         };
-        _doAfter.TryStartDoAfter(infestArgs);
+        // Instant actions complete synchronously and have no in-progress interval.
+        if (_doAfter.TryStartDoAfter(infestArgs, out var id) && _doAfter.IsRunning(id))
+            _admin.Add(LogType.CorticalBorer, LogImpact.Low,
+                $"Червь {ToPrettyString(uid):borer} начал заражение цели {ToPrettyString(target):host}.");
     }
 
     private void OnInfestDoAfter(Entity<CorticalBorerComponent> ent, ref CorticalInfestDoAfterEvent args)
@@ -120,13 +124,15 @@ public sealed partial class CorticalBorerSystem
         if (args.Args.Target is not { } target)
             return;
 
-        if (args.Cancelled || HasComp<CorticalBorerInfestedComponent>(target))
+        if (args.Cancelled || HasComp<CorticalBorerInfestedComponent>(target) || HasComp<CorticalBorerComponent>(target))
+        {
+            var reason = args.Cancelled ? "действие прервано" :
+                HasComp<CorticalBorerInfestedComponent>(target) ? "цель уже заражена" : "цель стала червём";
+            LogInfestationFailure(ent, target, reason);
             return;
+        }
 
-        if (HasComp<CorticalBorerComponent>(target))
-            return;
-
-        InfestTarget(ent, target);
+        InfestAndLog(ent, target);
 
         // Thermal regulation is disabled because of a weird interaction with disabling heat while inside body. 
         if (TryComp<ThermalRegulatorComponent>(ent, out var thermComp))
@@ -237,7 +243,12 @@ public sealed partial class CorticalBorerSystem
         }
 
         _vomit.Vomit(host, -20, -20); // half as much chem vomit, a lot that is coming up is the egg
-        LayEgg(borer);
+        if (LayEgg(borer) is { } egg)
+        {
+            var (borerInfo, hostInfo) = Participants(borer, host);
+            _admin.Add(LogType.CorticalBorer, LogImpact.High,
+                $"Червь {borerInfo:borer} отложил яйцо {ToPrettyString(egg):egg} через носителя {hostInfo:host}.");
+        }
         UpdateChems(borer, -borer.Comp.EggCost);
 
         args.Handled = true;

@@ -10,8 +10,9 @@ public sealed partial class BlockGame
 {
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IRobustRandom _random = default!;
-    private readonly ArcadeSystem _arcadeSystem;
-    private readonly UserInterfaceSystem _uiSystem;
+    private readonly ArcadeSystem? _arcadeSystem;
+    private readonly UserInterfaceSystem? _uiSystem;
+    private readonly Action<int>? _onFinished;
 
     /// <summary>
     /// What entity is currently hosting this game of NT-BG.
@@ -45,10 +46,24 @@ public sealed partial class BlockGame
 
 
     public BlockGame(EntityUid owner)
+        : this(owner, null)
+    {
+    }
+
+    internal BlockGame(Action<int> onFinished)
+        : this(EntityUid.Invalid, onFinished)
+    {
+    }
+
+    private BlockGame(EntityUid owner, Action<int>? onFinished)
     {
         IoCManager.InjectDependencies(this);
-        _arcadeSystem = _entityManager.System<ArcadeSystem>();
-        _uiSystem = _entityManager.System<UserInterfaceSystem>();
+        _onFinished = onFinished;
+        if (onFinished == null)
+        {
+            _arcadeSystem = _entityManager.System<ArcadeSystem>();
+            _uiSystem = _entityManager.System<UserInterfaceSystem>();
+        }
 
         _owner = owner;
         _allBlockGamePieces = (BlockGamePieceType[]) Enum.GetValues(typeof(BlockGamePieceType));
@@ -78,10 +93,16 @@ public sealed partial class BlockGame
         _running = false;
         _gameOver = true;
 
+        if (_onFinished != null)
+        {
+            _onFinished(Points);
+            return;
+        }
+
         if (_entityManager.TryGetComponent<BlockGameArcadeComponent>(_owner, out var cabinet)
         && _entityManager.TryGetComponent<MetaDataComponent>(cabinet.Player, out var meta))
         {
-            _highScorePlacement = _arcadeSystem.RegisterHighScore(meta.EntityName, Points);
+            _highScorePlacement = _arcadeSystem!.RegisterHighScore(meta.EntityName, Points);
             SendHighscoreUpdate();
             _entityManager.EventBus.RaiseLocalEvent(meta.Owner, new MoodEffectEvent("ArcadePlay"));
         }
@@ -126,6 +147,8 @@ public sealed partial class BlockGame
             InternalFieldTick();
 
             _accumulatedFieldFrameTime -= checkTime;
+            if (_onFinished != null && _gameOver)
+                return;
         }
     }
 
@@ -245,7 +268,8 @@ public sealed partial class BlockGame
         NextPiece = GetRandomBlockGamePiece(_random);
         _holdBlock = false;
 
-        SendMessage(new BlockGameMessages.BlockGameVisualUpdateMessage(NextPiece.BlocksForPreview(), BlockGameMessages.BlockGameVisualType.NextBlock));
+        if (_uiSystem != null)
+            SendMessage(new BlockGameMessages.BlockGameVisualUpdateMessage(NextPiece.BlocksForPreview(), BlockGameMessages.BlockGameVisualType.NextBlock));
     }
 
     /// <summary>

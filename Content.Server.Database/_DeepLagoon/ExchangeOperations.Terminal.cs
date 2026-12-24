@@ -13,7 +13,12 @@ public sealed record TerminalPaymentRequest(Guid Invoice, Guid Sender, int Sende
     string Creator, string RecipientName, string Purpose, string SenderAddress = "", Guid? WalletVersion = null,
     string RecipientAddress = "", Guid BudgetEpoch = default);
 public sealed record TerminalPaymentResult(TerminalPaymentRequest Request, long SenderBalance,
-    long RecipientBalance, string PayerName, DateTime At);
+    long RecipientBalance, string PayerName, DateTime At)
+{
+    // Only the call that committed a transfer receives this. Never replay it from a receipt.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CommittedExchangeTransfer? Transfer { get; init; }
+}
 
 public static partial class ExchangeOperations
 {
@@ -24,7 +29,7 @@ public static partial class ExchangeOperations
         if (request.Invoice == Guid.Empty || request.Sender == Guid.Empty || request.Units is < 1 or > 1000000000 ||
             request.Currency is not ("spessos" or "LC" or "contrib" or "ideas" or "goida") ||
             request.Organization.Length > 0 && (request.Currency != "spessos" ||
-                request.Organization is not ("Frontier" or "Nfsd" or "Medical" or "Mieyo" or "BlackMarket")))
+                request.Organization is not ("Frontier" or "Nfsd" or "Medical" or "Mieyo" or "BlackMarket" or ReservedHotel)))
             throw new InvalidOperationException("invalid_invoice");
 
         await using var tx = await db.Database.BeginTransactionAsync(cancel);
@@ -58,6 +63,7 @@ public static partial class ExchangeOperations
             if (to?.Id != request.RecipientProfile) throw new InvalidOperationException("recipient_changed");
         }
 
+        CommittedExchangeTransfer? transfer = null;
         long senderBalance, recipientBalance = 0;
         if (request.Currency == "spessos")
         {
@@ -65,6 +71,8 @@ public static partial class ExchangeOperations
             from.BankBalance -= request.Units;
             senderBalance = from.BankBalance;
             if (to != null) recipientBalance = to.BankBalance = checked(to.BankBalance + request.Units);
+            if (request.Organization == ReservedHotel)
+                recipientBalance = await ChangeReservedBalance(db, request.Units, cancel);
             BankFinancialOperation.Record(db, request.Sender, from, request.Units, "terminal_payment",
                 recipientId: to == null ? null : request.Recipient, recipient: to);
         }
@@ -103,9 +111,13 @@ public static partial class ExchangeOperations
             recipientBalance = destination[request.Currency] = checked(targetBefore + request.Units);
             senderRow.Data = JsonSerializer.Serialize(wallet);
             recipientRow.Data = JsonSerializer.Serialize(destination);
+            var (senderOwner, senderProfile) = await Recipient(db, request.SenderAddress, cancel);
+            transfer = new(request.Invoice, request.Sender, from.CharacterName, senderOwner.User, senderProfile.CharacterName,
+                request.SenderAddress, owner.User, target.CharacterName, request.RecipientAddress, request.Currency, request.Units);
             Audit(db, request.Sender, from, "terminal_crypto_payment", 0,
                 new(request.Invoice, request.Currency, request.Units, request.SenderAddress, before, senderBalance,
-                    RecipientAddress: request.RecipientAddress, RecipientBefore: targetBefore, RecipientAfter: recipientBalance),
+                    RecipientAddress: request.RecipientAddress, RecipientBefore: targetBefore, RecipientAfter: recipientBalance,
+                    WalletCharacter: senderProfile.CharacterName),
                 request.Recipient, to);
         }
 
@@ -113,6 +125,6 @@ public static partial class ExchangeOperations
         db.LagoonEconomyRecords.Add(new() { Id = key, UserId = request.Sender, Data = JsonSerializer.Serialize(result) });
         await db.SaveChangesAsync(cancel);
         await tx.CommitAsync(cancel);
-        return result;
+        return result with { Transfer = transfer };
     }
 }

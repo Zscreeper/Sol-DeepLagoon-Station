@@ -1,0 +1,159 @@
+- type: department
+  id: DLReserved
+  name: dl-reserved-department
+  description: dl-reserved-department-description
+  color: "#9282B8"
+  weight: 45
+  roles:
+  - DLReservedManager
+  - DLReservedGuard
+  - DLReservedDoctor
+  - DLReservedWorker
+
+- type: playTimeTracker
+  id: JobDLReservedGuard
+
+- type: playTimeTracker
+  id: JobDLReservedWorker
+
+- type: playTimeTracker
+  id: JobDLReservedDoctor
+
+- type: playTimeTracker
+  id: JobDLReservedManager
+
+- type: job
+  id: DLReservedManager
+  name: job-name-dl-reserved-manager
+  description: job-description-dl-reserved-manager
+  playTimeTracker: JobDLReservedManager
+  requirements:
+  - !type:OverallPlaytimeRequirement
+    time: 172800 # 48 hours
+  startingGear: DLReservedManagerGear
+  alwaysUseSpawner: true
+  icon: JobIconHeadOfPersonnel
+  supervisors: dl-reserved-supervisors-owners
+  # Keep the hotel's round-start weights separate from other stations' slot pools.
+  weight: 65
+  displayWeight: 60
+  access:
+  - DLReservedStaff
+  - DLReservedManagement
+  - DLReservedSecurity
+  - DLReservedService
+  - DLReservedMedical
+
+- type: job
+  id: DLReservedGuard
+  name: job-name-dl-reserved-guard
+  description: job-description-dl-reserved-guard
+  playTimeTracker: JobDLReservedGuard
+  requirements:
+  - !type:OverallPlaytimeRequirement
+    time: 86400 # 24 hours
+  startingGear: DLReservedGuardGear
+  alwaysUseSpawner: true
+  icon: JobIconSecurityGuard
+  supervisors: dl-reserved-supervisors-manager
+  weight: 46
+  displayWeight: 50
+  access:
+  - DLReservedStaff
+  - DLReservedSecurity
+
+- type: job
+  id: DLReservedDoctor
+  name: job-name-dl-reserved-doctor
+  description: job-description-dl-reserved-doctor
+  playTimeTracker: JobDLReservedDoctor
+  startingGear: DLReservedDoctorGear
+  alwaysUseSpawner: true
+  icon: JobIconMedicalDoctor
+  supervisors: dl-reserved-supervisors-manager
+  weight: 41
+  displayWeight: 40
+  access:
+  - DLReservedStaff
+  - DLReservedMedical
+
+- type: job
+  id: DLReservedWorker
+  name: job-name-dl-reserved-worker
+  description: job-description-dl-reserved-worker
+  playTimeTracker: JobDLReservedWorker
+  startingGear: DLReservedWorkerGear
+  alwaysUseSpawner: true
+  icon: JobIconServiceWorker
+  supervisors: dl-reserved-supervisors-manager
+  weight: 31
+  displayWeight: 30
+  access:
+  - DLReservedStaff
+  - DLReservedService
+
+- type: roleLoadout
+  id: JobDLReservedManager
+  groups: [ContractorBoxSurvival, NFSpeciesSpecific]
+
+- type: roleLoadout
+  id: JobDLReservedGuard
+  groups: [ContractorBoxSurvival, NFSpeciesSpecific]
+
+- type: roleLoadout
+  id: JobDLReservedDoctor
+  groups: [ContractorBoxSurvival, NFSpeciesSpecific]
+
+- type: roleLoadout
+  id: JobDLReservedWorker
+  groups: [ContractorBoxSurvival, NFSpeciesSpecific]
+
+- type: startingGear
+  id: DLReservedManagerGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitLawyerBlack
+    shoes: ClothingShoesColorBlack
+    gloves: ClothingHandsGlovesColorWhite
+    ears: ClothingHeadsetFreelance
+    back: ClothingBackpack
+    id: ContractorPDA
+    pocket1: PaymentTerminalReservedManager
+    pocket2: Pen
+  storage:
+    back: [BoxFolderBlack]
+
+- type: startingGear
+  id: DLReservedGuardGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSec
+    outerClothing: ClothingOuterArmorBasic
+    eyes: ClothingEyesGlassesSunglasses
+    shoes: ClothingShoesBootsJack
+    ears: ClothingHeadsetFreelance
+    back: ClothingBackpack
+    belt: ClothingBeltSecurityFilled
+    id: ContractorPDA
+    pocket1: PaymentTerminalReserved
+
+- type: startingGear
+  id: DLReservedDoctorGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitMedicalDoctor
+    outerClothing: ClothingOuterCoatLab
+    shoes: ClothingShoesColorBlack
+    ears: ClothingHeadsetFreelance
+    back: ClothingBackpack
+    belt: ClothingBeltMedicalFilled
+    id: ContractorPDA
+    pocket1: PaymentTerminalReserved
+
+- type: startingGear
+  id: DLReservedWorkerGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitBartender
+    shoes: ClothingShoesColorBlack
+    ears: ClothingHeadsetFreelance
+    back: ClothingBackpack
+    belt: ClothingBeltUtilityFilled
+    id: ContractorPDA
+    pocket1: PaymentTerminalReserved

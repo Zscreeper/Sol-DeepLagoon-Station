@@ -91,6 +91,7 @@ public sealed partial class ChameleonClothingSystem : SharedChameleonClothingSys
             Prototype = id,
             PaletteColor = TryComp<Content.Shared._DeepLagoon.LustWish.LustWishPaletteComponent>(source, out var palette)
                 ? palette.Color : null,
+            PaletteTrimColor = palette?.TrimColor,
             RandomSprites = TryComp<Content.Shared.Sprite.RandomSpriteComponent>(source, out var random)
                 ? _visualSerialization.CreateCopy(random.Selected, notNullableOverride: true) : new(),
             Folded = chameleon?.Folded ?? (TryComp<FoldableComponent>(source, out var folded) && folded.IsFolded),

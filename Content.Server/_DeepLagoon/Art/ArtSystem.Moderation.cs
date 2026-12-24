@@ -9,12 +9,13 @@ public sealed partial class ArtSystem
     public void RemoveArchivedArtwork(Guid id, Guid work, string hash)
     {
         _removedArt.Add((work, hash));
+        EntityManager.System<DigitalCamera.DigitalCameraSystem>().HideArchivedArtwork(work, hash);
         _pool?.Remove(id);
         _available.RemoveAll(a => a == id);
         var canvases = EntityQueryEnumerator<ArtCanvasComponent>();
         while (canvases.MoveNext(out var uid, out var canvas))
         {
-            if (canvas.WorkId != work || canvas.RevisionHash != hash) continue;
+            if ((canvas.WorkId != work || canvas.RevisionHash != hash) && !PrintedSource(uid, work, hash)) continue;
             ClearRemovedCanvas(uid, canvas);
         }
     }

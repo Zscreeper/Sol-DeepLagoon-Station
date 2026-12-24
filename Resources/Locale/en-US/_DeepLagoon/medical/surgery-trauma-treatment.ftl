@@ -8,3 +8,7 @@ ent-DLSurgeryHealOrgans = Repair organs
 ent-DLSurgeryStepHealOrgans = Repair damaged organs
 ent-DLSurgeryRepairNerves = Restore nerves
 ent-DLSurgeryStepRepairNerves = Repair damaged nerves
+ent-DLSurgeryMendAllBones = Mend bones throughout the body
+ent-DLSurgeryStepMendAllBones = Restore bone integrity throughout the body
+ent-DLSurgeryHealAllOrgans = Whole-body organ repair
+ent-DLSurgeryStepHealAllOrgans = Restore damaged organs throughout the body

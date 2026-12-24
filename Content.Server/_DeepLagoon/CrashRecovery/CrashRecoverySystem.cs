@@ -7,6 +7,7 @@ using Content.Server.Preferences.Managers;
 using Content.Server._NF.Bank;
 using Content.Server._DeepLagoon.Apartments;
 using Content.Server._DeepLagoon.Bitrunning;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Item;
 using Content.Shared.Body.Part;
@@ -107,6 +108,7 @@ public sealed partial class CrashRecoverySystem : EntitySystem
         _synchronousDatabase = _cfg.GetCVar(Content.Shared.CCVar.CCVars.DatabaseSynchronous);
         CrashRecoveryOperations.Prefix(_scope);
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnSpawn);
+        SubscribeLocalEvent<RecoveryImplantStateComponent, Content.Shared.Implants.ImplantImplantedEvent>(OnRecoveredImplanted);
         EntityManager.EntityInitialized += OnEntityInitialized;
         SubscribeLocalEvent<EntParentChangedMessage>(OnParentChanged);
         SubscribeLocalEvent<EntityTerminatingEvent>(OnEntityTerminating);
@@ -345,7 +347,10 @@ public sealed partial class CrashRecoverySystem : EntitySystem
 
     private bool Protectable(EntityUid uid) => !HasComp<ApartmentChameleonGearComponent>(uid)
         && !HasComp<BitrunVirtualEntityComponent>(uid) && !HasComp<BitrunAvatarComponent>(uid)
-        && (HasComp<RecoveryPreservedAnatomyComponent>(uid) || HasComp<SubdermalImplantComponent>(uid) || HasComp<ItemComponent>(uid) && !HasComp<BodyPartComponent>(uid) && !HasComp<OrganComponent>(uid)
+        && (HasComp<RecoveryPreservedAnatomyComponent>(uid) || HasComp<SubdermalImplantComponent>(uid)
+            || HasComp<ItemComponent>(uid) && !HasComp<BodyPartComponent>(uid) && !HasComp<OrganComponent>(uid)
+                // Woundable parts generate their own bones. Loose bones are still ordinary items.
+                && !(TryComp<BoneComponent>(uid, out var bone) && bone.BoneWoundable == Transform(uid).ParentUid)
             || HasComp<OrganComponent>(uid) && HasComponentNamed(uid, "Cybernetics")
             || HasComp<BodyPartComponent>(uid) && HasComponentNamed(uid, "Cybernetics"));
 
@@ -478,6 +483,15 @@ public sealed partial class CrashRecoverySystem : EntitySystem
             ContainerStore = TryComp<Content.Shared._WF.SafetyDepositBox.Components.SafetyDepositBoxComponent>(uid, out var box) ? box.BoxId : old.ContainerStore };
         _assets[uid] = current;
         if (owner == null) { Stage(current); return; }
+        if (MetaData(uid).EntityPrototype?.MapSavable == false)
+        {
+            // Contained bees and pets are tracked by ownership, but their prototypes forbid map serialization.
+            // Keep the existing default-prototype recovery path and location journal without throwing every minute.
+            Stage(current);
+            _capturedTicks[uid] = MetaData(uid).EntityLastModifiedTick;
+            _failedUntil.Remove(uid);
+            return;
+        }
         var captureStarted = Stopwatch.GetTimestamp();
         var collections = GC.CollectionCount(0);
         try

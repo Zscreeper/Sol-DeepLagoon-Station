@@ -66,7 +66,9 @@ public sealed partial class CableSystem : EntitySystem
 
         _adminLogger.Add(LogType.CableCut, LogImpact.Medium, $"The {ToPrettyString(uid)} at {xform.Coordinates} was cut by {ToPrettyString(args.User)}.");
 
-        Spawn(cable.CableDroppedOnCutPrototype, xform.Coordinates);
+        var salvage = EntityManager.System<Content.Server._DeepLagoon.Cleanup.AgeCleanupSystem>();
+        salvage.SalvageActivity(uid);
+        salvage.InheritDroneStock(uid, Spawn(cable.CableDroppedOnCutPrototype, xform.Coordinates));
         QueueDel(uid);
     }
 
@@ -85,7 +87,8 @@ public sealed partial class CableSystem : EntitySystem
 
         // This entity should not be un-anchorable. But this can happen if the grid-tile is deleted (RCD, explosion,
         // etc). In that case: behave as if the cable had been cut.
-        Spawn(cable.CableDroppedOnCutPrototype, Transform(uid).Coordinates);
+        var dropped = Spawn(cable.CableDroppedOnCutPrototype, Transform(uid).Coordinates);
+        EntityManager.System<Content.Server._DeepLagoon.Cleanup.AgeCleanupSystem>().InheritDroneStock(uid, dropped);
         QueueDel(uid);
     }
 }

@@ -57,7 +57,11 @@ public sealed class TattooMachineBoundUserInterface(EntityUid owner, Enum uiKey)
         var target = EntMan.GetEntity(_state.Target);
         if (!EntMan.EntityExists(target)) return;
         _preview?.SetEntity(target);
-        _window.Panel.SetState("TattooStudio", _data.Build(target, _state.Tattoos, _status, true).Bool("pending", _pending).Bool("fileBusy", _fileBusy).ToString(), "Тату-машинка");
+        var title = _state.Washable ? "Рисование ручкой" : "Тату-машинка";
+        _window.Title = title;
+        _window.Panel.SetState("TattooStudio", _data.Build(target, _state.Tattoos, _status, true)
+            .Bool("washable", _state.Washable).String("inkColor", _state.InkColor)
+            .Bool("pending", _pending).Bool("fileBusy", _fileBusy).ToString(), title);
     }
 
     private void OnAction(string action, string payload)

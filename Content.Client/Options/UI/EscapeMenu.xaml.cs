@@ -10,6 +10,11 @@ namespace Content.Client.Options.UI
         public EscapeMenu()
         {
             RobustXamlLoader.Load(this);
+            InviteFriendButton.OnPressed += _ =>
+            {
+                Close();
+                IoCManager.Resolve<IEntityManager>().System<Content.Client._DeepLagoon.Currency.LagoonEconomySystem>().OpenInvitations();
+            };
         }
     }
 }

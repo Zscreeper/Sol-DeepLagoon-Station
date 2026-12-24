@@ -24,12 +24,13 @@ public static partial class AccountEconomyOperations
         {
             var existing = Read<LagoonEconomyState>(record);
             var stock = await db.LagoonEconomyRecords.SingleOrDefaultAsync(p => p.Id == "furniture-stock:" + user.ToString("N"), cancel);
+            existing.BoostySeries ??= BoostySeries(await PaidPeriods(db, user, cancel));
             if (stock != null) existing.FurnitureStock = Read<Dictionary<string, int>>(stock);
             return (wallet, record, existing);
         }
         var first = await db.Player.Where(p => p.UserId == user).Select(p => (DateTime?)p.FirstSeenTime).FirstOrDefaultAsync(cancel) ?? now;
         var played = await db.PlayTime.Where(p => p.PlayerId == user && p.Tracker == "Overall").Select(p => (TimeSpan?)p.TimeSpent).FirstOrDefaultAsync(cancel);
-        var state = new LagoonEconomyState { FirstSeen = first, PlayedTicks = played?.Ticks ?? 0 };
+        var state = new LagoonEconomyState { FirstSeen = first, PlayedTicks = played?.Ticks ?? 0, BoostySeries = new(0, null, default, 1) };
         record = new LagoonEconomyRecord { Id = Key(user), UserId = user, Data = Json(state) };
         db.LagoonEconomyRecords.Add(record);
         return (wallet, record, state);
@@ -40,6 +41,14 @@ public static partial class AccountEconomyOperations
         if (state.PassAccountedAt != default)
         {
             var chargeFrom = state.PassAccountedAt;
+            // Count the union of active periods. An overlapping role and LC pass never earn two rewards.
+            var elapsed = Math.Max(0L, (now - chargeFrom).Ticks);
+            var external = state.ExternalTier <= 0 ? 0L :
+                Math.Clamp(((state.ExternalExpiresAt ?? now) - chargeFrom).Ticks, 0L, elapsed);
+            var active = state.ExternalTier >= state.PassTier
+                ? Math.Min(elapsed, external + state.PassTicks)
+                : Math.Min(elapsed, Math.Max(external, state.PassTicks));
+            state.SupportDurationTicks = checked(state.SupportDurationTicks + active);
             if (state.ExternalTier >= state.PassTier)
                 chargeFrom = state.ExternalExpiresAt is { } expiry ? (expiry > chargeFrom ? expiry : chargeFrom) : now;
             state.PassTicks = Math.Max(0, state.PassTicks - Math.Max(0, (now - chargeFrom).Ticks));
@@ -109,6 +118,11 @@ public static partial class AccountEconomyOperations
         var coins = state.IncomeTicks / TimeSpan.TicksPerHour;
         state.IncomeTicks %= TimeSpan.TicksPerHour;
         Credit(db, wallet, "activity:" + activity.Key, coins, "playtime", now, ticks: activity.Ticks);
+        var benefits = BenefitDay(state, now);
+        benefits.Earned += coins;
+        // Faction bonuses are independent of subscriptions.
+        var extra = Math.Min(LagoonEconomyRules.HourlyRate(Effective(state)), activity.Rate) - LagoonEconomyRules.BaseHourlyRate;
+        benefits.BonusTicks += activity.Ticks * Math.Max(0, extra);
         var priorDay = state.Days.GetValueOrDefault(activity.Day);
         var currentDay = checked(priorDay + activity.Ticks);
         state.Days[activity.Day] = currentDay;
@@ -162,6 +176,8 @@ public static partial class AccountEconomyOperations
     public static async Task<LagoonEconomySnapshot> Purchase(ServerDbContext db, Guid user, LagoonEconomyPurchase purchase, DateTime now, CancellationToken cancel = default, Action? beforeCommit = null)
     {
         if (purchase.Price < 0 || purchase.Product.Length is < 1 or > 128) throw new ArgumentException("Invalid purchase.");
+        if (purchase.Kind == "bundle")
+            return await PurchaseBundle(db, user, purchase, now, cancel, beforeCommit);
         await using var tx = await db.Database.BeginTransactionAsync(cancel);
         await AccountCurrencyOperations.LockAccount(db, user, cancel);
         var (wallet, record, state) = await Load(db, user, now, cancel);
@@ -175,11 +191,10 @@ public static partial class AccountEconomyOperations
         {
             case "pass":
                 if (!int.TryParse(purchase.Product, out var tier) || tier is < 1 or > 4) throw new ArgumentException("Invalid subscription tier.");
-                price = LagoonEconomyRules.PassPrice(tier);
+                price = LagoonEconomyRules.PassQuote(tier, state.PassTier, state.PassTicks);
                 if (state.PassTicks > 0 && state.PassTier != tier)
                 {
                     if (tier < state.PassTier) throw new InvalidOperationException("Дождитесь окончания текущего LC-периода для понижения уровня.");
-                    price = checked(((price - LagoonEconomyRules.PassPrice(state.PassTier)) * state.PassTicks + LagoonEconomyRules.PassDuration.Ticks - 1) / LagoonEconomyRules.PassDuration.Ticks);
                     state.PassTier = tier;
                 }
                 else
@@ -195,6 +210,7 @@ public static partial class AccountEconomyOperations
                 if (unitPrice != purchase.ExpectedUnitPrice)
                     throw new InvalidOperationException("Цена изменилась. Проверьте новую стоимость и подтвердите покупку ещё раз.");
                 price = checked(unitPrice * purchase.Quantity);
+                BenefitDay(state, now).DecorSaved += checked((purchase.Price - unitPrice) * purchase.Quantity);
                 state.FurnitureStock[purchase.Product] = checked(state.FurnitureStock.GetValueOrDefault(purchase.Product) + checked(purchase.PackSize * purchase.Quantity));
                 var stockKey = "furniture-stock:" + user.ToString("N");
                 var stockRecord = await db.LagoonEconomyRecords.SingleOrDefaultAsync(p => p.Id == stockKey, cancel);
@@ -208,6 +224,8 @@ public static partial class AccountEconomyOperations
                 break;
             case "furniture":
                 price = state.Furniture.Contains(purchase.Product) ? 0 : LagoonEconomyRules.DecorPrice(purchase.Price, Effective(state));
+                if (!state.Furniture.Contains(purchase.Product))
+                    BenefitDay(state, now).DecorSaved += purchase.Price - price;
                 state.Furniture.Add(purchase.Product);
                 break;
             case "apartment-item":
@@ -266,14 +284,17 @@ public static partial class AccountEconomyOperations
         }
         object fingerprint = previousTier == 0 ? new { tier, paidAt, historical } : new { tier, paidAt, historical, previousTier };
         if (!await Receipt(db, user, "payment:" + receipt, fingerprint, cancel)) return new(wallet.LagoonCoins, 0, false);
-        db.LagoonEconomyRecords.Add(new LagoonEconomyRecord { Id = "payment:" + receipt, UserId = user,
-            Data = Json(new LagoonPayment(user, name, tier, paidAt, historical, historical ? null : expiresAt, previousTier)) });
-        var amount = historical ? 0 : LagoonEconomyRules.PaidGift(tier) - (previousTier == 0 ? 0 : LagoonEconomyRules.PaidGift(previousTier));
+        var confirmed = new LagoonPayment(user, name, tier, paidAt, historical, historical ? null : expiresAt, previousTier);
+        db.LagoonEconomyRecords.Add(new LagoonEconomyRecord { Id = "payment:" + receipt, UserId = user, Data = Json(confirmed) });
+        var periods = historical ? Array.Empty<LagoonPayment>() : (await PaidPeriods(db, user, cancel)).Append(confirmed).ToArray();
+        // A late confirmation must not receive the percentage of a later renewal.
+        var month = BoostySeries(periods.Where(p => p.PaidAt <= paidAt)).MonthAt(paidAt);
+        var amount = historical ? 0 : LagoonEconomyRules.PaidAward(tier, previousTier, month);
         Credit(db, wallet, "payment:" + receipt, amount, "paid-subscription:" + LagoonEconomyRules.Name(tier), now, actor);
         await db.SaveChangesAsync(cancel);
-        if (!historical) await ApplyPaidPeriod(db, user, now, cancel);
+        if (!historical) await ApplyPaidPeriod(db, user, now, cancel, periods);
         await db.SaveChangesAsync(cancel); beforeCommit?.Invoke(); await tx.CommitAsync(cancel);
-        return new(wallet.LagoonCoins, amount, true);
+        return new(wallet.LagoonCoins, amount, true) { BoostyMonth = historical ? 0 : month };
     }
     public static async Task<List<LagoonPublicSupporter>> PublicSupporters(ServerDbContext db, CancellationToken cancel = default, Action? beforeCommit = null)
     {

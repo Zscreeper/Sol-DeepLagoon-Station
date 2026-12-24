@@ -42,6 +42,8 @@ const onStoreChange = () => {
   }
   lastBatch = data.iconBatch;
   for (const icon of data.iconBatch?.icons ?? []) {
+    // Empty replies are retryable, and must never erase a previously rendered item.
+    if (!icon.layers?.length || icon.layers.some(layer => !layer.url)) continue;
     layersById.set(icon.id, icon.layers);
     requested.delete(icon.id);
     attempts.delete(icon.id);
@@ -88,7 +90,8 @@ const requestIcon = (id: string) => {
 };
 
 /** Returns the icon layers for a key and asks the host for them the first time they are shown. */
-export const useIcon = (id: string): IconLayer[] => {
+export const useIcon = (id: string, inline?: IconLayer[]): IconLayer[] => {
+  const valid = inline?.length && inline.every(layer => layer.url) ? inline : undefined;
   const subscribe = useCallback(
     (listener: () => void) => {
       attach();
@@ -100,14 +103,27 @@ export const useIcon = (id: string): IconLayer[] => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
-        if (!listeners.size) listenersById.delete(id);
+        if (!listeners.size) {
+          listenersById.delete(id);
+          attempts.delete(id);
+        }
       };
     },
     [id],
   );
-  useEffect(() => requestIcon(id), [id]);
-  return useSyncExternalStore(
+  useEffect(() => {
+    if (!valid) {
+      requestIcon(id);
+      return;
+    }
+    // A later partial snapshot can arrive after a tab switch or document reuse.
+    layersById.set(id, valid);
+    requested.delete(id);
+    attempts.delete(id);
+  }, [id, valid]);
+  const cached = useSyncExternalStore(
     subscribe,
     () => layersById.get(id) ?? NO_LAYERS,
   );
+  return valid ?? cached;
 };

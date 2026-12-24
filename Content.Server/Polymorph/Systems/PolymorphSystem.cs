@@ -1,4 +1,7 @@
 using Content.Server.Actions;
+using Content.Server.Administration.Logs;
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using Content.Server.Humanoid;
 using Content.Server.Inventory;
 using Content.Server.Mind.Commands;
@@ -29,6 +32,7 @@ namespace Content.Server.Polymorph.Systems;
 
 public sealed partial class PolymorphSystem : EntitySystem
 {
+    [Dependency] private ISharedAdminLogManager _adminLogs = default!;
     [Dependency] private ISerializationManager _serialization = default!; // Goobstation
     [Dependency] private IComponentFactory _compFact = default!;
     private SharedMapSystem _mapManager => Robust.Shared.IoC.IoCManager.Resolve<Robust.Shared.GameObjects.IEntityManager>().System<SharedMapSystem>();
@@ -78,7 +82,7 @@ public sealed partial class PolymorphSystem : EntitySystem
 
             if (comp.Configuration.Duration != null && comp.Time >= comp.Configuration.Duration)
             {
-                Revert((uid, comp));
+                Revert((uid, comp), "истекло время действия");
                 continue;
             }
 
@@ -88,7 +92,7 @@ public sealed partial class PolymorphSystem : EntitySystem
             if (comp.Configuration.RevertOnDeath && _mobState.IsDead(uid, mob) ||
                 comp.Configuration.RevertOnCrit && _mobState.IsIncapacitated(uid, mob))
             {
-                Revert((uid, comp));
+                Revert((uid, comp), _mobState.IsDead(uid, mob) ? "смерть" : "критическое состояние");
             }
         }
 
@@ -124,7 +128,7 @@ public sealed partial class PolymorphSystem : EntitySystem
         if (!_proto.TryIndex(args.ProtoId, out var prototype) || args.Handled)
             return;
 
-        PolymorphEntity(ent, prototype.Configuration);
+        PolymorphEntity(ent, prototype.Configuration, $"способность {prototype.ID}", args.Performer);
 
         args.Handled = true;
     }
@@ -132,7 +136,7 @@ public sealed partial class PolymorphSystem : EntitySystem
     private void OnRevertPolymorphActionEvent(Entity<PolymorphedEntityComponent> ent,
         ref RevertPolymorphActionEvent args)
     {
-        Revert((ent, ent));
+        Revert((ent, ent), "добровольный возврат", args.Performer);
     }
 
     private void OnBeforeFullyEaten(Entity<PolymorphedEntityComponent> ent, ref BeforeFullyEatenEvent args)
@@ -141,7 +145,7 @@ public sealed partial class PolymorphSystem : EntitySystem
         if (comp.Configuration.RevertOnEat)
         {
             args.Cancel();
-            Revert((ent, ent));
+            Revert((ent, ent), "съедена последняя порция", args.User);
         }
     }
 
@@ -151,7 +155,7 @@ public sealed partial class PolymorphSystem : EntitySystem
         if (comp.Configuration.RevertOnEat)
         {
             args.Cancel();
-            Revert((ent, ent));
+            Revert((ent, ent), "завершена нарезка", args.User);
         }
     }
 
@@ -163,7 +167,7 @@ public sealed partial class PolymorphSystem : EntitySystem
     {
         if (ent.Comp.Configuration.RevertOnDeath)
         {
-            Revert((ent, ent));
+            Revert((ent, ent), "уничтожение формы");
         }
     }
 
@@ -172,10 +176,13 @@ public sealed partial class PolymorphSystem : EntitySystem
     /// </summary>
     /// <param name="uid">The entity that will be transformed</param>
     /// <param name="protoId">The id of the polymorph prototype</param>
-    public EntityUid? PolymorphEntity(EntityUid uid, ProtoId<PolymorphPrototype> protoId)
+    /// <param name="source">Cause shown in the admin log.</param>
+    /// <param name="initiator">Entity responsible for the change, if known.</param>
+    public EntityUid? PolymorphEntity(EntityUid uid, ProtoId<PolymorphPrototype> protoId,
+        string source = "полиморф", EntityUid? initiator = null)
     {
         var config = _proto.Index(protoId).Configuration;
-        return PolymorphEntity(uid, config);
+        return PolymorphEntity(uid, config, $"{source} ({protoId.Id})", initiator);
     }
 
     /// <summary>
@@ -183,8 +190,10 @@ public sealed partial class PolymorphSystem : EntitySystem
     /// </summary>
     /// <param name="uid">The entity that will be transformed</param>
     /// <param name="configuration">Polymorph data</param>
-    /// <returns></returns>
-    public EntityUid? PolymorphEntity(EntityUid uid, PolymorphConfiguration configuration)
+    /// <param name="source">Cause shown in the admin log.</param>
+    /// <param name="initiator">Entity responsible for the change, if known.</param>
+    public EntityUid? PolymorphEntity(EntityUid uid, PolymorphConfiguration configuration,
+        string source = "полиморф", EntityUid? initiator = null)
     {
         // if it's already morphed, don't allow it again with this condition active.
         if (!configuration.AllowRepeatedMorphs && HasComp<PolymorphedEntityComponent>(uid))
@@ -215,7 +224,9 @@ public sealed partial class PolymorphSystem : EntitySystem
         if (configuration.PolymorphSound != null)
             _audio.PlayPvs(configuration.PolymorphSound, targetTransformComp.Coordinates);
 
-        var child = Spawn(configuration.Entity, _transform.GetMapCoordinates(uid, targetTransformComp), rotation: _transform.GetWorldRotation(uid));
+        var origin = EntityManager.System<Content.Server._DeepLagoon.Salvage.ExpeditionMobSystem>().Replacement(uid);
+        var child = Spawn(configuration.Entity, _transform.GetMapCoordinates(uid, targetTransformComp),
+            origin, rotation: _transform.GetWorldRotation(uid));
 
         MakeSentientCommand.MakeSentient(child, EntityManager);
 
@@ -235,6 +246,7 @@ public sealed partial class PolymorphSystem : EntitySystem
 
         var polymorphedComp = Factory.GetComponent<PolymorphedEntityComponent>();
         polymorphedComp.Parent = uid;
+        polymorphedComp.LogSource = source;
         polymorphedComp.Configuration = configuration;
         AddComp(child, polymorphedComp);
 
@@ -286,6 +298,8 @@ public sealed partial class PolymorphSystem : EntitySystem
             _humanoid.CloneAppearance(uid, child);
         }
 
+        var previous = ToPrettyString(uid);
+        var actor = ToPrettyString(initiator);
         if (_mindSystem.TryGetMind(uid, out var mindId, out var mind))
             _mindSystem.TransferTo(mindId, child, mind: mind);
 
@@ -298,15 +312,28 @@ public sealed partial class PolymorphSystem : EntitySystem
         var ev = new PolymorphedEvent(uid, child, false);
         RaiseLocalEvent(uid, ref ev);
 
+        LogChange(previous, child, actor, mind?.UserId, source);
         return child;
+    }
+
+    private void LogChange(EntityStringRepresentation previous, EntityUid current, EntityStringRepresentation? actor,
+        Robust.Shared.Network.NetUserId? user, string source, string? reason = null)
+    {
+        var next = ToPrettyString(current);
+        var impact = previous.Session == null && next.Session == null && user == null ? LogImpact.Low : LogImpact.Medium;
+        AdminLogAccount? offline = previous.Session == null && next.Session == null && user is { } id
+            ? new AdminLogAccount(id.UserId)
+            : null;
+        var action = reason == null ? "Превращение" : "Возврат исходной формы";
+        _adminLogs.Add(LogType.Polymorph, impact,
+            $"{action} — {previous} → {next}{(offline.HasValue ? ", игрок " : ""):playerLabel}{offline}. Источник — {source}{(actor.HasValue ? ", инициатор " : ""):actorLabel}{actor:initiator}{(reason != null ? ", причина возврата — " : ""):reasonLabel}{reason}.");
     }
 
     /// <summary>
     /// Reverts a polymorphed entity back into its original form
     /// </summary>
-    /// <param name="uid">The entityuid of the entity being reverted</param>
-    /// <param name="component"></param>
-    public EntityUid? Revert(Entity<PolymorphedEntityComponent?> ent)
+    public EntityUid? Revert(Entity<PolymorphedEntityComponent?> ent, string reason = "внешний вызов",
+        EntityUid? initiator = null)
     {
         var (uid, component) = ent;
         if (!Resolve(ent, ref component))
@@ -361,6 +388,8 @@ public sealed partial class PolymorphSystem : EntitySystem
             }
         }
 
+        var previous = ToPrettyString(uid);
+        var actor = ToPrettyString(initiator);
         if (_mindSystem.TryGetMind(uid, out var mindId, out var mind))
             _mindSystem.TransferTo(mindId, parent, mind: mind);
 
@@ -380,6 +409,7 @@ public sealed partial class PolymorphSystem : EntitySystem
             parent);
         QueueDel(uid);
 
+        LogChange(previous, parent, actor, mind?.UserId, component.LogSource, reason);
         return parent;
     }
 

@@ -1,0 +1,192 @@
+- type: cargoBounty
+  id: DLSciencePoints10000
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 20000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-research-points-10000
+    amount: 1
+    minimumResearchPoints: 10000
+    whitelist:
+      components: [ResearchDisk]
+
+- type: cargoBounty
+  id: DLSciencePoints35000
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 35000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-research-points-35000
+    amount: 1
+    minimumResearchPoints: 35000
+    whitelist:
+      components: [ResearchDisk]
+
+- type: cargoBounty
+  id: DLSciencePoints65000
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 50000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-research-points-65000
+    amount: 1
+    minimumResearchPoints: 65000
+    whitelist:
+      components: [ResearchDisk]
+
+- type: cargoBounty
+  id: DLScienceCivilStorage
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 35000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-disk-TechDiskCivBluespaceBags
+    amount: 1
+    requiredPrototype: TechDiskCivBluespaceBags
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceTools
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 45000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-disk-TechDiskCivAdvancedTools
+    amount: 1
+    requiredPrototype: TechDiskCivAdvancedTools
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceReactors
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 50000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  entries:
+  - name: dl-voyage-disk-TechDiskCivMicroreactors
+    amount: 1
+    requiredPrototype: TechDiskCivMicroreactors
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientStorage
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 50000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 50000
+  entries:
+  - name: dl-voyage-disk-TechDiskBluespaceBags
+    amount: 1
+    requiredPrototype: TechDiskBluespaceBags
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientBoots
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 60000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 60000
+  entries:
+  - name: dl-voyage-disk-TechDiskSpeedBoots
+    amount: 1
+    requiredPrototype: TechDiskSpeedBoots
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientTranslation
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 75000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 75000
+  entries:
+  - name: dl-voyage-disk-TechDiskTranslationPreFracture
+    amount: 1
+    requiredPrototype: TechDiskTranslationPreFracture
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientDrive
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 90000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 90000
+  entries:
+  - name: dl-voyage-disk-TechDiskFtl
+    amount: 1
+    requiredPrototype: TechDiskFtl
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientShields
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 100000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 100000
+  entries:
+  - name: dl-voyage-disk-TechDiskShields
+    amount: 1
+    requiredPrototype: TechDiskShields
+    whitelist:
+      components: [TechnologyDisk]
+
+- type: cargoBounty
+  id: DLScienceAncientWeapons
+  voyageCategory: research
+  voyageAccount: Frontier
+  reward: 100000
+  rewardSuffix: spesso
+  idPrefix: SCI
+  description: dl-voyage-science-requirement
+  voyageRareTechnology: true
+  voyageFixedReward: 100000
+  entries:
+  - name: dl-voyage-disk-TechDiskEnergyWeapons
+    amount: 1
+    requiredPrototype: TechDiskEnergyWeapons
+    whitelist:
+      components: [TechnologyDisk]
+

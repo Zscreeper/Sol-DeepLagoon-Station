@@ -1,5 +1,8 @@
 using System.Numerics;
 using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
+using Content.Shared._DeepLagoon.Medical;
+using Content.Shared.Traits.Assorted;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Enums;
@@ -20,6 +23,7 @@ public sealed partial class DamageOverlay : Overlay
     private readonly ShaderInstance _critShader;
     private readonly ShaderInstance _oxygenShader;
     private readonly ShaderInstance _bruteShader;
+    private readonly ShaderInstance _traumaPainShader;
 
     public MobState State = MobState.Alive;
 
@@ -29,6 +33,8 @@ public sealed partial class DamageOverlay : Overlay
     public float BruteLevel = 0f;
 
     private float _oldBruteLevel = 0f;
+    private float _traumaPainLevel;
+    private EntityUid? _traumaPainOwner;
 
     /// <summary>
     /// Handles the darkening overlay.
@@ -53,6 +59,7 @@ public sealed partial class DamageOverlay : Overlay
         _oxygenShader = _prototypeManager.Index<ShaderPrototype>("GradientCircleMask").InstanceUnique();
         _critShader = _prototypeManager.Index<ShaderPrototype>("GradientCircleMask").InstanceUnique();
         _bruteShader = _prototypeManager.Index<ShaderPrototype>("GradientCircleMask").InstanceUnique();
+        _traumaPainShader = _prototypeManager.Index<ShaderPrototype>("GradientCircleMask").InstanceUnique();
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -167,6 +174,41 @@ public sealed partial class DamageOverlay : Overlay
         else
         {
             _oldBruteLevel = BruteLevel;
+        }
+
+        // Surgical trauma pain is independent of the ordinary brute damage total.
+        var painOwner = _playerManager.LocalEntity;
+        if (_traumaPainOwner != painOwner)
+        {
+            _traumaPainOwner = painOwner;
+            _traumaPainLevel = 0f;
+        }
+        if (painOwner == null || State != MobState.Alive
+            || !_entityManager.TryGetComponent<MobStateComponent>(painOwner, out var painMob)
+            || painMob.CurrentState != MobState.Alive
+            || _entityManager.HasComponent<PainNumbnessComponent>(painOwner.Value))
+        {
+            _traumaPainLevel = 0f;
+        }
+        else
+        {
+            var desired = _entityManager.TryGetComponent<DeepLagoonTraumaPainComponent>(painOwner, out var pain)
+                ? Math.Clamp(pain.Intensity, 0f, 0.18f) : 0f;
+            _traumaPainLevel += (desired - _traumaPainLevel) * (1f - MathF.Exp(-3f * lastFrameTime));
+            if (_traumaPainLevel > 0.001f)
+            {
+                // Slow sine, roughly one pulse every four seconds; no camera movement.
+                var pulse = 0.5f + 0.5f * MathF.Sin(time * 1.6f);
+                _traumaPainShader.SetParameter("time", 0f);
+                _traumaPainShader.SetParameter("color", new Vector3(0.55f, 0.025f, 0.025f));
+                _traumaPainShader.SetParameter("darknessAlphaOuter", _traumaPainLevel * (0.35f + 0.65f * pulse));
+                _traumaPainShader.SetParameter("outerCircleRadius", 0.55f * distance);
+                _traumaPainShader.SetParameter("outerCircleMaxRadius", 0.85f * distance);
+                _traumaPainShader.SetParameter("innerCircleRadius", 0.22f * distance);
+                _traumaPainShader.SetParameter("innerCircleMaxRadius", 0.45f * distance);
+                handle.UseShader(_traumaPainShader);
+                handle.DrawRect(viewport, Color.White);
+            }
         }
 
         level = State != MobState.Critical ? _oldOxygenLevel : 1f;

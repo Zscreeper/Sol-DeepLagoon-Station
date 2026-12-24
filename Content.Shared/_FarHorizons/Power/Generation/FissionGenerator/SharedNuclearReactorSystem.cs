@@ -1,3 +1,4 @@
+using Content.Shared._DeepLagoon.Reconstruction;
 using Content.Shared.Popups;
 using Content.Shared.Database;
 using Content.Shared.Containers.ItemSlots;
@@ -7,6 +8,7 @@ namespace Content.Shared._FarHorizons.Power.Generation.FissionGenerator;
 
 public abstract partial class SharedNuclearReactorSystem : EntitySystem
 {
+    [Dependency] protected SharedReconstructionSystem Trace = default!;
     [Dependency] private ItemSlotsSystem _slotsSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -23,10 +25,15 @@ public abstract partial class SharedNuclearReactorSystem : EntitySystem
 
     private void OnEjectItemMessage(EntityUid uid, NuclearReactorComponent component, ReactorEjectItemMessage args)
     {
-        if (component.PartSlot.Item == null)
+        if (component.PartSlot.Item is not { } item)
+        {
+            Trace.Record(TraceKind.Refusal, args.Actor, uid, detail: "Реактор · отсек пуст");
             return;
+        }
 
-        _slotsSystem.TryEjectToHands(uid, component.PartSlot, args.Actor);
+        var ejected = _slotsSystem.TryEjectToHands(uid, component.PartSlot, args.Actor);
+        Trace.Record(ejected ? TraceKind.Action : TraceKind.Refusal, args.Actor, uid, item,
+            detail: ejected ? "Реактор · деталь извлечена из отсека" : "Реактор · извлечение заблокировано");
     }
 
     protected bool ReactorTryGetSlot(EntityUid uid, string slotID, out ItemSlot? itemSlot) => _slotsSystem.TryGetSlot(uid, slotID, out itemSlot);

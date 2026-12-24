@@ -17,19 +17,24 @@ public abstract partial class SharedSurgerySystem
 {
     [Dependency] private TraumaSystem _dlTrauma = default!;
     [Dependency] private DeepLagoonNerveEffectsSystem _dlNerveEffects = default!;
+    [Dependency] private DeepLagoonSurgeryResearchSystem _dlSurgeryResearch = default!;
     [Dependency] private SharedStackSystem _repairStacks = default!;
 
     private void InitializeTraumaTreatment()
     {
         SubscribeLocalEvent<DeepLagoonTraumaRepairConditionComponent, SurgeryValidEvent>(OnDlTraumaValid);
         SubSurgery<DeepLagoonTraumaRepairStepComponent>(OnDlTraumaStep, OnDlTraumaCheck);
+        SubscribeLocalEvent<DeepLagoonReducePainSurgeryComponent, SurgeryValidEvent>(OnReducePainValid);
+        SubSurgery<DeepLagoonReducePainSurgeryComponent>(OnReducePainStep, OnReducePainCheck);
     }
 
     private void OnDlTraumaValid(Entity<DeepLagoonTraumaRepairConditionComponent> ent, ref SurgeryValidEvent args)
     {
         if (!TryComp<BodyPartComponent>(args.Part, out var part) || part.Body != args.Body
             || !_dlNerveEffects.IsOrganicPart(args.Part)
-            || !HasDlRepairableTrauma(args.Part, ent.Comp.TraumaType, ent.Comp.Mechanical))
+            || (ent.Comp.WholeBody ? part.PartType != BodyPartType.Torso
+                || CountDlTraumaSites(args.Body, ent.Comp.TraumaType, ent.Comp.Mechanical) == 0
+                : !HasDlRepairableTrauma(args.Part, ent.Comp.TraumaType, ent.Comp.Mechanical)))
             args.Cancelled = true;
     }
 
@@ -38,6 +43,37 @@ public abstract partial class SharedSurgerySystem
         if (!_net.IsServer || !_dlNerveEffects.IsOrganicPart(args.Part)
             || !TryComp<BodyPartComponent>(args.Part, out var part) || part.Body != args.Body)
             return;
+
+        if (ent.Comp.WholeBody)
+        {
+            if (part.PartType != BodyPartType.Torso || !_dlSurgeryResearch.HasComplexAccess(args.Body))
+                return;
+
+            foreach (var (id, _) in _body.GetBodyChildren(args.Body))
+            {
+                if (!IsDlTraumaSite(
+                    id, ent.Comp.TraumaType, ent.Comp.Mechanical))
+                    continue;
+
+                if (ent.Comp.TraumaType.Id == "OrganDamage")
+                {
+                    // Complex treatment of organic organs.
+                    if (ent.Comp.Mechanical)
+                        continue;
+
+                    foreach (var (organ, organComp) in _body.GetPartOrgans(id))
+                    {
+                        if (NeedsOrganRepair(organ, organComp, false))
+                            _dlTrauma.RestoreOrganIntegrity(organ, organComp);
+                    }
+
+                    continue;
+                }
+
+                RepairDlTrauma(id, ent.Comp.TraumaType);
+            }
+            return;
+        }
 
         if (ent.Comp.TraumaType.Id == "OrganDamage")
         {
@@ -65,20 +101,25 @@ public abstract partial class SharedSurgerySystem
             return;
         }
 
-        if (ent.Comp.TraumaType.Id == "BoneDamage")
+        RepairDlTrauma(args.Part, ent.Comp.TraumaType);
+    }
+
+    private void RepairDlTrauma(EntityUid part, ProtoId<TraumaTypePrototype> traumaType)
+    {
+        if (traumaType.Id == "BoneDamage")
         {
-            if (!TryComp<WoundableComponent>(args.Part, out var woundable) || woundable.Bone == null)
+            if (!TryComp<WoundableComponent>(part, out var woundable) || woundable.Bone == null)
                 return;
 
             foreach (var bone in woundable.Bone.ContainedEntities)
                 if (!TerminatingOrDeleted(bone) && TryComp<BoneComponent>(bone, out var boneComp)
                     && boneComp.BoneIntegrity < boneComp.IntegrityCap)
                     _dlTrauma.SetBoneIntegrity(bone, boneComp.IntegrityCap, boneComp);
-            _dlNerveEffects.TrackPart(args.Part);
+            _dlNerveEffects.TrackPart(part);
             return;
         }
 
-        if (!_dlTrauma.TryGetWoundableTrauma(args.Part, out var traumas, ent.Comp.TraumaType))
+        if (!_dlTrauma.TryGetWoundableTrauma(part, out var traumas, traumaType))
             return;
 
         // TryGetWoundableTrauma returns a snapshot; removal may change the containers.
@@ -93,9 +134,22 @@ public abstract partial class SharedSurgerySystem
 
     private void OnDlTraumaCheck(Entity<DeepLagoonTraumaRepairStepComponent> ent, ref SurgeryStepCompleteCheckEvent args)
     {
-        if (HasDlRepairableTrauma(args.Part, ent.Comp.TraumaType, ent.Comp.Mechanical))
-            args.Cancelled = true;
+        args.Cancelled |= ent.Comp.WholeBody
+            ? CountDlTraumaSites(args.Body, ent.Comp.TraumaType, ent.Comp.Mechanical) > 0
+            : HasDlRepairableTrauma(args.Part, ent.Comp.TraumaType, ent.Comp.Mechanical);
     }
+
+    public int CountDlTraumaSites(EntityUid body, ProtoId<TraumaTypePrototype> traumaType, bool mechanical = false)
+    {
+        var count = 0;
+        foreach (var (part, _) in _body.GetBodyChildren(body))
+            if (IsDlTraumaSite(part, traumaType, mechanical))
+                count++;
+        return count;
+    }
+
+    private bool IsDlTraumaSite(EntityUid part, ProtoId<TraumaTypePrototype> traumaType, bool mechanical) =>
+        _dlNerveEffects.IsOrganicPart(part) && HasDlRepairableTrauma(part, traumaType, mechanical);
 
     private bool NeedsOrganRepair(EntityUid organ, OrganComponent component, bool mechanical) =>
         _dlNerveEffects.CanTakeOrganTrauma(organ)

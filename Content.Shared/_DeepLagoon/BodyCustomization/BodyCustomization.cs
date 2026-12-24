@@ -20,13 +20,17 @@ public sealed partial class BodyFeature
     // 0 = hidden, 1 = below clothing, 2 = above clothing.
     [DataField] public int Visibility { get; set; } = 1;
     [DataField] public bool ShowThroughClothing { get; set; } = true;
+    // One-based positions in the shape's ordered sprite catalog. MaxValue means unrestricted.
+    [DataField] public int MinimumSize { get; set; } = 1;
+    [DataField] public int MaximumSize { get; set; } = int.MaxValue;
 
     public BodyFeature Clone() => (BodyFeature) MemberwiseClone();
     public bool ContentEquals(BodyFeature other) => Part == other.Part && Enabled == other.Enabled
         && Shape == other.Shape && Size == other.Size && Scale.Equals(other.Scale)
         && MatchSkin == other.MatchSkin && Color == other.Color && Visibility == other.Visibility
         && SecondaryEnabled == other.SecondaryEnabled && SecondaryColor == other.SecondaryColor
-        && ShowThroughClothing == other.ShowThroughClothing;
+        && ShowThroughClothing == other.ShowThroughClothing
+        && MinimumSize == other.MinimumSize && MaximumSize == other.MaximumSize;
 }
 
 public static partial class BodyCustomizationCatalog
@@ -71,12 +75,29 @@ public static partial class BodyCustomizationCatalog
         {
             anus.MatchSkin = butt.MatchSkin;
             anus.Color = butt.Color;
-            anus.Visibility = butt.Visibility;
         }
         return result;
     }
 
     public static bool CanResize(string part) => part is "butt" or "belly" or "breasts" or "anus" or "penis";
+
+    public static (int Minimum, int Maximum) SizeBounds(BodyFeature feature)
+    {
+        var count = Sizes(feature.Part, feature.Shape).Length;
+        var minimum = Math.Clamp(feature.MinimumSize, 1, count);
+        return (minimum, Math.Clamp(feature.MaximumSize, minimum, count));
+    }
+
+    public static bool ClampSize(BodyFeature feature)
+    {
+        if (!CanResize(feature.Part) || !feature.Enabled) return false;
+        var sizes = Sizes(feature.Part, feature.Shape);
+        var (minimum, maximum) = SizeBounds(feature);
+        var size = sizes[Math.Clamp(Array.IndexOf(sizes, feature.Size) + 1, minimum, maximum) - 1];
+        if (feature.Size == size) return false;
+        feature.Size = size;
+        return true;
+    }
 
     /// <summary>Clothing uses an editor-capped silhouette, compressed by one size; bare anatomy is unchanged.</summary>
     public static BodyFeature? ForClothing(BodyFeature feature)
@@ -101,7 +122,8 @@ public static partial class BodyCustomizationCatalog
         if (feature == null || !Parts[part].ContainsKey(feature.Shape)) return false;
         var sizes = Sizes(part, feature.Shape);
         var index = Array.IndexOf(sizes, feature.Size);
-        var next = Math.Clamp(index + direction, 0, sizes.Length - 1);
+        var (minimum, maximum) = SizeBounds(feature);
+        var next = Math.Clamp(index + direction, minimum - 1, maximum - 1);
         if (index < 0 || index == next) return false;
         feature.Size = sizes[next];
         return true;
@@ -133,6 +155,8 @@ public static partial class BodyCustomizationCatalog
                 if (!sizes.ContainsKey(copy.Size)) copy.Size = Sizes(copy.Part, copy.Shape).First();
             }
             copy.Scale = 1;
+            copy.MinimumSize = Math.Max(1, copy.MinimumSize);
+            copy.MaximumSize = Math.Max(copy.MinimumSize, copy.MaximumSize);
             copy.Visibility = Math.Clamp(copy.Visibility, 0, 2);
             copy.Color = Robust.Shared.Maths.Color.TryFromHex(copy.Color ?? "", out var color) ? color.ToHexNoAlpha() : "#FFFFFF";
             copy.SecondaryEnabled &= copy.Part == "breasts";

@@ -12,6 +12,9 @@
   femaleFirstNames: names_arachnid_first
   lastNames: names_arachnid_last
   sexes:
+  - Male
+  - Female
+  # Preserve existing profiles.
   - Unsexed
 
 - type: speciesBaseSprites

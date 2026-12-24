@@ -17,3 +17,14 @@ dl-lustwish-ad-2 = Одежда и аксессуары на любой вкус
 dl-lustwish-ad-3 = Не забывайте о комфорте своего партнёра!
 dl-lustwish-ad-4 = LustWish — маленькие радости среди звёзд!
 dl-lustwish-goodbye-1 = Спасибо за покупку в LustWish!
+dl-lustwish-vending-clothing = Одежда
+dl-lustwish-vending-chemistry = Химия
+dl-lustwish-vending-furniture = Мебель
+dl-lustwish-vending-toys = Игрушки
+dl-lustwish-vending-special = Особое
+dl-lustwish-vending-contraband = КОНТРАБАНДА
+
+ent-DLLustWishSleepInjector = усыпляющий гипо-инжектор LustWish
+    .desc = Одноразовый гипо-инжектор. Через три секунды после укола наступает глубокий сон на одну минуту. Повторный укол сон не продлевает.
+reagent-name-dl-lustwish-sedative = снотворное LustWish
+reagent-desc-dl-lustwish-sedative = Состав для одноразового усыпляющего гипо-инжектора LustWish.

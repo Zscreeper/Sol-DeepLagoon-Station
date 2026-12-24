@@ -9,12 +9,21 @@ namespace Content.Server.Database;
 
 public partial interface IServerDbManager
 {
+    Task<bool> HasLagoonDebitAsync(NetUserId user, string operation, string reason, int price, CancellationToken cancel = default);
     Task<LagoonCoinTransfer> TransferLagoonCoinsAsync(NetUserId sender, NetUserId recipient, Guid transferId,
         long amount, string debitReason, string creditReason, CancellationToken cancel = default);
 }
 
 public abstract partial class ServerDbBase
 {
+    public async Task<bool> HasLagoonDebitAsync(NetUserId user, string operation, string reason, int price, CancellationToken cancel = default)
+    {
+        await using var db = await GetDb(cancel);
+        return price > 0 && await db.DbContext.LagoonCoinOperations.AsNoTracking().AnyAsync(
+            entry => entry.UserId == user.UserId && entry.OperationId == operation &&
+                entry.Amount == -price && entry.Reason == reason && entry.ActorId == null, cancel);
+    }
+
     public async Task<LagoonCoinTransfer> TransferLagoonCoinsAsync(NetUserId sender, NetUserId recipient, Guid transferId,
         long amount, string debitReason, string creditReason, CancellationToken cancel = default)
     {

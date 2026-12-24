@@ -1,5 +1,7 @@
 # Names
 chat-emote-name-scream = Scream
+chat-emote-name-pain-cry = Cry of pain
+chat-emote-name-critical-whimper = Critical whimper
 chat-emote-name-laugh = Laugh
 chat-emote-name-honk = Honk
 chat-emote-name-sigh = Sigh

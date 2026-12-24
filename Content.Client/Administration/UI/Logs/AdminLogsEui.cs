@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using Content.Client.Eui;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Eui;
@@ -22,10 +22,18 @@ public sealed partial class AdminLogsEui : BaseEui
         LogsWindow.OnClose += OnCloseWindow;
         LogsControl = LogsWindow.Logs;
 
+        LogsControl.RefreshRequested += RequestLogs;
+        LogsControl.ItemRequested += request => SendMessage(request);
+        LogsControl.ItemReview += (entity, at) => SendMessage(new ReviewLog(LogsControl.SelectedRoundId, at, default, entity));
         LogsControl.LogSearch.OnTextEntered += _ => RequestLogs();
         LogsControl.RefreshButton.OnPressed += _ => RequestLogs();
         LogsControl.NextButton.OnPressed += _ => NextLogs();
         LogsControl.PopOutButton.OnPressed += _ => PopOut();
+        LogsControl.ReviewButton.OnPressed += _ => SendMessage(new ReviewLog(LogsControl.SelectedRoundId,
+            0, LogsControl.SelectedPlayers.Count == 1 ? LogsControl.SelectedPlayers.First() : default));
+        LogsControl.Review += log => SendMessage(new ReviewLog(LogsControl.SelectedRoundId,
+            new DateTimeOffset(DateTime.SpecifyKind(log.Date, DateTimeKind.Utc)).ToUnixTimeMilliseconds(),
+            log.Players.FirstOrDefault()));
     }
 
     private WindowRoot? Root { get; set; }
@@ -49,20 +57,32 @@ public sealed partial class AdminLogsEui : BaseEui
             SendMessage(new CloseEuiMessage());
     }
 
+    private int _revision, _playerRound;
+
     private void RequestLogs()
     {
+        if (FirstState || LogsControl.SelectedRoundId <= 0) return;
+        LogsControl.BeginSearch();
+        _revision++;
+        if (LogsControl.Search.Length > 512)
+        {
+            LogsControl.LogStatus.Text = "До 512 символов";
+            return;
+        }
+        var differentRound = _playerRound != LogsControl.SelectedRoundId;
+        var all = differentRound || LogsControl.AllPlayersSelected;
         var request = new LogsRequest(
             LogsControl.SelectedRoundId,
             LogsControl.Search,
             LogsControl.SelectedTypes.ToHashSet(),
+            LogsControl.SelectedImpacts.ToHashSet(),
             null,
             null,
-            null,
-            LogsControl.SelectedPlayers.Count != 0,
-            LogsControl.SelectedPlayers.ToArray(),
+            all || LogsControl.SelectedPlayers.Count != 0,
+            all && LogsControl.IncludeNonPlayerLogs ? null : LogsControl.SelectedPlayers.ToArray(),
             null,
             LogsControl.IncludeNonPlayerLogs,
-            DateOrder.Descending);
+            DateOrder.Descending) { Revision = _revision };
 
         SendMessage(request);
     }
@@ -70,7 +90,7 @@ public sealed partial class AdminLogsEui : BaseEui
     private void NextLogs()
     {
         LogsControl.NextButton.Disabled = true;
-        var request = new NextLogsRequest();
+        var request = new NextLogsRequest { Revision = _revision };
         SendMessage(request);
     }
 
@@ -116,6 +136,13 @@ public sealed partial class AdminLogsEui : BaseEui
         }
 
         LogsControl.SetCurrentRound(s.RoundId);
+        LogsControl.SetReview(s.CanReview);
+        if (!FirstState && s.PlayerRound != LogsControl.SelectedRoundId) return;
+        if (_playerRound != s.PlayerRound)
+        {
+            _playerRound = s.PlayerRound;
+            LogsControl.PlayersContainer.RemoveAllChildren();
+        }
         LogsControl.SetPlayers(s.Players);
         LogsControl.UpdateCount(round: s.RoundLogs);
 
@@ -128,7 +155,8 @@ public sealed partial class AdminLogsEui : BaseEui
         if (s.InitialPlayer is { } player)
             LogsControl.SelectPlayer(player);
         LogsControl.SetRoundSpinBox(s.RoundId);
-        RequestLogs();
+        if (s.InitialEntity > 0) LogsControl.OpenItem(s.InitialEntity, s.InitialInventory);
+        else RequestLogs();
     }
 
     public override void HandleMessage(EuiMessageBase msg)
@@ -137,7 +165,11 @@ public sealed partial class AdminLogsEui : BaseEui
 
         switch (msg)
         {
-            case NewLogs newLogs:
+            case ItemLogResult result:
+                LogsControl.ShowItemResult(result);
+                break;
+            case NewLogs newLogs when newLogs.Revision == _revision:
+                LogsControl.LogStatus.Text = newLogs.Error;
                 if (newLogs.Replace)
                 {
                     LogsControl.SetLogs(newLogs.Logs);
@@ -156,6 +188,7 @@ public sealed partial class AdminLogsEui : BaseEui
 
                 if (setLogFilter.Types != null)
                     LogsControl.SetTypesSelection(setLogFilter.Types, setLogFilter.InvertTypes);
+                RequestLogs();
 
                 break;
         }

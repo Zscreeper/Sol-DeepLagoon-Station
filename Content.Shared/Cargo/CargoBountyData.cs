@@ -12,6 +12,9 @@ public readonly partial record struct CargoBountyData
 {
     [DataField] public Guid Instance { get; init; } = Guid.NewGuid();
     [DataField] public int FundedReward { get; init; } = -1;
+    /// <summary>Stable round destination and advertised reward; funding remains a separate reservation.</summary>
+    [DataField] public string VoyageDestination { get; init; } = "";
+    [DataField] public int VoyageReward { get; init; }
     [DataField] public Content.Shared._NF.Bank.Components.SectorBankAccount FoodAccount { get; init; }
     /// <summary>
     /// A unique id used to identify the bounty

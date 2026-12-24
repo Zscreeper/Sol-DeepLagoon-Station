@@ -26,7 +26,7 @@ public sealed partial class WoundSystem
     // Scoped to the synchronous wound application, never stored on the patient.
     // Existing wounds can still be healed and can suffer later physical trauma.
     private EntityUid? _nonImpactWoundTarget;
-    private (EntityUid Part, DamageChangedEvent Event)? _activeWoundHit;
+    private (EntityUid Part, DamageChangedEvent Event, bool OriginalPart)? _activeWoundHit;
 
     public FixedPoint2 ApplyEyeWoundArmor(EntityUid body, EntityUid part, string damageType, FixedPoint2 severity)
     {
@@ -39,6 +39,17 @@ public sealed partial class WoundSystem
 
     public bool IsApplyingNonImpactWoundDamage(EntityUid woundable)
         => _nonImpactWoundTarget == woundable;
+
+    public bool IsExplosionWoundDamage(EntityUid woundable, out bool canSever)
+    {
+        canSever = false;
+        if (_activeWoundHit is not { } hit || hit.Part != woundable
+            || hit.Event.OriginFlag != DamageableSystem.DamageOriginFlag.Explosion)
+            return false;
+
+        canSever = hit.Event.CanSever && hit.OriginalPart;
+        return true;
+    }
 
     private void InitWounding()
     {
@@ -141,6 +152,11 @@ public sealed partial class WoundSystem
         wound.HoldingWoundable = EntityUid.Invalid;
 
         PredictedQueueDel(woundEntity);
+        if (_net.IsServer && !TerminatingOrDeleted(oldHoldingWoundable))
+        {
+            UpdateWoundableIntegrity(oldHoldingWoundable, oldParentWoundable);
+            CheckWoundableSeverityThresholds(oldHoldingWoundable, oldParentWoundable);
+        }
     }
 
     private void OnWoundableInserted(EntityUid parentEntity, WoundableComponent parentWoundable, EntInsertedIntoContainerMessage args)
@@ -217,7 +233,10 @@ public sealed partial class WoundSystem
 
     private void OnDamageChanged(EntityUid uid, WoundableComponent component, DamageChangedEvent args)
     {
-        if (args.UncappedDamage == null
+        if (!_net.IsServer
+            || _timing.ApplyingState
+            || args.OriginFlag == DamageableSystem.DamageOriginFlag.SurgicalTissueRepair
+            || args.UncappedDamage == null
             || !component.AllowWounds
             || !_timing.IsFirstTimePredicted)
             return;
@@ -269,7 +288,7 @@ public sealed partial class WoundSystem
 
                 var previousNonImpactTarget = _nonImpactWoundTarget;
                 var previousHit = _activeWoundHit;
-                _activeWoundHit = (woundTarget, args);
+                _activeWoundHit = (woundTarget, args, woundTarget == uid);
                 _nonImpactWoundTarget = args.OriginFlag is DamageableSystem.DamageOriginFlag.Chemical or DamageableSystem.DamageOriginFlag.Barotrauma
                     ? woundTarget : null;
                 try

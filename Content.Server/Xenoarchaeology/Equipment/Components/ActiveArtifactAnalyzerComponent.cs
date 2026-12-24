@@ -33,4 +33,6 @@ public sealed partial class ActiveArtifactAnalyzerComponent : Component
     /// </summary>
     [DataField]
     public EntityUid Artifact;
+    internal EntityUid? RequestedBy;
+    internal long TraceLink;
 }

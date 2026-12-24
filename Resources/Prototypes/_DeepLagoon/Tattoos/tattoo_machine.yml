@@ -5,8 +5,8 @@
   description: A tattoo machine with ordinary and luminous inks.
   components:
   - type: Sprite
-    sprite: Objects/Misc/pens.rsi
-    state: pen
+    sprite: _DeepLagoon/Objects/Tools/tattoo_machine.rsi
+    state: icon
   - type: Item
     sprite: Objects/Misc/pens.rsi
     heldPrefix: pen

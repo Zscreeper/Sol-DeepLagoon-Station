@@ -1,0 +1,34 @@
+# Map by vismutin
+- type: vessel
+  id: Pastel
+  parent: BaseVesselIFFDisabled
+  name: Пастель
+  description: Малый медицинский шаттл с двумя койками, стазисной кроватью и химической лабораторией. Защищён малым щитом и тремя АК-570. Без FTL-привода.
+  price: 70000
+  category: Small
+  class: [Pirate, Medical, Chemistry]
+  engine: [Uranium]
+  group: BlackMarket
+  access: Pirate
+  shuttlePath: /SharedMaps/_Mono/Shuttles/Imported/BlackMarket/Pastel.yml
+  addComponents:
+  - type: NpcFactionMember
+    factions: [PirateNF]
+
+- type: gameMap
+  id: Pastel
+  mapName: Пастель
+  mapPath: /SharedMaps/_Mono/Shuttles/Imported/BlackMarket/Pastel.yml
+  minPlayers: 0
+  stations:
+    Pastel:
+      stationProto: StandardFrontierVessel
+      components:
+      - type: StationNameSetup
+        mapNameTemplate: "Пастель {1}"
+        nameGenerator: !type:NanotrasenNameGenerator
+          prefixCreator: '14'
+      - type: StationJobs
+        availableJobs:
+          Pirate: [ 0, 0 ]
+          PdvBorg: [ 0, 0 ]

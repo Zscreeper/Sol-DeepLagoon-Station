@@ -65,7 +65,7 @@ public sealed partial class CorticalBorerInfestedSystem : EntitySystem
             return;
 
         if(infected.Comp.Borer.Comp.ControlingHost)
-            _borer.EndControl(infected.Comp.Borer);
+            _borer.EndControl(infected.Comp.Borer, "смерть носителя");
     }
 
     private void OnBodyPartRemoved(Entity<CorticalBorerInfestedComponent> infected, ref BodyPartRemovedEvent args)
@@ -73,8 +73,8 @@ public sealed partial class CorticalBorerInfestedSystem : EntitySystem
         if (TryComp<BodyPartComponent>(args.Part, out var part) &&
             part.PartType == BodyPartType.Head)
         {
-            _borer.EndControl(infected.Comp.Borer);
-            _borer.TryEjectBorer(infected.Comp.Borer);
+            _borer.EndControl(infected.Comp.Borer, "отделение головы");
+            _borer.TryEjectBorer(infected.Comp.Borer, BorerExitReason.HeadRemoved);
         }
     }
 
@@ -82,8 +82,8 @@ public sealed partial class CorticalBorerInfestedSystem : EntitySystem
     {
         if (infected.Comp.Borer.Comp.ControlingHost)
         {
-            _borer.EndControl(infected.Comp.Borer);
-            _borer.TryEjectBorer(infected.Comp.Borer);
+            _borer.EndControl(infected.Comp.Borer, "разум покинул тело носителя");
+            _borer.TryEjectBorer(infected.Comp.Borer, BorerExitReason.MindRemoved);
         }
     }
 
@@ -100,8 +100,8 @@ public sealed partial class CorticalBorerInfestedSystem : EntitySystem
     private void OnPolymorph(Entity<CorticalBorerInfestedComponent> infected, ref PolymorphedEvent args)
     {
         var borer = infected.Comp.Borer;
-        _borer.EndControl(borer);
-        _borer.TryEjectBorer(borer);
-        _borer.InfestTarget(borer, args.NewEntity);
+        _borer.EndControl(borer, "превращение носителя");
+        _borer.TryEjectBorer(borer, BorerExitReason.Polymorph);
+        _borer.InfestAndLog(borer, args.NewEntity, transformed: true);
     }
 }

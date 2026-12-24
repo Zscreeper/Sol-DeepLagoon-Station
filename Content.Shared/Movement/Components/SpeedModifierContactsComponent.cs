@@ -17,6 +17,10 @@ public sealed partial class SpeedModifierContactsComponent : Component
     [DataField("sprintSpeedModifier"), ViewVariables(VVAccess.ReadWrite)]
     public float SprintSpeedModifier = 1.0f;
 
+    /// Apply these values directly, without averaging with floor effects or reducing the penalty via footwear.
+    [DataField]
+    public bool OverrideOtherContacts;
+
     [DataField("ignoreWhitelist")]
     public EntityWhitelist? IgnoreWhitelist;
 }

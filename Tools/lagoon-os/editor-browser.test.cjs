@@ -1,0 +1,155 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = path.resolve(__dirname, '../../Resources/Camera');
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1080, height: 710 } });
+    page.setDefaultTimeout(4500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      assert.equal(url.origin, 'https://editor.invalid');
+      const file = path.join(root, path.basename(url.pathname));
+      return fs.existsSync(file) && fs.statSync(file).isFile() ? route.fulfill({ path: file }) :
+        route.fulfill({ body: '1' });
+    });
+    await page.goto('https://editor.invalid/index.html');
+    await page.evaluate(async () => {
+      const file = { id: 1, video: false, size: 130 };
+      const state = { computer: true, online: true, files: [file], source: [], capacity: 134217728, used: 130 };
+      const src = document.createElement('canvas');
+      src.width = 640; src.height = 360;
+      const ctx = src.getContext('2d');
+      ctx.fillStyle = '#294661'; ctx.fillRect(0, 0, 640, 360);
+      ctx.fillStyle = '#2c4864'; ctx.fillRect(130, 0, 40, 360);
+      ctx.fillStyle = '#efc22b'; ctx.fillRect(250, 0, 16, 360);
+      const image = new Image();
+      image.src = URL.createObjectURL(await new Promise(resolve => src.toBlob(resolve)));
+      await image.decode();
+      cameraEditor.language('ru');
+      cameraEditor.open(file, image, '', { label: () => 'Риф', close() {} }, state);
+      URL.revokeObjectURL(image.src);
+    });
+    const $ = id => page.locator('#edit-' + id);
+    const canvas = $('canvas');
+    const tool = name => page.locator('[data-tool="' + name + '"]').click();
+    const snap = async name => {
+      if (process.env.LAGOON_TEST_SCREENSHOTS)
+        await page.screenshot({ path: path.join(process.env.LAGOON_TEST_SCREENSHOTS, name + '.png') });
+    };
+    const point = async (x, y) => {
+      const b = await canvas.boundingBox();
+      return [b.x + b.width * x / 640, b.y + b.height * y / 360];
+    };
+    const drag = async (x, y, u, v) => {
+      await page.mouse.move(...await point(x, y));
+      await page.mouse.down();
+      await page.mouse.move(...await point(u, v), { steps: 4 });
+      await page.mouse.up();
+    };
+    const pixel = (x, y) => canvas.evaluate((el, [a, b]) =>
+      [...el.getContext('2d').getImageData(a, b, 1, 1).data].slice(0, 3), [x, y]);
+    const image = () => canvas.evaluate(el => el.toDataURL());
+    const original = await image();
+    assert.equal(await page.locator('#editor input[type=color]').count(), 0);
+    await $('color').click();
+    await $('spectrum').click({ position: { x: 90, y: 30 } });
+    assert.match(await $('hex').inputValue(), /^#[0-9a-f]{6}$/);
+    await $('pick').click();
+    await page.mouse.click(...await point(255, 62));
+    assert.equal(await $('color').getAttribute('value'), '#efc22b');
+    assert.equal(await image(), original);
+    await $('color').click();
+    await $('hex').fill('#cc3311');
+    await page.keyboard.press('Escape');
+    assert.ok(await canvas.isVisible());
+    await tool('fill');
+    await page.mouse.click(...await point(70, 50));
+    assert.deepEqual(await pixel(150, 50), [204, 51, 17]);
+    assert.deepEqual(await pixel(310, 50), [41, 70, 97]);
+    await $('undo').click();
+    assert.equal(await image(), original);
+    await $('redo').click();
+    assert.deepEqual(await pixel(150, 50), [204, 51, 17]);
+    await $('undo').click();
+    await tool('select');
+    await drag(20, 20, 170, 170);
+    await tool('fill');
+    await $('tolerance').press('Home');
+    await page.mouse.click(...await point(75, 65));
+    assert.deepEqual(await pixel(55, 55), [204, 51, 17]);
+    assert.deepEqual(await pixel(145, 55), [44, 72, 100]);
+    assert.deepEqual(await pixel(10, 55), [41, 70, 97]);
+    await $('undo').click();
+    await tool('select');
+    await page.mouse.click(...await point(30, 30));
+    await tool('shape');
+    for (const [i, name] of ['line', 'arrow', 'rectangle', 'ellipse', 'triangle', 'star'].entries()) {
+      await $('figure').click();
+      const menu = page.locator('.lagoon-choice-menu');
+      await menu.locator('[role=option]').nth(i).click();
+      assert.equal(await $('figure').inputValue(), name);
+      if (i >= 2) await $('solid').check();
+      await drag(45, 50, 180, 210);
+      assert.ok(await image() !== original, name);
+      if (i >= 2) assert.deepEqual(await pixel(110, 125), [204, 51, 17]);
+      await $('undo').click();
+      assert.ok(await image() === original, name + ' undo');
+    }
+    await $('figure').press('Space');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Enter');
+    assert.equal(await $('figure').inputValue(), 'line');
+    await $('figure').click();
+    await page.keyboard.press('Escape');
+    assert.ok(await canvas.isVisible());
+    await $('crop').click();
+    await drag(40, 30, 480, 275);
+    const before = Number(await $('w').inputValue());
+    await drag(480, 152, 440, 152);
+    assert.ok(Number(await $('w').inputValue()) < before - 30);
+    await drag(110, 120, 150, 138);
+    assert.ok(Number(await $('x').inputValue()) > 70);
+    await snap('crop');
+    await $('confirm').click();
+    assert.ok(Number(await canvas.getAttribute('width')) < 410);
+    await $('undo').click();
+    assert.ok(await image() === original);
+    await $('add-text').click();
+    await drag(305, 125, 530, 220);
+    await page.keyboard.type('TEST');
+    await $('ink').click();
+    await $('samples').locator('button').first().click();
+    await snap('text');
+    await $('confirm').click();
+    assert.equal(await page.locator('[data-tool=move]').getAttribute('aria-pressed'), 'true');
+    const written = await image();
+    assert.ok(written !== original);
+    await drag(320, 136, 420, 136);
+    assert.ok(await image() !== written);
+    await $('undo').click();
+    assert.ok(await image() === written);
+    await $('watermark').click();
+    await page.keyboard.type('Lagoon');
+    await page.keyboard.press('Control+Enter');
+    assert.equal(await $('opacity').inputValue(), '45');
+    assert.equal(await $('layers').locator('button').count(), 3);
+    await $('crop').click();
+    await page.keyboard.press('Escape');
+    assert.ok(await $('inspector').isHidden());
+    assert.ok(await canvas.isVisible());
+    await $('color').click();
+    await snap('palette');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 790, height: 535 });
+    await snap('compact');
+    assert.ok((await canvas.boundingBox()).height > 130);
+    assert.deepEqual(errors, []);
+    console.log('PASS: overlay lists, palette, eyedropper, bounded flood, six shapes, crop, text, moves, watermark and undo.');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -83,6 +83,8 @@ public sealed partial class AdminLogManager : SharedAdminLogManager, IAdminLogMa
     private readonly object _saveGate = new();
     private Task _saveTask = Task.CompletedTask;
     private int _logsDropped;
+
+    internal event Action<int, int, LogType, JsonDocument>? Recorded;
 
     public void Initialize()
     {
@@ -340,6 +342,7 @@ public sealed partial class AdminLogManager : SharedAdminLogManager, IAdminLogMa
         {
             _logQueue.Enqueue(log);
             CacheLog(log);
+            Recorded?.Invoke(log.RoundId, log.Id, type, json);
         }
     }
 
@@ -400,6 +403,26 @@ public sealed partial class AdminLogManager : SharedAdminLogManager, IAdminLogMa
     public IAsyncEnumerable<JsonDocument> AllJson(LogFilter? filter = null)
     {
         return _db.GetAdminLogsJson(filter);
+    }
+
+    public async Task<Dictionary<Guid, string>> LogPlayers(int roundId)
+    {
+        Guid[]? participants = null;
+        lock (_cacheGate)
+        {
+            if (TryGetCache(roundId, out var logs))
+            {
+                var ids = new HashSet<Guid>();
+                foreach (var log in logs)
+                    ids.UnionWith(log.Players);
+                participants = [.. ids];
+            }
+        }
+
+        if (participants == null && roundId == _currentRoundId)
+            await FlushPendingLogsOnMainThread();
+
+        return await _db.GetAdminLogPlayers(roundId, participants);
     }
 
     public Task<Round> Round(int roundId)

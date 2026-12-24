@@ -1,0 +1,14 @@
+ent-PaymentTerminalReserved = платёжный терминал отеля
+    .desc = Принимает спессо в общую казну отеля. Сотрудники могут выставлять счета со своей служебной ID-картой.
+ent-PaymentTerminalReservedManager = платёжный терминал управляющего отелем
+    .desc = Принимает оплату услуг отеля. Со своей ID-картой управляющий может проверить баланс казны и снять наличные.
+dl-terminal-reserved-hotel = Отель «Лагуна»
+dl-terminal-hotel-balance = В казне отеля { $balance } спессо
+dl-terminal-hotel-loading = Получение баланса казны…
+dl-terminal-hotel-amount = Сумма в спессо
+dl-terminal-hotel-withdraw = Снять наличные
+dl-terminal-status-hotel_amount = Укажите целое число от 1 до 1 000 000 000 спессо.
+dl-terminal-status-hotel_hand = Для получения наличных нужна свободная рука.
+dl-terminal-status-hotel_funds = В казне отеля недостаточно средств. Укажите меньшую сумму.
+dl-terminal-status-hotel_cancelled = Выдача наличных отменена. Списание будет аннулировано.
+dl-terminal-status-hotel_paid = Наличные получены из казны отеля.

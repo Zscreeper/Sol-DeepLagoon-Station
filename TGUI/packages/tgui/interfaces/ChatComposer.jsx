@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBackend } from '../backend';
+import { recoverCyrillicEl } from '../components/recoverCyrillicEl';
 import { Button, Dropdown } from '../components';
 import { chatComposerChannelStyle } from './chatComposerColors';
 import './ChatComposer.scss';
@@ -80,7 +81,7 @@ export const ChatComposer = () => {
   };
   return <div className="ChatComposer__stage">
     <section className={'ChatComposer' + (emote ? ' ChatComposer--emote' : '')} aria-label="Ввод сообщения">
-      <header>
+      <header title="Перетащите, чтобы переместить окно" onMouseDown={event => event.preventDefault()}>
         <div><strong>{emote ? 'Описать действие' : 'Написать сообщение'}</strong></div>
       </header>
       <div className="ChatComposer__channel"><span>Канал</span><Dropdown
@@ -96,16 +97,7 @@ export const ChatComposer = () => {
         onCompositionStart={() => { composing.current = true; act('composition', { active: true }); }}
         onCompositionEnd={() => { composing.current = false; act('composition', { active: false }); }}
         onKeyDown={event => {
-          // The official WebView truncates U+041B's Char key code to Escape and
-          // drops it before keypress/input. Its keydown still carries the letter.
-          if (event.key === 'Л' && !event.ctrlKey && !event.altKey && !event.metaKey
-              && !composing.current && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            // Keep selection, maxlength, undo and React's input handling native.
-            // Cancelling keydown also prevents duplicates in unaffected browsers.
-            document.execCommand('insertText', false, event.key);
-            return;
-          }
+          if (recoverCyrillicEl(event, composing.current)) return;
           if (event.key === 'Escape') { event.preventDefault(); dispatch('cancel'); }
           if (event.key === 'Backspace' && event.currentTarget.value === ''
               && !composing.current && !event.nativeEvent.isComposing) {
@@ -128,7 +120,11 @@ export const ChatComposer = () => {
           }
         }} />
       <footer><small>{text.length}/{data.maxLength}</small>
+        <button type="button" className="ChatComposer__reset" title="Вернуть исходные размер и положение окна"
+          onMouseDown={event => event.preventDefault()} onClick={() => act('resetLayout')}>Сбросить окно</button>
         <Button icon="paper-plane" disabled={!text.trim()} onClick={() => dispatch('submit')}>Отправить</Button></footer>
+      <div className="ChatComposer__grip" title="Потяните за угол, чтобы изменить размер"
+        onMouseDown={event => event.preventDefault()} />
     </section>
   </div>;
 };

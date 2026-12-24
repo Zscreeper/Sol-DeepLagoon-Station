@@ -1,8 +1,10 @@
 using System.Linq;
 using Content.Server._DeepLagoon.CrashRecovery;
 using Content.Server._DeepLagoon.Mapping;
+using Content.Server._DeepLagoon.PersonalStorage;
 using Content.Server._DeepLagoon.ShuttleParking;
 using Content.Server._DeepLagoon.SpaceEnvironment;
+using Content.Server._Mono.GridClaimer;
 using Content.Server._NF.GameRule;
 using Content.Server._NF.Shuttles.Components;
 using Content.Server.GameTicking;
@@ -59,7 +61,7 @@ public sealed partial class AdminCleanupSystem
         else if (x.MapUid != null && _maps.TryFindGridAt(_transform.ToMapCoordinates(x.Coordinates), out var spatialGrid, out _)) Keep(job, spatialGrid, reason, true);
     }
 
-    private void RefreshGridProtection(Operation job)
+    private void RefreshGridReferences(Operation job)
     {
         foreach (var grid in _initialGrids) Keep(job, grid, "round_start_game_map", true);
         foreach (var source in _initialSources) job.KeptSources.Add(source);
@@ -93,47 +95,98 @@ public sealed partial class AdminCleanupSystem
             var deeds = AllEntityQuery<ShuttleDeedComponent>();
             while (deeds.MoveNext(out _, out var deed)) if (deed.ShuttleUid is { } grid) Keep(job, grid, "shuttle_deed_reference");
         }
-        var grids = AllEntityQuery<MapGridComponent, TransformComponent, MetaDataComponent>();
-        while (grids.MoveNext(out var uid, out _, out var x, out var meta))
+    }
+
+    private void ProtectGrid(Operation job, EntityUid uid, TransformComponent x, MetaDataComponent meta)
+    {
+        if (job.Mode == Mode.Grids && PlayerShipTrace(uid)) Keep(job, uid, "player_ship_including_offline_owner");
+        if (TryComp<ClaimableGridComponent>(uid, out var claim) && claim.Claimed) Keep(job, uid, "claimed_grid");
+        if (Canon(meta.EntityName) == "POSTALPHA" || x.MapUid is { } map && Canon(Name(map)) == "POSTALPHA") Keep(job, uid, "Post Alpha", true);
+        if (HasComp<MapComponent>(uid) || HasComp<ApartmentProtectedGridComponent>(uid)) Keep(job, uid, "map_or_apartment");
+        if (HasComp<AdminCleanupProtectedComponent>(uid)) Keep(job, uid, "explicit_map_protection");
+        if (HasComp<Content.Server._Mono.Cleanup.CleanupImmuneComponent>(uid)) Keep(job, uid, "cleanup_immune");
+        if (HasComp<Content.Shared.Mobs.Components.MobStateComponent>(uid) || PlayerEvidence(uid)) Keep(job, uid, "grid_root_is_creature_or_player");
+        if (HasComp<SpaceJunkExclusionComponent>(uid) || HasComp<ForceAnchorComponent>(uid)) Keep(job, uid, "fixed_POI", true);
+        if (!PlayerShipTrace(uid) && HasComp<StationMemberComponent>(uid)) Keep(job, uid, "station_member", true);
+        if (FrozenOrRetiring(uid) is { } frozen) Keep(job, uid, frozen);
+    }
+
+    private void ProtectGridSource(Operation job, EntityUid uid, TransformComponent x)
+    {
+        if (GridSource(uid) is { Length: > 0 } source && job.KeptSources.Contains(source)) Keep(job, uid, "preserved_game_map_POI_or_spawn_source");
+        var parent = x.ParentUid; var seen = new HashSet<EntityUid>();
+        while (Exists(parent) && seen.Add(parent) && !HasComp<MapComponent>(parent))
         {
-            if (job.Mode == Mode.Grids && PlayerShipTrace(uid)) Keep(job, uid, "player_ship_including_offline_owner");
-            if (Canon(meta.EntityName) == "POSTALPHA" || x.MapUid is { } map && Canon(Name(map)) == "POSTALPHA") Keep(job, uid, "Post Alpha", true);
-            if (HasComp<MapComponent>(uid) || HasComp<ApartmentProtectedGridComponent>(uid)) Keep(job, uid, "map_or_apartment");
-            if (HasComp<AdminCleanupProtectedComponent>(uid)) Keep(job, uid, "explicit_map_protection");
-            if (HasComp<Content.Server._Mono.Cleanup.CleanupImmuneComponent>(uid)) Keep(job, uid, "cleanup_immune");
-            if (HasComp<Content.Shared.Mobs.Components.MobStateComponent>(uid) || PlayerEvidence(uid)) Keep(job, uid, "grid_root_is_creature_or_player");
-            if (HasComp<SpaceJunkExclusionComponent>(uid) || HasComp<ForceAnchorComponent>(uid)) Keep(job, uid, "fixed_POI", true);
-            if (!PlayerShipTrace(uid) && HasComp<StationMemberComponent>(uid)) Keep(job, uid, "station_member", true);
-            if (FrozenOrRetiring(uid) is { } frozen) Keep(job, uid, frozen);
-        }
-        grids = AllEntityQuery<MapGridComponent, TransformComponent, MetaDataComponent>();
-        while (grids.MoveNext(out var uid, out _, out var x, out _))
-        {
-            if (GridSource(uid) is { Length: > 0 } source && job.KeptSources.Contains(source)) Keep(job, uid, "preserved_game_map_POI_or_spawn_source");
-            var parent = x.ParentUid; var seen = new HashSet<EntityUid>();
-            while (Exists(parent) && seen.Add(parent) && !HasComp<MapComponent>(parent))
-            {
-                if (job.KeptGrids.ContainsKey(parent)) { Keep(job, uid, "inside_preserved_grid"); break; }
-                parent = Transform(parent).ParentUid;
-            }
+            if (job.KeptGrids.ContainsKey(parent)) { Keep(job, uid, "inside_preserved_grid"); break; }
+            parent = Transform(parent).ParentUid;
         }
     }
 
-    private void SnapshotGrids(Operation job)
+    private void RefreshGridProtection(Operation job, EntityUid target)
     {
-        RefreshGridProtection(job);
+        // Changes to another grid may protect our target by source. Rebuild
+        // live source membership before committing, but check ancestry only
+        // for the one grid that can actually be modified this step.
+        RefreshGridReferences(job);
+        var grids = AllEntityQuery<MapGridComponent, TransformComponent, MetaDataComponent>();
+        while (grids.MoveNext(out var uid, out _, out var x, out var meta))
+            ProtectGrid(job, uid, x, meta);
+        ProtectGridSource(job, target, Transform(target));
+    }
+
+    private IEnumerator<bool> PrepareGrids(Operation job)
+    {
+        RefreshGridReferences(job);
+        yield return true;
         foreach (var (key, destination) in ResolveDestinations())
         {
             job.Destinations[key] = destination;
             job.DestinationGrids[key] = Transform(destination).GridUid!.Value;
             job.DestinationStations[key] = _stations.GetOwningStation(destination)!.Value;
         }
-        var grids = AllEntityQuery<MapGridComponent>();
-        while (grids.MoveNext(out var uid, out _))
+
+        // Two passes: sources protected by a different grid must be known
+        // before any candidate is accepted. Index passengers once per preview.
+        using var grids = _grids.Capture();
+        while (grids.MoveNext())
         {
-            if (job.Mode == Mode.ParkShips && (!HasComp<ShuttleComponent>(uid) || !PlayerShipTrace(uid) || HasComp<NpcDroneCleanupComponent>(uid))) continue;
-            job.Scan.Add(uid);
+            var uid = grids.Current;
+            if (!TerminatingOrDeleted(uid) && TryComp<TransformComponent>(uid, out var x))
+            {
+                ProtectGrid(job, uid, x, MetaData(uid));
+                var parent = x.ParentUid;
+                for (var depth = 0; depth < 64 && TryComp<TransformComponent>(parent, out var ancestor) &&
+                     !HasComp<MapComponent>(parent); depth++)
+                {
+                    if (HasComp<MapGridComponent>(parent)) job.Nested.Add(parent);
+                    parent = ancestor.ParentUid;
+                }
+            }
+            yield return true;
         }
+
+        foreach (var actor in _playerReferences) IndexOccupant(job, actor);
+        IndexGhosts(job);
+        using var mobs = _mobs.Capture();
+        while (mobs.MoveNext())
+        {
+            IndexOccupant(job, mobs.Current);
+            yield return true;
+        }
+    }
+
+    private void IndexGhosts(Operation job)
+    {
+        var ghosts = AllEntityQuery<Content.Shared.Ghost.GhostComponent>();
+        while (ghosts.MoveNext(out var uid, out _)) IndexOccupant(job, uid);
+    }
+
+    private void IndexOccupant(Operation job, EntityUid uid)
+    {
+        if (TerminatingOrDeleted(uid) || !TryComp<TransformComponent>(uid, out var x) ||
+            x.GridUid is not { } grid || grid == uid) return;
+        if (!job.Aboard.TryGetValue(grid, out var list)) job.Aboard[grid] = list = [];
+        list.Add(uid);
     }
 
     private string? GridRejection(Operation job, EntityUid grid)
@@ -145,6 +198,8 @@ public sealed partial class AdminCleanupSystem
         if (x.MapUid == null) return "BLOCKED: nullspace";
         if (HasComp<MapGridComponent>(x.ParentUid) && !HasComp<MapComponent>(x.ParentUid)) return "BLOCKED: nested_grid";
         if (job.Mode == Mode.ParkShips) return null;
+        if (job.Manager && (HasComp<NpcDroneCleanupComponent>(grid) || HasComp<WorldDebrisCleanupComponent>(grid)))
+            return "KEEP: используйте отдельную категорию дрона или обломка";
         if (HasComp<Content.Server.Worldgen.Components.Debris.OwnedDebrisComponent>(grid) ||
             HasComp<Content.Server._NF.Worldgen.Components.Debris.SpaceDebrisComponent>(grid) || HasComp<SpaceChromiteAsteroidComponent>(grid) || HasComp<NpcDroneCleanupComponent>(grid)) return null;
         return TryComp<GridMapSourceComponent>(grid, out var source) && source.FromContent && source.Source.Length > 0 ? null : "BLOCKED: unknown_grid_provenance";
@@ -160,9 +215,26 @@ public sealed partial class AdminCleanupSystem
         return claims.Count == 0 ? Guid.Empty : claims.Single();
     }
 
+    // Missing ownership metadata is not evidence that a ship was abandoned.
+    // Only the explicit administrative orphan path may release a blank marker.
+    private void CheckOrphan(EntityUid grid)
+    {
+        if (!TryComp<ShipOwnershipComponent>(grid, out var owner) || owner.OwnerUserId.UserId != Guid.Empty ||
+            owner.IsOwnerOnline || owner.LastStatusChangeTime != TimeSpan.Zero ||
+            HasComp<ParkingShuttleComponent>(grid) || HasComp<RecoveryShipOwnerComponent>(grid) ||
+            HasComp<RecoveryShipIdentityComponent>(grid) || HasComp<ShuttleDeedComponent>(grid) ||
+            EntityManager.System<AgeCleanupSystem>().IsKeptGrid(grid))
+            throw new InvalidOperationException("unverified_orphan");
+        var deeds = AllEntityQuery<ShuttleDeedComponent>();
+        while (deeds.MoveNext(out var deed))
+            if (deed.ShuttleUid == grid)
+                throw new InvalidOperationException("orphan_has_deed");
+    }
+
     private void InspectGrid(Operation job, EntityUid uid)
     {
         if (TerminatingOrDeleted(uid)) { Count(job.Excluded, "missing"); return; }
+        ProtectGridSource(job, uid, Transform(uid));
         var target = MakeTarget(uid); target.Source = GridSource(uid);
         try
         {
@@ -172,6 +244,8 @@ public sealed partial class AdminCleanupSystem
                 if (job.Mode == Mode.ParkShips)
                 {
                     target.Owner = RecordedOwner(uid); target.DeleteOrphan = target.Owner == Guid.Empty;
+                    if (target.DeleteOrphan && job.Manager && !job.Orphans) throw new InvalidOperationException("удаление бесхозных кораблей выключено");
+                    if (target.DeleteOrphan) CheckOrphan(uid);
                     if (!target.DeleteOrphan)
                     {
                         if (_parking.AdministrativeParkingBlocker(uid) is { } blocker) throw new InvalidOperationException(blocker);
@@ -182,9 +256,15 @@ public sealed partial class AdminCleanupSystem
                     if (!target.DeleteOrphan) RequireDestination(job, target.Route);
                 }
                 else target.Route = ShipRoute(target);
-                CheckNestedGrids(uid);
-                var occupants = Occupants(uid);
-                foreach (var route in occupants.Select(body => PassengerRoute(body, target.Route)).Distinct()) Landing(job, route);
+                if (job.Nested.Contains(uid)) throw new InvalidOperationException("nested_grid_requires_review");
+                var occupants = job.Aboard.GetValueOrDefault(uid) ?? [];
+                if (job.Manager && occupants.Count > 0 && !job.Evacuate)
+                    throw new InvalidOperationException("эвакуация выключена");
+                target.Evacuation = occupants.ToDictionary(body => body, body => PassengerRoute(body, target.Route));
+                foreach (var route in target.Evacuation.Values.Distinct()) Landing(job, route);
+                if (job.Manager)
+                    target.Info = string.Join(", ", target.Evacuation.Values.GroupBy(route => route)
+                        .Select(group => $"{group.Count()} → {group.Key} ({GetNetEntity(job.Destinations[group.Key])} {Name(job.DestinationGrids[group.Key])})"));
                 target.State += $" | occupants={occupants.Count} | route={target.Route}";
             }
         }
@@ -214,12 +294,13 @@ public sealed partial class AdminCleanupSystem
     private void CheckGrid(Operation job, Target target)
     {
         if (TerminatingOrDeleted(target.Uid) || !ReferenceEquals(MetaData(target.Uid), target.Meta)) throw new InvalidOperationException("grid_missing_or_replaced");
-        RefreshGridProtection(job);
+        RefreshGridProtection(job, target.Uid);
         if (GridRejection(job, target.Uid) is { } rejection) throw new InvalidOperationException(rejection);
         if (GridSource(target.Uid) != target.Source) throw new InvalidOperationException("grid_source_changed");
         if (job.Mode == Mode.ParkShips)
         {
             if (RecordedOwner(target.Uid) != target.Owner) throw new InvalidOperationException("recorded_owner_changed");
+            if (target.DeleteOrphan) CheckOrphan(target.Uid);
             if (!target.DeleteOrphan)
             {
                 if (_parking.AdministrativeParkingBlocker(target.Uid) is { } blocker) throw new InvalidOperationException(blocker);

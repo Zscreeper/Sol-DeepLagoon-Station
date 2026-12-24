@@ -294,6 +294,8 @@ namespace Content.Server.Construction
 
             // We attempt to set the pathfinding target.
             _pricing.MarkCraftedProduct(newEntity);
+            EntityManager.System<Content.Shared._DeepLagoon.Reconstruction.SharedReconstructionSystem>()
+                .Record(Content.Shared._DeepLagoon.Reconstruction.TraceKind.Craft, user, newEntity, detail: graph.ID);
             SetPathfindingTarget(newEntity, targetNode.Name, construction);
 
             // We preserve the containers...

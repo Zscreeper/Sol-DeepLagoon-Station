@@ -2,6 +2,7 @@
   id: BaseEmotionalGhost
   abstract: true
   components:
+  - type: AdminCleanupPet
   - type: GhostTakeoverAvailable
   - type: GhostRole
     name: ghost-role-information-emotional-support-name

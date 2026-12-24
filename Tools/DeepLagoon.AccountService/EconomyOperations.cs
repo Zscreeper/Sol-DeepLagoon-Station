@@ -9,7 +9,8 @@ public sealed record EconomyRequest(string DiscordId, string ActorDiscordId, str
     bool HostAuthorized = false, string? TaskId = null, string? Category = null, int Amount = 0, string? Reason = null,
     int Tier = 0, string? Receipt = null, DateTimeOffset PaidAt = default, bool Historical = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PaidUntil = null,
     string? Color = null, string? ReferralCode = null, int ExternalTier = 0, string? NewcomerDiscordId = null, DateTimeOffset ObservedAt = default, string? OperationId = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ExpectedUid = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PreviousTier = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PreviousTier = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PassProduct = null);
 
 public sealed partial class AccountOperations
 {
@@ -48,10 +49,13 @@ public sealed partial class AccountOperations
 
     public async Task<object> ExecuteEconomy(string action, EconomyRequest request, CancellationToken cancel = default)
     {
-        if (action is not ("economy_state" or "economy_pass" or "economy_color" or "economy_referral" or
+        if (action is not ("economy_state" or "economy_pass" or "economy_bundle" or "economy_color" or "economy_referral" or
             "economy_task_create" or "economy_task_approve" or "economy_payment" or "economy_onboarding" or "economy_supporters" or "economy_supporter" or "economy_status"))
             throw new AccountError("not_found", 404);
         if (!DiscordId(request.DiscordId) || !DiscordId(request.ActorDiscordId) || !DiscordId(request.RequestId) || request.ExternalTier is < 0 or > 4)
+            throw new AccountError("invalid_request", 400);
+        if (action == "economy_bundle" && (request.ExpectedUid == null || request.HostAuthorized ||
+            request.PassProduct is not { Length: > 0 and <= 64 }))
             throw new AccountError("invalid_request", 400);
         var staff = action is "economy_task_create" or "economy_task_approve" or "economy_payment" or "economy_onboarding";
         if (staff && !request.HostAuthorized || !staff && request.DiscordId != request.ActorDiscordId && !request.HostAuthorized)
@@ -85,6 +89,10 @@ public sealed partial class AccountOperations
                     return await EconomyStatus(db, target.Uid, request, cancel);
                 case "economy_supporters":
                     return new { request_id = request.RequestId, names = (await AccountEconomyOperations.PublicSupporters(db, cancel)).Select(p => p.Name).ToArray() };
+                case "economy_bundle":
+                    await AccountEconomyOperations.Purchase(db, target.Uid, new LagoonEconomyPurchase("discord:" + request.RequestId,
+                        "bundle", request.PassProduct!, 0, 0), now, cancel, Stable);
+                    break;
                 case "economy_pass":
                     await AccountEconomyOperations.Purchase(db, target.Uid, new LagoonEconomyPurchase("discord:" + request.RequestId,
                         "pass", request.Tier.ToString(), 0, 0), now, cancel, Stable);
@@ -111,12 +119,10 @@ public sealed partial class AccountOperations
             db.ChangeTracker.Clear();
             var snapshot = await AccountEconomyOperations.Get(db, target.Uid, 0, now, cancel, Stable);
             return new { uid = target.Uid, request_id = request.RequestId, balance = snapshot.Balance,
-                applied = result?.Applied, awarded = result?.Awarded, state = snapshot.State,
+                applied = result?.Applied, awarded = result?.Awarded, boosty_month = result?.BoostyMonth, state = snapshot.State,
                 referrals = request.ExpectedUid.HasValue ? await ShopReferrals(db, target.Uid, cancel) : [],
-                subscriptions = Enumerable.Range(1, 4).Select(t => new { id = t,
-                    name = Content.Shared.Database.LagoonEconomyRules.Name(t),
-                    price = Content.Shared.Database.LagoonEconomyRules.PassPrice(t),
-                    rate = Content.Shared.Database.LagoonEconomyRules.HourlyRate(t) }) };
+                benefits = request.ExpectedUid.HasValue ? LagoonShopCatalog.Benefits(snapshot.State, now) : null,
+                subscriptions = LagoonShopCatalog.For(snapshot.State) };
         }
         catch (InvalidOperationException)
         {

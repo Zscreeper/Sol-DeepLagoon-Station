@@ -5,6 +5,7 @@ Authentication, wire contracts, loader and version sources stay official.
 Reviewed implementation fixes include UDP backpressure, PVS acknowledgements and physics.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,105 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+# Changes to these files must be reviewed byte-for-byte, never by path alone.
+# 299.1.0: handshake packet ownership and failed-send handling, plus server
+# pacing of bulk creation states. Local input origin and compression timing
+# never enter the packet. Login decisions and wire layouts stay official.
+# Keep the pinned engine buildable until its next revision is reviewed and pinned.
+PREVIOUS_SOURCE_SHA256 = {
+    "Robust.Server/Network/Transfer/ServerTransferImplWebSocket.cs":
+        "fc1242d6e5e350b4796e20d8214d8fe474234d223a68c694a0283f7af38108ad",
+    "Robust.Server/Upload/NetworkResourceManager.cs":
+        "44a5233d090a7543d4dea2add326a5ce5a3309ab6c9fa98b297b1a6ed8f8d4fc",
+}
+
+REVIEWED_SOURCE_SHA256 = {
+    # Server defaults, transfer lifetime and transactional prototype uploads. No wire changes.
+    "Robust.Server/Network/Transfer/ServerTransferManager.cs":
+        "d4a856c198bae46cd60f08f060bedf4416ce2460657134e8d5e7f32d0b8d0add",
+    "Robust.Server/Upload/GamePrototypeLoadManager.cs":
+        "2b41f9d1d9a3fa67dea1032ec11892a9086e7fdd866439de644ff1ace88f4ea2",
+    "Robust.Shared.IntegrationTests/Configuration/ConfigurationManagerTest.cs":
+        "620b5f1103b4ea378d7b5a1c474baa04822ca94cff84aacb54791031ff509de8",
+    "Robust.Shared.IntegrationTests/Upload/PrototypeLoadManager_Test.cs":
+        "961ed6379bc664da9c8c3f68ca9e1a782ff98b2f1811e42e90a1bdb762d2c7c8",
+    "Robust.Shared/CVarDefaultOverrides.cs":
+        "0277b18ef86e706dded94c63b60370c5942ca4b16d5ef3b3db696690c3c05d4f",
+    "Robust.Shared/Network/Transfer/BaseTransferImpl.cs":
+        "e56c2deb1f6d82c26c6bdf0ed8927b7a6b0ce30c31086f546cbc31d8d85daa11",
+    "Robust.Shared/Network/Transfer/TransferImplWebSocket.cs":
+        "40d454d45510172b1c6e3734b18394701ae85e6ad699b8db2055fd01f190e55d",
+    "Robust.Shared/Prototypes/IPrototypeManager.cs":
+        "c8dffb0f62579fac53ee03cb4324b931dc361aee64660f1ec8e42d11d36a06bb",
+    "Robust.Shared/Prototypes/MultiRootInheritanceGraph.cs":
+        "5899ce7838dfb5fdb3bcff706bbb51f4555535381e114a44cd0d975824578222",
+    "Robust.Shared/Prototypes/PrototypeManager.YamlLoad.cs":
+        "640f30ae47bc601f7f8b0e86539fe819e92ee752ae521dc0ecdd3bd3fe6c8a2e",
+    "Robust.Shared/Upload/SharedPrototypeLoadManager.cs":
+        "80745a425082d4fb8985f8637adec56a47ddef330e0a00e00a598b3c96439c32",
+    "Robust.UnitTesting/Server/TransferHandshakeTest.cs":
+        "5fbbe2032afd8e0858a7114f5f594f695b1881c7eca94772ed490189ab7b958e",
+    # Select the HTTPS transfer host from the exact UDP relay peer. No message or key changes.
+    "Robust.Server/Network/Transfer/ServerTransferImplWebSocket.cs":
+        "42f8db2c93b0ec2d7ee5b5e1cecd28f36881b27abd846ce2669cf5ba082fdac3",
+    "Robust.UnitTesting/Server/TransferRelayTest.cs":
+        "35d2930007d5b1c51e184c8ed021f8d5daa4bbe0bff3a8f053bbc08156502278",
+    # Server send-queue diagnostics and regression test. No change to wire formats or queue limits.
+    "Robust.Shared/Network/NetManager.SendDiagnostics.cs":
+        "3a0c55cb86b7906e31cf8371cfda26531d02e2ea0b9e10fd8594e3aef4cad50c",
+    "Robust.Shared.IntegrationTests/Networking/EncryptionQueueDiagnosticsTest.cs":
+        "773452eb5d1acd85399825bfd48200fdc3583561a4934d495830af1479d214ff",
+    "Robust.Shared/Network/Messages/MsgEntity.cs":
+        "af667314f58be6ed01fb4c0134ba9bc289de13e56f9857a04299a0c865e944e9",
+    "Robust.Shared/Network/Messages/MsgState.cs":
+        "065260fa22cd1d1eb221670da57e31efe49aeaa3b840507dc54a9c16a13d07bd",
+    "Robust.Shared/Network/NetManager.ClientConnect.cs":
+        "06ec6b56c353a42f33e538e6f607b9781ebd1919748326b4664efbcf9c44b6d5",
+    "Robust.Shared/Network/NetManager.ServerAuth.cs":
+        "8e1d8550aef43bc42184cb6f9f4dc1f079557173ab6c97b6afa1ffb2c693baf8",
+    # Keep map sources on the server while preserving the resource transfer format.
+    "Robust.Server/Upload/NetworkResourceManager.cs":
+        "52779a1b88353e3ce2a345c25ebfcd59896510a6dcdf07ddee8ee66555109f85",
+    "Robust.Server/Upload/UploadedMap.cs":
+        "f39c0bbb5670fc7386b6a296cf256e34f72039e241018c53e0d14233031e5725",
+    "Robust.Shared/Upload/SharedNetworkResourceManager.cs":
+        "699a38c96282de59f58b1e9b6474f7f0d459fb367231ceef6d095abd453f9262",
+    # Bound remote input and Toolshed recursion. Completion warnings and moderation
+    # are server-only. The request and response wire formats are unchanged.
+    "Robust.Server/Console/ConGroupController.cs":
+        "720922f79c112dfe98e76e3598ea83aa1ba4902ad123732ee97cbc312f2eff70",
+    "Robust.Server/Console/IConGroupControllerImplementation.cs":
+        "43c4c917ce4f577e153b7290622b792a38f7168fbfb699ee3d5014d0b3cb508c",
+    "Robust.Shared/Network/Messages/MsgConCmd.cs":
+        "7d6a45d249ebcca24979291d26b9804b6fa4a9d229687949acddfd04eb4868b8",
+    "Robust.Shared/Network/Messages/MsgConCompletion.cs":
+        "da2fcdd780f67dc3527e16c1effde8beb58e86dd1dae365485eee491313195c9",
+    "Robust.Shared/Toolshed/Syntax/Expression.cs":
+        "7bce8b8e11ca58478de83060a1226b1f9d2a783e35fc9598c72b4bdc4caa0adc",
+    "Robust.Shared/Toolshed/Syntax/ParserContext.cs":
+        "4fb07a26a2164521dec8bea64b6c8284c0a6e58f470847079e607968cb2fc9fa",
+    "Robust.Shared/Toolshed/ToolshedManager.cs":
+        "9be212a35f31eede858a88d5af40946e51f51ee05c59a3e54dd10c893c76a993",
+    "Robust.Shared.IntegrationTests/Networking/RemoteConsoleTest.cs":
+        "c8ed571d54789c0f6e32e931168b0e33727e37a6f43f119f5fad40b46d80f12f",
+    "Robust.Shared.IntegrationTests/Toolshed/ToolshedParserTest.Depth.cs":
+        "d3d2ed8003e405a9cac1ab6489eaef0c62bc03520e0f493c458dc82f503e18a2",
+}
+
+
+def matches_reviewed_source(path: str, content: bytes) -> bool:
+    expected = REVIEWED_SOURCE_SHA256.get(path)
+    digest = hashlib.sha256(content.replace(b"\r\n", b"\n")).hexdigest()
+    return expected is not None and digest in (expected, PREVIOUS_SOURCE_SHA256.get(path))
+
+
+def _reviewed_source(engine: Path, path: str) -> bool:
+    source = engine / path
+    if path not in REVIEWED_SOURCE_SHA256 or not source.is_file() or source.is_symlink():
+        return False
+    return matches_reviewed_source(path, source.read_bytes())
+
+
 REVIEWED_ENGINE_PATHS = frozenset({
     # Fork documentation/ownership; no executable build inputs are exempted.
     ".github/CODEOWNERS",
@@ -53,6 +153,13 @@ REVIEWED_ENGINE_PATHS = frozenset({
     "Robust.Shared/Serialization/TypeSerializers/Implementations/EntProtoIdSerializer.cs",
     "Robust.Shared/Toolshed/ReflectionExtensions.cs",
     "Robust.Shared.IntegrationTests/Serialization/SerializationTests/GeneratedDefinitionReadingTests.cs",
+    # Fork CI targets main and checks out the engine under test alongside content.
+    ".github/workflows/build-all-configurations.yml",
+    ".github/workflows/build-test.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/test-content.yml",
+    ".github/workflows/test-template-singleplayer.yml",
+    ".github/workflows/test-template.yml",
     # Reviewed DeepLagoon transport integration and its dependency update workflow.
     ".github/workflows/update-lidgren.yml",
     ".gitmodules",
@@ -60,6 +167,9 @@ REVIEWED_ENGINE_PATHS = frozenset({
     "Lidgren.Network/Lidgren.Network",
     "Robust.Shared/CVars.cs",
     "Robust.Shared/Network/NetManager.cs",
+    # Bounded server queues, async approval ownership and per-channel encryption accounting.
+    "Robust.Shared/Network/NetManager.Send.cs",
+    "Robust.Shared/Network/NetManager.NetChannel.cs",
     # Bounded server-only relay admission rules; no wire or authentication changes.
     "Robust.Shared/Network/NetManager.RelayConnectionLimits.cs",
     "Robust.Shared.Tests/Networking/RelayConnectionLimitsTest.cs",
@@ -128,6 +238,7 @@ REVIEWED_ENGINE_PATHS = frozenset({
     "Robust.Shared.Tests/Physics/B2DynamicTree_Test.cs",
     # Test-only transport-pressure injection; not part of shipped client/server modules.
     "Robust.UnitTesting/RobustIntegrationTest.NetManager.cs",
+    "Robust.UnitTesting/Pool/TestPair.Recycle.cs",
     # Return temporary lone-island collections to their existing pools.
     "Robust.Shared/Physics/Systems/SharedPhysicsSystem.Island.cs",
     "Robust.Shared.IntegrationTests/Physics/IslandAllocationTests.cs",
@@ -141,6 +252,9 @@ REVIEWED_ENGINE_PATHS = frozenset({
     "Robust.Server/ViewVariables/ViewVariablesModifiedEvent.cs",
     "Robust.Server.IntegrationTests/ViewVariables/ViewVariablesModificationTest.cs",
     # Reviewed opt-in tick/ECS/PVS diagnostics; existing wire and authentication contracts.
+    "Robust.Server/Diagnostics/ActivityRecorder.cs",
+    "Robust.Server/Diagnostics/ServerActivityMonitor.cs",
+    "Robust.UnitTesting/Server/ActivityRecorderTest.cs",
     "Robust.Server/BaseServer.Performance.cs",
     # Reviewed opt-in server memory counters/captures and offline analysis tools.
     # These add no client messages, authentication fields, or module-loading rules.
@@ -160,6 +274,10 @@ REVIEWED_ENGINE_PATHS = frozenset({
     "Robust.Client/Audio/AudioSystem.cs",
     "Robust.UnitTesting/Client/Audio/AudioConcurrencyTest.cs",
     "Robust.Server/ServerTickTiming.Diagnostics.cs",
+    "Robust.Server/ServerTickTiming.Network.cs",
+    "Robust.Server/ServerTickTiming.PvsTransport.cs",
+    "Robust.Shared.IntegrationTests/Networking/PacketDrainBudgetTest.cs",
+    "Robust.Shared.IntegrationTests/Networking/StateSendAdmissionTest.cs",
     "Robust.Server/ServerTickTiming.Performance.cs",
     "Robust.Server/ServerTickTiming.PerformanceOutput.cs",
     "Robust.Server/ServerTickTiming.PvsPerformance.cs",
@@ -280,6 +398,7 @@ REVIEWED_ENGINE_PATHS = frozenset({
     # The preload opt-out is limited to ClydeHeadless with preloading disabled.
     "Robust.Client/ResourceManagement/ResourceCache.Preload.cs",
     "Robust.Shared.IntegrationTests/ContentPack/HeadlessTexturePreloadTests.cs",
+    "Robust.Shared.IntegrationTests/Testing/EngineTestErrorLogFails.cs",
 })
 
 # Reviewed in cb6fed23842de455619a22988da117a571265667: byte-identical PVS
@@ -314,10 +433,54 @@ REVIEWED_ENGINE_PATHS = REVIEWED_ENGINE_PATHS | frozenset({
     "Robust.Shared.IntegrationTests/Serialization/LegacyFixtureShapeTests.cs",
     "Robust.Shared.IntegrationTests/EntitySerialization/LegacyFixtureShapeGridTests.cs",
     "Robust.Shared.IntegrationTests/GameObjects/EntityEventBusTests.PrototypeCapacity.cs",
+    # Reviewed through 25ff6a69d: server PVS storage and opt-in event timing.
+    # The shared event bus retains its normal dispatch path and wire types.
+    "Robust.Server.IntegrationTests/GameObjects/EntityNetDiagnosticsTest.cs",
+    "Robust.Server.IntegrationTests/GameObjects/EntityNetProfileTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsMemoryCycleTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsMemoryPhasesTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsReusedIndexAckTest.cs",
+    "Robust.Server/GameObjects/EntityNetDiagnostics.cs",
+    "Robust.Server/GameStates/PvsSessionMemory.cs",
+    "Robust.Server/Replays/ReplayRecordingManager.cs",
+    "Robust.Shared.IntegrationTests/GameState/PvsSendWorkersTests.cs",
+    "Robust.Shared/GameObjects/EntityEventBus.Broadcast.cs",
+    "Robust.Shared/GameObjects/EventBusExt.cs",
+    # 299.1.0 regressions and server-side paired grid queries with stable traversal order.
+    "Robust.Shared.IntegrationTests/GameObjects/EntityEventBusTests.Move.cs",
+    "Robust.Shared.IntegrationTests/Physics/Fixtures_Test.cs",
+    "Robust.Shared.IntegrationTests/Physics/AwakeBodyLifecycleTests.cs",
+    "Robust.Shared/Physics/Systems/SharedBroadphaseSystem.GridContacts.cs",
+    "Robust.Shared.IntegrationTests/Physics/MovedGridContactsTests.cs",
+    # Opt-in physics timing and standalone profiling fixtures.
+    "Robust.Shared.IntegrationTests/Physics/FixtureMoveProfileTests.cs",
+    "Robust.Shared/Physics/Systems/SharedPhysicsSystem.ContactDiagnostics.cs",
+    "Tools/PhysicsProfileRunner/PhysicsProfileRunner.csproj",
+    "Tools/PhysicsProfileRunner/Program.cs",
+    # b7aefefcb pages grids server-side using the existing full and delta component states.
+    "Robust.Server/GameStates/PvsSystem.GridBudget.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsGridBudgetTest.cs",
+    # 53a9aedfc preallocates component storage and adds server stream pooling and opt-in GC settings.
+    "Robust.Shared/Prototypes/EntityPrototype.cs",
+    "Robust.Shared/Prototypes/EntitySpawnPlan.cs",
+    "Robust.Server/Robust.Server.csproj",
+    # Reuse native position deltas only when valid for the recipient's ACK baseline.
+    "Robust.Server/GameStates/PvsSystem.PositionDeltas.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsDelayedAckTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsExplicitResetRetryTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsFragmentLossTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsPositionDeltaTest.cs",
+    "Robust.Server.IntegrationTests/GameStates/PvsRecoveryTest.cs",
+    "Robust.Shared.IntegrationTests/GameState/PvsMovingGridTests.cs",
+    "Robust.Shared.IntegrationTests/Networking/FragmentPacingConfigurationTest.cs",
+    "Robust.Server.IntegrationTests/Upload/NetworkResourceDistributionTest.cs",
 })
 
 # Explicit local development only; never accepted as release metadata.
 REVIEWED_DEVELOPMENT_ENGINE_PATHS = frozenset({
+    # Local MoveEvent dispatch and regression tests. Transform state and event schema are unchanged.
+    "Robust.Shared/GameObjects/Components/Transform/TransformComponent.cs",
+    "Robust.Shared/GameObjects/Systems/SharedTransformSystem.cs",
     # Independent row-major grid tile snapshots, same tile fields and wire ordering.
     "Robust.Shared/Map/MapChunk.cs",
     "Robust.Shared/GameObjects/Systems/SharedMapSystem.Grid.cs",
@@ -466,7 +629,7 @@ def check(root: Path = ROOT, *, allow_stock: bool = False, development_engine: P
         if _git(engine, "submodule", "foreach", "--quiet", "--recursive", "git status --porcelain --untracked-files=all"):
             raise CompatibilityError("Development engine dependencies must remain clean")
         reviewed = reviewed | REVIEWED_DEVELOPMENT_ENGINE_PATHS
-    unexpected = changed - reviewed
+    unexpected = {path for path in changed - reviewed if not _reviewed_source(engine, path)}
     if unexpected:
         raise CompatibilityError("Unreviewed engine changes relative to the official client baseline: " +
                                  ", ".join(sorted(unexpected)))

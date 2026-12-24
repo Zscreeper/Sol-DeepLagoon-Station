@@ -32,11 +32,13 @@ public sealed partial class DebrisFeaturePlacerSystem
             throw new InvalidOperationException("Space chunk already has a live occupant at the saved point.");
         var owned = EnsureComp<OwnedDebrisComponent>(uid); owned.OwningController = controller; owned.LastKey = point;
         placer.OwnedDebris[point] = uid; placer.DoSpawns = false;
+        ForgetVacancy(map, cell, point);
     }
 
     internal void ResumePersistenceWorldgen(EntityUid chunk)
     {
         if (!TryComp<DebrisFeaturePlacerControllerComponent>(chunk, out var placer) || !TryComp<WorldChunkComponent>(chunk, out var world)) return;
-        var ev = new WorldChunkLoadedEvent(chunk, world.Coordinates); OnChunkLoaded(chunk, placer, ref ev);
+        // Finishing a snapshot is a continuation of an existing approach.
+        var ev = new WorldChunkLoadedEvent(chunk, world.Coordinates); PopulateChunk(chunk, placer, ref ev);
     }
 }

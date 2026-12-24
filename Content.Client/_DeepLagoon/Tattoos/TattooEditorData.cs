@@ -91,6 +91,7 @@ public sealed class TattooEditorData
                         _bodyPreviews[previewKey] = preview;
                     }
                     frames.Add(new TguiData().Number("direction", direction).String("image", png).String("previewImage", preview)
+                        .Number("pixelWidth", ((SpriteComponent.Layer)sprite[index]).ActualState!.Size.X).Number("pixelHeight", ((SpriteComponent.Layer)sprite[index]).ActualState!.Size.Y)
                         .Object("placement", Placement((SpriteComponent.Layer)sprite[index], direction)));
                 }
             }

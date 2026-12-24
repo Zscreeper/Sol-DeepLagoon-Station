@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Converted to RSI; frames reordered and states renamed. icon: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_skyrat/master_files/icons/obj/clothing/under/misc.dmi (state 'gear_harness'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/ | equipped-OUTERCLOTHING: SPLURT-Station/S.P.L.U.R.T-tg contributors, https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/blob/f0c886a9f16bcf5aed838fbac7c28c03d5731c8d/modular_zzplurt/icons/mob/clothing/suit/misc.dmi (state 'bellyriding_harness'), CC-BY-SA-3.0 https://creativecommons.org/licenses/by-sa/3.0/",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "equipped-OUTERCLOTHING",
+      "directions": 4
+    }
+  ]
+}

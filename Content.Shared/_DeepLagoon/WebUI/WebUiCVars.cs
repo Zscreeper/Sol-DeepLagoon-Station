@@ -7,6 +7,9 @@ public sealed class WebUiCVars
 {
     // 0 is deliberately distinct from Classic: only an explicit choice dismisses onboarding.
     public static readonly CVarDef<int> InterfaceStyle = CVarDef.Create("ui.interface_style", 0, CVar.CLIENTONLY | CVar.ARCHIVE);
+    // 0 asks on first open, 1 selects Graphite, 2 selects the original TGUI editor.
+    public static readonly CVarDef<int> CharacterEditorStyle = CVarDef.Create("ui.character_editor_style", 0, CVar.CLIENTONLY | CVar.ARCHIVE);
+
     // Explicit choices by interface name; missing entries inherit the global default.
     public static readonly CVarDef<string> WindowStyles = CVarDef.Create("ui.window_styles", "", CVar.CLIENTONLY | CVar.ARCHIVE);
     public static readonly CVarDef<bool> MarketCards = CVarDef.Create("ui.market_cards", true, CVar.CLIENTONLY | CVar.ARCHIVE);

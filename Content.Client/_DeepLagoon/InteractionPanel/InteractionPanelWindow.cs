@@ -39,6 +39,7 @@ public sealed class InteractionPanelWindow : BaseWindow
     private int _libraryRevision;
     private bool _librarySaved;
     private string _status = Loc.GetString("dl-interaction-panel-ready");
+    private string _settingsStatus = "";
     private string _libraryStatus = "";
     public NetEntity Target => _data.Target;
     public float Interval { get; private set; }
@@ -49,6 +50,11 @@ public sealed class InteractionPanelWindow : BaseWindow
     public event Action<InteractionPanelCustomAction>? SaveRequested;
     public event Action<string>? DeleteRequested;
     public event Action<string, int>? BodyVisibilityRequested;
+    public event Action<string, string, int>? SettingRequested;
+    private bool _chemicalSizeChanges = true;
+    private bool _accountChemicalChanges = true;
+    private bool _settingsSaving;
+    private InteractionPanelConsent[] _consents = [InteractionPanelConsent.Ask, InteractionPanelConsent.Ask, InteractionPanelConsent.Ask];
     public event Action<string, string, bool, bool>? ClimaxRequested;
     public event Action<string, string, string>? GearRequested;
     private LustWishGearStateEvent? _gear;
@@ -87,6 +93,13 @@ public sealed class InteractionPanelWindow : BaseWindow
         return true;
     }
 
+    public void SetIdentity(InteractionPanelIdentityEvent state)
+    {
+        if (state.Target != Target || _data.Name == state.Name) return;
+        _data.Name = state.Name;
+        Publish();
+    }
+
     public void SetAvailability(InteractionPanelAvailabilityEvent state)
     {
         if (state.Target != Target) return;
@@ -100,6 +113,9 @@ public sealed class InteractionPanelWindow : BaseWindow
     public void SetBodyState(InteractionPanelBodyStateEvent state)
     {
         _bodyFeatures = state.Features;
+        _chemicalSizeChanges = state.ChemicalChanges;
+        _settingsSaving = state.Saving;
+        _consents = [state.ERP, state.NonCon, state.Vore];
         Publish();
     }
 
@@ -110,7 +126,7 @@ public sealed class InteractionPanelWindow : BaseWindow
         _favorites = favorites.ToHashSet();
         Interval = InteractionPanelActions.ClampInterval(interval);
         var prototypes = IoCManager.Resolve<IPrototypeManager>();
-        _definitions = _standard = InteractionPanelActionCatalog.Load(prototypes);
+        _definitions = _standard = InteractionPanelActionCatalog.WithAccessories(prototypes).ToArray();
         _sounds = prototypes.EnumeratePrototypes<InteractionPanelSoundPrototype>()
             .OrderBy(s => Loc.GetString(s.Category)).ThenBy(s => Loc.GetString(s.Name))
             .Select(s => new TguiData().String("id", s.ID).String("name", Loc.GetString(s.Name))
@@ -148,6 +164,8 @@ public sealed class InteractionPanelWindow : BaseWindow
         _repeating.Clear();
         _repeating.UnionWith(status.Repeating);
         _status = Loc.GetString(status.Message);
+        _settingsStatus = status.Message is "dl-interaction-panel-library-error" or "dl-interaction-panel-library-busy"
+            or "dl-interaction-panel-settings-no-profile" ? _status : "";
         if (_repeating.Count > 0)
             _status += " — " + string.Join(", ", _repeating.Select(id => _definitions.FirstOrDefault(a => a.Id == id) is { } action ? ActionName(action) : id));
         Publish();
@@ -180,15 +198,28 @@ public sealed class InteractionPanelWindow : BaseWindow
             .Number("arousalMultiplier", InteractionPanelArousalRules.ClampMultiplier(_cfg.GetCVar(InteractionPanelCVars.ArousalMultiplier)))
             .Bool("arousalOnly", arousalOnly)
             .Bool("gearOnly", gearOnly)
-            .String("heldName", _gear?.HeldName ?? "").String("heldSlot", _gear?.HeldSlot ?? "")
+            .Bool("studioHeld", _gear?.StudioHeld == true).String("heldName", _gear?.HeldName ?? "").String("heldSlot", _gear?.HeldSlot ?? "")
             .Array("gear", (_gear?.Entries ?? []).Select(g => new TguiData().String("slot", g.Slot).String("slotName", Loc.GetString("dl-lustwish-slot-" + g.Slot)).String("name", g.Name)
                 .Bool("locked", g.Locked).Bool("active", g.Active).Bool("electronic", g.Electronic).Bool("shock", g.Shock).Bool("hypnosis", g.Hypnosis)
-                .Number("intensity", g.Intensity).Bool("colorable", g.Colorable).Bool("leashed", g.Leashed)))
+                .Number("intensity", g.Intensity).Bool("colorable", g.Colorable).Bool("leashed", g.Leashed).Bool("canUsePortal", g.CanUsePortal)))
             .Array("gearColors", LustWishEquipment.Colors.Select(c => new TguiData().String("id", c).String("name", c)))
+            .Bool("chemicalSizeChanges", _chemicalSizeChanges && _cfg.GetCVar(BodyCustomizationCVars.ChemicalChanges))
+            .Bool("settingsSaving", _settingsSaving)
+            .Array("consents", _consents.Select((consent, index) => new TguiData().String("id", index.ToString())
+                .String("name", index switch { 0 => "ERP", 1 => "NonCon", _ => "Vore" }).Number("value", (int) consent)))
+            .Array("bodySizes", _bodyFeatures.Where(f => BodyCustomizationCatalog.CanResize(f.Part)).Select(f =>
+            {
+                var sizes = BodyCustomizationCatalog.Sizes(f.Part, f.Shape);
+                var (minimum, maximum) = BodyCustomizationCatalog.SizeBounds(f);
+                return new TguiData().String("part", f.Part).String("name", BodyCustomizationCatalog.Names[f.Part])
+                    .Bool("enabled", f.Enabled).Number("minimum", minimum).Number("maximum", maximum)
+                    .Number("current", Array.IndexOf(sizes, f.Size) + 1).Number("count", sizes.Length)
+                    .Array("sizes", sizes.Select((size, index) => new TguiData().Number("id", index + 1).String("name", size)));
+            }))
             .Array("bodyFeatures", _bodyFeatures.Where(f => f.Enabled && f.Part != "womb").Select(f =>
                 new TguiData().String("part", f.Part).String("name", BodyCustomizationCatalog.Names[f.Part]).Number("visibility", f.Visibility)))
             .Bool("humanoid", _data.Humanoid).Bool("debug", _data.DebugPreferences)
-            .Number("interval", Interval).String("status", _status).Object("labels", _labels)
+            .Number("interval", Interval).String("status", _status).String("settingsStatus", _settingsStatus).Object("labels", _labels)
             .Bool("libraryLoaded", _libraryLoaded).Bool("waiting", _waiting).String("libraryStatus", _libraryStatus)
             .Number("libraryRevision", _libraryRevision).Bool("librarySaved", _librarySaved)
             .Object("targetDoll", new TguiData().String("base", _dollTexture).Object("parts", _dollParts))
@@ -197,7 +228,8 @@ public sealed class InteractionPanelWindow : BaseWindow
             .Array("categories", Enum.GetValues<InteractionPanelCategory>().Select(category => new TguiData()
                 .Number("id", (int) category).String("name", Loc.GetString("dl-interaction-panel-category-" + category.ToString().ToLowerInvariant()))))
             .Array("sounds", _sounds)
-            .Array("actions", _definitions.Where(a => _available.Contains(a.Id) && a.Supports(_data.Self, _data.Humanoid) && a.SupportsSexTraits(_data.UserSexTraits, _data.TargetSexTraits))
+            // Only the server knows both participants' current anatomy.
+            .Array("actions", _definitions.Where(a => _available.Contains(a.Id) && a.Supports(_data.Self, _data.Humanoid))
                 .Select(a => new TguiData().String("id", a.Id).String("name", ActionName(a)).String("body", a.Body)
                     .Number("category", (int) a.Category).Bool("available", _available.Contains(a.Id))
                     .Bool("favorite", _favorites.Contains(a.Id)).Bool("repeating", _repeating.Contains(a.Id))))
@@ -214,6 +246,16 @@ public sealed class InteractionPanelWindow : BaseWindow
         if (action == "stop") { RepeatRequested?.Invoke("", false, Interval); return; }
         if (!TguiActionData.TryParse(payload, out var parsed) || parsed == null) return;
         var id = parsed.String("id") ?? "";
+        if (action == "setting" && parsed.TryInt("value", out var settingValue))
+        {
+            if (parsed.String("operation") == "chemical" && settingValue == 1)
+            {
+                _cfg.SetCVar(BodyCustomizationCVars.ChemicalChanges, true);
+                _cfg.SaveToFile();
+            }
+            SettingRequested?.Invoke(parsed.String("operation") ?? "", id, settingValue);
+            return;
+        }
         if (action == "arousal-preference" && parsed.TryFloat("value", out var preference) && float.IsFinite(preference))
         {
             switch (id)
@@ -315,6 +357,12 @@ public sealed class InteractionPanelWindow : BaseWindow
     {
         base.FrameUpdate(args);
         if (Parent == null) return;
+        var accountChemicalChanges = _cfg.GetCVar(BodyCustomizationCVars.ChemicalChanges);
+        if (_accountChemicalChanges != accountChemicalChanges)
+        {
+            _accountChemicalChanges = accountChemicalChanges;
+            Publish();
+        }
         if (UpdateArousal()) Publish(arousalOnly: true);
         MinSize = Vector2.Min(new Vector2(360, 420), Parent.Size);
         if (Size.X > Parent.Size.X || Size.Y > Parent.Size.Y) SetSize = Vector2.Min(Size, Parent.Size);
@@ -342,10 +390,12 @@ public sealed class InteractionPanelWindow : BaseWindow
         "validation-template-long", "validation-tokens", "validation-hidden", "validation-targets", "validation-actors", "validation-color",
         "compact-target", "compact-expand", "compact-collapse", "compact-available", "compact-found", "compact-close", "compact-preview",
         "tab-body", "body-own", "body-empty", "body-hidden", "body-under", "body-over",
+        "tab-settings", "settings-body", "settings-visibility", "settings-consent", "settings-sizes", "settings-chemicals",
+        "size-minimum", "size-maximum", "size-current", "size-help", "size-absent",
         "arousal-settings", "automatic-moans", "moan-chance", "moan-help", "arousal-multiplier", "arousal-multiplier-help",
         "custom-chance", "neutral-arousal", "recovery", "climax-part", "climax-destination", "climax", "climax-container", "pregnancy-clear",
         "climax-surface", "climax-mouth", "climax-vagina", "climax-anus", "climax-breasts", "climax-belly", "climax-penis", "climax-nipples", "climax-urethra",
-        "tab-gear", "gear-help", "gear-empty", "gear-held", "gear-attach", "gear-remove", "gear-escape", "gear-release-all",
+        "tab-gear", "gear-studio", "gear-portal", "gear-stop", "gear-help", "gear-empty", "gear-held", "gear-attach", "gear-remove", "gear-escape", "gear-release-all",
         "gear-lock", "gear-unlock", "gear-pair", "gear-toggle", "gear-mode", "gear-pulse", "gear-leash", "gear-unleash", "gear-color",
         "compact-delete-confirm", "compact-cancel", "compact-locked", "compact-all", "compact-help", "compact-seconds", "sounds-all", "compact-available-only", "compact-body-hint", "body-all",
     ];

@@ -9,4 +9,5 @@ public sealed partial class DeepLagoonTraumaRepairStepComponent : Component
 {
     [DataField(required: true)] public ProtoId<TraumaTypePrototype> TraumaType;
     [DataField] public bool Mechanical;
+    [DataField] public bool WholeBody;
 }

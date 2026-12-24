@@ -5,10 +5,15 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Server._DeepLagoon.PaymentTerminal;
 
+public enum ReservedTerminalMode : byte { None, Staff, Manager }
+
 [RegisterComponent]
 public sealed partial class PaymentTerminalComponent : Component
 {
     [DataField] public SectorBankAccount Account = SectorBankAccount.Invalid;
+    [DataField] public ReservedTerminalMode Hotel;
+    public bool Personal => Account == SectorBankAccount.Invalid && Hotel == ReservedTerminalMode.None;
+    public readonly Dictionary<EntityUid, Guid> WithdrawalTokens = new();
     [DataField] public ProtoId<RadioChannelPrototype>? RadioChannel;
     [DataField] public Guid Owner;
     [DataField] public int OwnerSlot, OwnerProfile;

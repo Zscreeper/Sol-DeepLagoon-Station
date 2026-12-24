@@ -27,7 +27,7 @@ dl-exchange-history-empty = Collecting history · at least two points needed
 dl-exchange-processing = Processing trade…
 dl-exchange-updated = Updated
 dl-exchange-deposited = Coins deposited into your crypto wallet.
-dl-exchange-error-quantity = Enter 0.001 to 1000 coins, with up to three decimal places.
+dl-exchange-error-quantity = Enter 0.1 to 100,000 coins in increments of 0.1.
 dl-exchange-error-disabled = The exchange is temporarily closed.
 dl-exchange-error-unavailable = Confirmation unavailable. Refresh before another trade.
 dl-exchange-error-invalid_order = Check the asset and quantity.
@@ -121,3 +121,10 @@ dl-exchange-new-password = New password (6–128 characters)
 dl-exchange-password_changed = Password changed. Sign in with the new password.
 
 dl-exchange-available = Available
+
+
+dl-crypto-farm-repair-exit = Exit
+dl-crypto-farm-repair-status = Status
+dl-crypto-farm-repair-step = Step
+dl-crypto-farm-repair-active = Active
+dl-crypto-farm-repair-failure = Fault

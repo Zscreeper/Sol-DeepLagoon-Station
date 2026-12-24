@@ -1,0 +1,84 @@
+- type: entity
+  id: DLLagoonNetworkBeacon
+  parent: BaseStructure
+  name: LagoonNet radio beacon
+  description: Provides LagoonNet coverage within 1 km. Anchor it over a high-voltage cable that can supply 30 kW.
+  components:
+  - type: LagoonNetworkBeacon
+  - type: Anchorable
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _DeepLagoon/Objects/Devices/lagoon_network_beacon.rsi
+    layers:
+    - state: relay_off
+      map: [beacon]
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        beacon:
+          True: { state: relay }
+          False: { state: relay_off }
+  - type: NodeContainer
+    examinable: true
+    nodes:
+      input:
+        !type:CableDeviceNode
+        nodeGroupID: HVPower
+  - type: PowerConsumer
+    node: input
+    voltage: High
+    drawRate: 30000
+  - type: Damageable
+    damageContainer: Inorganic
+    damageModifierSet: Metallic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 150
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [Destruction]
+
+- type: entity
+  id: DLLagoonNetworkBeaconFlatpack
+  parent: BaseFlatpack
+  name: LagoonNet radio beacon flatpack
+  description: Contains one LagoonNet radio beacon. Unpack it and mount it over a high-voltage cable rated for a 30 kW load.
+  components:
+  - type: Flatpack
+    entity: DLLagoonNetworkBeacon
+
+- type: entity
+  id: DLLagoonNetworkRelay
+  parent: [DLLagoonNetworkBeacon, BaseStructureDisableAnchoring]
+  name: LagoonNet sector relay
+  description: A fixed relay that provides LagoonNet coverage within 10 km while receiving 3 kW from its high-voltage line.
+  components:
+  - type: LagoonNetworkBeacon
+    longRange: true
+  - type: Sprite
+    sprite: Structures/Machines/telecomms.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+    - state: unlit
+      shader: unshaded
+      map: [beacon]
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        beacon:
+          True: { visible: true }
+          False: { visible: false }
+  - type: PowerConsumer
+    node: input
+    voltage: High
+    drawRate: 3000
+  - type: PowerMonitoringDevice
+    group: Consumer
+    loadNode: input
+    sprite: Structures/Machines/telecomms.rsi
+    state: icon

@@ -7,7 +7,12 @@ public sealed class VoyagePrototypeUiSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     public VoyagePrototypeWindow? Window { get; private set; }
     private TimeSpan _next;
-    public override void Initialize() { SubscribeNetworkEvent<VoyageSnapshot>(OnSnapshot); SubscribeNetworkEvent<RoundRestartCleanupEvent>(_ => { Window?.Close(); Window?.Dispose(); Window = null; }); }
+    public override void Initialize()
+    {
+        SubscribeNetworkEvent<VoyageSnapshot>(OnSnapshot);
+        SubscribeNetworkEvent<VoyageContactResponse>((response, _) => { if (Window?.Console == response.Console) Window.ApplyContactResponse(response); });
+        SubscribeNetworkEvent<RoundRestartCleanupEvent>(_ => { Window?.Close(); Window?.Dispose(); Window = null; });
+    }
     public void Open(EntityUid? console = null)
     {
         var net = console == null ? (NetEntity?)null : GetNetEntity(console.Value);

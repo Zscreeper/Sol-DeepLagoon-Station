@@ -333,7 +333,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     public void HandlePlayerSpawning(PlayerSpawningEvent ev)
     {
-        if (ev.SpawnResult != null)
+        if (ev.SpawnResult != null || ev.RequireJobCryosleep)
             return;
 
         // We use arrivals as the default spawn so don't check for job prio.

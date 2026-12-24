@@ -37,6 +37,12 @@ public sealed partial class GridEnvironmentSystem : EntitySystem
     public void RefreshGrid(EntityUid uid, GridEnvironmentComponent environment)
     {
         if (TerminatingOrDeleted(uid) || !HasComp<MapGridComponent>(uid)) return;
+        RefreshGridState(uid, environment);
+        RefreshPower();
+    }
+
+    private void RefreshGridState(EntityUid uid, GridEnvironmentComponent environment)
+    {
         if (environment.SafeAtmosphere) _atmos.SetSafeGridAtmosphere(uid);
         var gravity = EnsureComp<GravityComponent>(uid);
         var previous = gravity.Enabled;
@@ -63,7 +69,6 @@ public sealed partial class GridEnvironmentSystem : EntitySystem
             RaiseLocalEvent(uid, ref changed, true);
         }
         Dirty(uid, gravity);
-        RefreshPower();
     }
 
     public void RefreshPower()
@@ -71,16 +76,18 @@ public sealed partial class GridEnvironmentSystem : EntitySystem
         var receivers = AllEntityQuery<ApcPowerReceiverComponent, TransformComponent>();
         while (receivers.MoveNext(out var uid, out var receiver, out var transform))
         {
-            if (TerminatingOrDeleted(uid) || transform.GridUid is { } grid && TerminatingOrDeleted(grid)) continue;
             var bypass = TryComp<GridEnvironmentComponent>(transform.GridUid, out var environment) && environment.AlwaysPowered;
+            TryComp<GridPowerOverrideComponent>(uid, out var original);
+            if (!bypass && original == null) continue;
+            if (TerminatingOrDeleted(uid) || transform.GridUid is { } grid && TerminatingOrDeleted(grid)) continue;
             if (bypass)
             {
-                if (!HasComp<GridPowerOverrideComponent>(uid))
+                if (original == null)
                     AddComp(uid, new GridPowerOverrideComponent { OriginalNeedsPower = receiver.NeedsPower, OriginalPowerDisabled = receiver.PowerDisabled });
                 _power.SetNeedsPower(uid, false, receiver);
                 _power.SetPowerDisabled(uid, false, receiver);
             }
-            else if (TryComp<GridPowerOverrideComponent>(uid, out var original))
+            else if (original != null)
             {
                 _power.SetNeedsPower(uid, original.OriginalNeedsPower, receiver);
                 _power.SetPowerDisabled(uid, original.OriginalPowerDisabled, receiver);
@@ -90,16 +97,18 @@ public sealed partial class GridEnvironmentSystem : EntitySystem
         var consumers = AllEntityQuery<PowerConsumerComponent, TransformComponent>();
         while (consumers.MoveNext(out var uid, out var consumer, out var transform))
         {
-            if (TerminatingOrDeleted(uid) || transform.GridUid is { } grid && TerminatingOrDeleted(grid)) continue;
             var bypass = TryComp<GridEnvironmentComponent>(transform.GridUid, out var environment) && environment.AlwaysPowered;
+            TryComp<GridConsumerOverrideComponent>(uid, out var original);
+            if (!bypass && original == null) continue;
+            if (TerminatingOrDeleted(uid) || transform.GridUid is { } grid && TerminatingOrDeleted(grid)) continue;
             if (bypass)
             {
-                if (!HasComp<GridConsumerOverrideComponent>(uid))
+                if (original == null)
                     AddComp(uid, new GridConsumerOverrideComponent { OriginalBypass = consumer.PowerBypass, OriginalNetworkEnabled = consumer.NetworkLoad.Enabled });
                 consumer.PowerBypass = true;
                 consumer.NetworkLoad.Enabled = false;
             }
-            else if (TryComp<GridConsumerOverrideComponent>(uid, out var original))
+            else if (original != null)
             {
                 consumer.PowerBypass = original.OriginalBypass;
                 consumer.NetworkLoad.Enabled = original.OriginalNetworkEnabled;
@@ -118,8 +127,10 @@ public sealed partial class GridEnvironmentSystem : EntitySystem
         while (grids.MoveNext(out var uid, out var environment, out _))
         {
             if (TerminatingOrDeleted(uid)) continue;
-            if (environment.ForceGravity && (!TryComp<GravityComponent>(uid, out var gravity) || !gravity.Enabled || !gravity.Inherent)) RefreshGrid(uid, environment);
-            if (environment.SafeAtmosphere) _atmos.SetSafeGridAtmosphere(uid);
+            if (environment.ForceGravity && (!TryComp<GravityComponent>(uid, out var gravity) || !gravity.Enabled || !gravity.Inherent))
+                RefreshGridState(uid, environment);
+            else if (environment.SafeAtmosphere)
+                _atmos.SetSafeGridAtmosphere(uid);
         }
         RefreshPower();
     }

@@ -43,8 +43,7 @@
   - type: Sprite
     layers:
     - state: off
-    - state: oldcomp
-      color: "#3B8EEA"
+    - state: oldcomptsf
       map: [computerLayerScreen]
   - type: CryptoConverter
     asset: contrib
@@ -64,8 +63,7 @@
   - type: Sprite
     layers:
     - state: off
-    - state: oldcomp
-      color: "#F4D35E"
+    - state: oldcompmmc
       map: [computerLayerScreen]
   - type: CryptoConverter
     asset: ideas

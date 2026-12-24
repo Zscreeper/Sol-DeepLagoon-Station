@@ -21,10 +21,12 @@ public sealed partial class DamageOverlayUiController : UIController
 
     [UISystemDependency] private readonly MobThresholdSystem _mobThresholdSystem = default!;
     private Overlays.DamageOverlay _overlay = default!;
+    private Overlays.SkullTraumaOverlay _skullOverlay = default!;
 
     public override void Initialize()
     {
         _overlay = new Overlays.DamageOverlay();
+        _skullOverlay = new Overlays.SkullTraumaOverlay();
         SubscribeLocalEvent<LocalPlayerAttachedEvent>(OnPlayerAttach);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnPlayerDetached);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
@@ -39,11 +41,13 @@ public sealed partial class DamageOverlayUiController : UIController
         if (mobState.CurrentState != MobState.Dead)
             UpdateOverlays(args.Entity, mobState);
         _overlayManager.AddOverlay(_overlay);
+        _overlayManager.AddOverlay(_skullOverlay);
     }
 
     private void OnPlayerDetached(LocalPlayerDetachedEvent args)
     {
         _overlayManager.RemoveOverlay(_overlay);
+        _overlayManager.RemoveOverlay(_skullOverlay);
         ClearOverlay();
     }
 

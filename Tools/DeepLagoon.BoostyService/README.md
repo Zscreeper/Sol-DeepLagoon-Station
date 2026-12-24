@@ -14,10 +14,18 @@ checked with an owner session; synthetic tests alone do not prove that access.
 Positive `subscribe` and `recurrent` accounting events grant one gift per paid
 period: Искра 0, Импульс 100, Сияние 250, Сверхновая 1000 LC. Multi-month purchases
 record their calendar-month duration and receive one gift per payment event.
+A prepaid term counts toward the next renewal in full. An upgrade within it
+uses only those paid calendar months that have already started.
 The API, not this process, owns balances, gifts and the atomic payment journal.
 Paid `up_subscription` events with the verified `level_period_up` schema grant
 the difference between the new and previous tier gifts (Импульс → Сверхновая:
 900 LC). The new paid period also preserves access independently of Discord.
+The percentage follows consecutive confirmed Boosty months. The first month
+uses the base gift, the second adds 10%, the third 20%, and later months 40%.
+An upgrade uses the current percentage on the difference and does not add a
+month. After a gap the next paid month starts at the base rate. Historical
+credits and purchases with LC do not contribute. The worker validates the
+account service's `boosty_month` and exact award before acknowledging each receipt.
 The next `recurrent` renewal grants the full gift again. Free changes, unknown
 upgrade schemas, Discord roles, trial/restoration events, zero payments, post
 purchases and mere passage of a month never trigger a gift. `isFeePaid` describes who pays
@@ -31,7 +39,7 @@ After activation, use the service's payment record for financial reconciliation;
 independent `/lc_add` grants cannot be automatically matched to a Boosty payment.
 
 Before upgrading this worker, deploy AccountService with
-`paid_subscription_upgrade_api_version: 1`. The worker refuses older versions
+`paid_subscription_upgrade_api_version: 1` and `paid_subscription_streak_api_version: 1`. The worker refuses older versions
 that would silently ignore `previous_tier` and award the full gift for an upgrade.
 Existing journal rows and queued request bodies are preserved. Reconcile any
 manual upgrade compensation with its exact source event in the worker journal

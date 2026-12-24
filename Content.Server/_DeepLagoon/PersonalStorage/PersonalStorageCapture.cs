@@ -24,6 +24,7 @@ namespace Content.Server._DeepLagoon.PersonalStorage;
 /// </summary>
 public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyCollection dependencies)
 {
+    internal Reconstruction.ItemManifest? TraceManifest { get; set; }
     public static bool Forbidden(IEntityManager entities, EntityUid uid)
         => entities.Deleted(uid) || entities.IsQueuedForDeletion(uid) ||
            entities.HasComponent<ActorComponent>(uid) || entities.HasComponent<MobStateComponent>(uid) ||
@@ -31,6 +32,7 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
            entities.HasComponent<Content.Server.Salvage.ExpeditionSalvageComponent>(uid) ||
            entities.HasComponent<MapComponent>(uid) || entities.HasComponent<MapGridComponent>(uid) ||
            entities.HasComponent<PersonalStorageTerminalComponent>(uid) ||
+           entities.HasComponent<Content.Server._DeepLagoon.Loadouts.CrimsonSunComponent>(uid) ||
            entities.TryGetComponent<MechComponent>(uid, out var mech) && mech.PilotSlot.ContainedEntity != null;
 
     /// <summary>One edge per step, including wide containers. Audio entities are runtime effects.</summary>
@@ -69,7 +71,7 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
             var transform = entities.GetComponent<TransformComponent>(uid);
             var childIds = new List<EntityUid>(transform.ChildCount);
             var children = transform.ChildEnumerator;
-            while (children.MoveNext(out var child)) childIds.Add(child);
+            while (children.MoveNext(out var child)) { childIds.Add(child); yield return true; }
             foreach (var child in childIds)
             {
                 pending.Enqueue(child);
@@ -91,7 +93,8 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
         // Reserve references before writing dictionaries keyed by another item in the same graph.
         foreach (var uid in graph)
         {
-            serializer.GetYamlUid(uid);
+            var yaml = serializer.GetYamlUid(uid);
+            TraceManifest?.Add(yaml, uid);
             yield return true;
         }
         foreach (var uid in graph)
@@ -114,6 +117,23 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
         var prototype = rootMeta.EntityPrototype?.ID ?? throw new InvalidOperationException("storage_invalid_item");
         var name = rootMeta.EntityName;
         var quantity = entities.TryGetComponent<StackComponent>(root, out var stack) ? stack.Count : 1;
+        // Only inventory contents belong in the preview: skip machine parts, actions and effects.
+        // Bound this metadata independently of the complete snapshot used to restore the object.
+        var contents = new List<PersonalStoredContent>();
+        var containers = entities.System<Robust.Shared.Containers.SharedContainerSystem>();
+        foreach (var uid in graph)
+        {
+            if (uid != root && contents.Count < 100 &&
+                entities.HasComponent<Content.Shared.Item.ItemComponent>(uid) &&
+                containers.TryGetContainingContainer(uid, out var container) &&
+                container.ID is not ("machine_parts" or "machine_board"))
+            {
+                var meta = entities.GetComponent<MetaDataComponent>(uid);
+                contents.Add(new(meta.EntityPrototype?.ID ?? "", meta.EntityName,
+                    entities.TryGetComponent<StackComponent>(uid, out var childStack) ? childStack.Count : 1));
+            }
+            yield return true;
+        }
         var emit = System.Threading.Tasks.Task.Run(() =>
         {
             using var writer = new StringWriter();
@@ -121,7 +141,7 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
             var data = writer.ToString();
             if (data.Length > PersonalStorageOperations.MaximumSnapshotBytes) throw new InvalidOperationException("storage_snapshot_too_large");
             return new PersonalStorageSnapshot(new(request, prototype, name, quantity, graph.Count,
-                PersonalStorageOperations.Hash(data)), data);
+                PersonalStorageOperations.Hash(data), Contents: contents.ToArray()), data);
         });
         _ = emit.ContinueWith(t => { _ = t.Exception; }, System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
         while (!emit.IsCompleted) yield return true;
@@ -130,10 +150,36 @@ public sealed class PersonalStorageCapture(IEntityManager entities, IDependencyC
 }
 
 [RegisterComponent]
-public sealed partial class PersonalStorageTerminalComponent : Component;
+public sealed partial class PersonalStorageTerminalComponent : Component
+{
+    [DataField] public Guid StorageOwner;
+    [DataField] public Guid Link;
+    [DataField] public bool MagnetEnabled;
+    public TimeSpan NextMagnet;
+    public EntityUid? ScanGrid;
+    public TransformChildrenEnumerator? Scan;
+    public readonly Dictionary<EntityUid, TimeSpan> MagnetRejected = new();
+}
 
 [RegisterComponent]
-public sealed partial class PersonalStorageTransporterComponent : Component;
+public sealed partial class PersonalStorageTransporterComponent : Component
+{
+    [DataField] public Guid StorageOwner;
+    [DataField] public Guid Link;
+}
+
+[RegisterComponent]
+public sealed partial class PersonalStorageUpgradeComponent : Component
+{
+    [DataField] public Guid Link;
+}
+
+[RegisterComponent]
+public sealed partial class PersonalStorageUpgradeBundleComponent : Component;
+
+/// <summary>Explicit opt-in on wall cupboards and wall freezers, inherited by their variants.</summary>
+[RegisterComponent]
+public sealed partial class PersonalStorageUpgradeableComponent : Component;
 
 /// <summary>Operation-local interaction fence; never serialized into the stored item.</summary>
 [RegisterComponent, UnsavedComponent]

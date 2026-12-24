@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared.Clothing.Components;
 using Robust.Client.Utility;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -13,15 +14,21 @@ namespace Content.Client._DeepLagoon.BodyCustomization;
 /// </summary>
 public static class ClothingBodyFitMap
 {
+    // In a side view, the suspenders start immediately below the two-row belt.
+    public const int StockingStrapStart = 20;
+    public const int FirstShinRow = 25;
+
     public readonly record struct Anatomy(Image<Rgba32> Shape, Image<Rgba32> Anchor, bool StretchVertically = true,
-        bool PartialCoverage = false);
+        bool PartialCoverage = false, string? Kind = null);
 
     public readonly record struct Contour(Image<Rgba32> Shape, bool BelowWaist = false);
 
     public static Image<Rgba32>? Build(Image<Rgba32> body,
         IReadOnlyList<Anatomy> anatomy,
         Image<Rgba32> garment, Image<Rgba32>? displacement, int padding, bool force = false,
-        Image<Rgba32>? hands = null, IReadOnlyList<Contour>? contours = null, bool preserveRows = false)
+        Image<Rgba32>? hands = null, IReadOnlyList<Contour>? contours = null, bool preserveRows = false,
+        int narrowFrom = int.MaxValue, bool sleeveless = false,
+        ClothingBodyFit frontCut = ClothingBodyFit.Auto, ClothingBodyFit lowerCut = ClothingBodyFit.Auto)
     {
         var width = body.Width;
         var height = body.Height;
@@ -41,6 +48,25 @@ public static class ClothingBodyFitMap
             coverage[y * width + x] = (byte) (garmentPixels[sy * width + sx].A * d.A / 255);
         }
 
+        if (lowerCut is ClothingBodyFit.Stockings or ClothingBodyFit.Tights or ClothingBodyFit.Briefs && width == 32 && height == 32)
+            return FitLowerBody(body, anatomy, coverage, source, padding, lowerCut, narrowFrom);
+
+        if (frontCut != ClothingBodyFit.Auto && width == 32 && height == 32)
+        {
+            var last = Array.FindLastIndex(coverage, alpha => alpha >= 128);
+            var hem = last / width;
+            // A performer suit ends in a hanging strip. A two-piece has an independent
+            // waistband. Neither hem determines the height of the cups.
+            var seam = frontCut switch
+            {
+                ClothingBodyFit.Performer => hem - 10,
+                ClothingBodyFit.TwoPiece => 16,
+                _ => hem - 6,
+            };
+            if (seam >= 2 && hem >= seam + 3)
+                return FitSwimsuitFront(anatomy, coverage, source, padding, hem, seam);
+        }
+
         var original = Bounds(body);
         var bodyPixels = body.GetPixelSpan();
         var handPixels = hands != null ? hands.GetPixelSpan() : default;
@@ -50,7 +76,7 @@ public static class ClothingBodyFitMap
         var contour = new Vector3[width * height];
         var hasContour = false;
         var patches = new List<(Vector2[] Rows, int Top, int Bottom, int AnchorTop, int AnchorBottom)>();
-        foreach (var (shape, anchor, stretchVertically, partialCoverage) in anatomy)
+        foreach (var (shape, anchor, stretchVertically, partialCoverage, _) in anatomy)
         {
             var anchorPixels = anchor.GetPixelSpan();
             var shapePixels = shape.GetPixelSpan();
@@ -161,6 +187,16 @@ public static class ClothingBodyFitMap
             var sy = SourceY(py);
             var px = x - padding + .5f;
             var ty = Math.Clamp(y - padding, 0, height - 1);
+            // Ties and narrow centre panels are already drawn at their intended width.
+            // Sample the original species displacement, including its transparent pixels.
+            var nativeX = x - padding;
+            if (ty >= narrowFrom)
+            {
+                if (nativeX >= 0 && nativeX < width && y >= padding && y < height + padding)
+                    resultPixels[y * result.Width + x] = source[ty * width + nativeX];
+                continue;
+            }
+
             var preserveRow = x >= padding && x < width + padding && y >= padding && y < height + padding &&
                               rowPreserving[ty * width + x - padding];
             foreach (var patch in patches)
@@ -249,6 +285,17 @@ public static class ClothingBodyFitMap
                         { column = b; break; }
                     }
                 }
+                // Keep the authored edges and cut-outs on the back of a sleeveless bodice. Warp
+                // the pattern and lighting inside the fabric without painting over arms.
+                if (sleeveless)
+                {
+                    if (dx < 0 || dx >= width || y < padding || y >= height + padding) continue;
+                    if (coverage[ty * width + dx] != coverage[row * width + column])
+                    {
+                        row = ty;
+                        column = dx;
+                    }
+                }
                 var sample = source[row * width + column];
                 if (hasContour && dx >= 0 && dx < width && y >= padding && y < height + padding &&
                     coverage[row * width + column] >= 128 && (hands == null || handPixels[ty * width + dx].A < 128))
@@ -272,6 +319,198 @@ public static class ClothingBodyFitMap
         float SourceY(float y) => !preserveRows && targetBottom > bodyBottom && y > anchorY
             ? anchorY + (y - anchorY) * (bodyBottom + 1 - anchorY) / (targetBottom + 1 - anchorY)
             : y;
+    }
+
+    // In the 32px underwear sprites the belt, suspenders and stockings share one
+    // coordinate system. Expand the belt and briefs, but never widen a one-pixel strap
+    // into a solid panel or pull a stocking down over a foot.
+    private static Image<Rgba32>? FitLowerBody(Image<Rgba32> body, IReadOnlyList<Anatomy> anatomy,
+        byte[] coverage, Rgba32[] source, int padding, ClothingBodyFit cut, int narrowFrom)
+    {
+        const int size = 32;
+        var briefs = cut == ClothingBodyFit.Briefs;
+        var top = Array.FindIndex(coverage, alpha => alpha > 0);
+        if (top < 0) return null;
+        top /= size;
+        var hem = Array.FindLastIndex(coverage, alpha => alpha > 0) / size;
+        var original = Bounds(body);
+        var expanded = (Vector2[]) original.Clone();
+        var skin = new bool[size * size];
+        var lighting = new Vector3[size * size];
+        var bottom = hem;
+        var changed = false;
+        foreach (var part in anatomy)
+        {
+            var rows = Bounds(part.Shape);
+            var last = LastRow(rows);
+            if (last < top || FirstRow(rows) > hem) continue;
+            if (briefs && part.Kind == "butt")
+            {
+                // In profile the tiny rear anchor ends much higher than the crotch.
+                // Keep the side seam above the thigh instead of dragging it to the calf.
+                var anchor = LastRow(Bounds(part.Anchor));
+                if (anchor >= 0)
+                    bottom = Math.Max(bottom, Math.Min(narrowFrom - 1, Math.Min(last, hem + last - anchor)));
+            }
+            var shape = part.Shape.GetPixelSpan();
+            for (var i = 0; i < skin.Length; i++)
+                skin[i] |= shape[i].A >= 128;
+            for (var y = top; y <= last; y++)
+            {
+                if (rows[y].Y < rows[y].X) continue;
+                expanded[y].X = Math.Min(expanded[y].X, rows[y].X);
+                expanded[y].Y = Math.Max(expanded[y].Y, rows[y].Y);
+                changed |= expanded[y] != original[y];
+            }
+            AddContour(part.Shape, lighting, top);
+        }
+        if (!changed && bottom == hem) return null;
+
+        var result = new Image<Rgba32>(size + 2 * padding, size + 2 * padding);
+        var pixels = result.GetPixelSpan();
+        for (var y = top; y <= bottom; y++)
+        {
+            if (y >= narrowFrom)
+            {
+                for (var x = 0; x < size; x++)
+                    pixels[(y + padding) * result.Width + x + padding] = source[y * size + x];
+                continue;
+            }
+            var sy = bottom == hem ? y : top + (int) MathF.Round((float) (y - top) * (hem - top) / (bottom - top));
+            var first = -1;
+            var last = -1;
+            var count = 0;
+            for (var x = 0; x < size; x++)
+            {
+                if (coverage[sy * size + x] == 0) continue;
+                if (first < 0) first = x;
+                last = x;
+                count++;
+            }
+            if (first < 0) continue;
+            var left = first;
+            var right = last;
+            if (original[y].Y >= original[y].X)
+            {
+                // A tapered panel is narrower than its waistband. Keep the taper
+                // instead of extending its last pixel all the way across the hips.
+                var fraction = briefs ? (float) (bottom - y) / Math.Max(1, bottom - top) : 1f;
+                left = Math.Max((int) expanded[y].X, first - (int) MathF.Round((original[y].X - expanded[y].X) * fraction));
+                right = Math.Min((int) expanded[y].Y, last + (int) MathF.Round((expanded[y].Y - original[y].Y) * fraction));
+            }
+            if (!briefs && count <= 2)
+            {
+                // Follow the hip, keeping each suspender one texel wide.
+                for (var sx = first; sx <= last; sx++)
+                {
+                    if (coverage[sy * size + sx] == 0) continue;
+                    var x = sx < size / 2 ? (left + sx) / 2 : (right + sx + 1) / 2;
+                    pixels[(y + padding) * result.Width + x + padding] = source[sy * size + sx];
+                }
+                continue;
+            }
+            for (var x = left; x <= right; x++)
+            {
+                var sx = first + (int) ((x - left + .5f) * (last - first + 1) / (right - left + 1));
+                // The native leg gap starts below row 23. Extend a continuous gusset
+                // only over new skin, never across separate stockings or empty air.
+                if (cut == ClothingBodyFit.Tights && y > 23 && skin[y * size + x] && sx > first && sx < last &&
+                    coverage[sy * size + sx] == 0 && coverage[23 * size + sx] != 0 &&
+                    coverage[sy * size + sx - 1] != 0 && coverage[sy * size + sx + 1] != 0)
+                    sx--;
+                var sample = source[sy * size + sx];
+                sample.B = (byte) Math.Clamp((int) MathF.Round((1 + lighting[y * size + x].Z) * 128), 0, 255);
+                pixels[(y + padding) * result.Width + x + padding] = sample;
+            }
+        }
+        return result;
+    }
+
+    // These 32 px fronts share a neckline, a seam under the cups and a
+    // tapered hem. Fit each span independently so a large bust cannot stretch the straps,
+    // or pull the bottom up. Work in displaced coordinates to keep species offsets.
+    private static Image<Rgba32> FitSwimsuitFront(IReadOnlyList<Anatomy> anatomy, byte[] coverage,
+        Rgba32[] source, int padding, int hem, int seam)
+    {
+        const int size = 32;
+        var neckline = seam - 2;
+        var band = seam;
+        var bottom = hem;
+        var hipGrowth = 0;
+        Vector2[]? bust = null;
+        var lighting = new Vector3[size * size];
+        foreach (var part in anatomy)
+        {
+            if (part.Kind is not ("breasts" or "belly" or "butt")) continue;
+            var rows = Bounds(part.Shape);
+            var anchors = Bounds(part.Anchor);
+            var baseRow = LastRow(anchors);
+            var lastRow = LastRow(rows);
+            if (baseRow < 0 || lastRow < 0) continue;
+            var drop = Math.Max(0, lastRow - baseRow);
+            if (part.Kind == "breasts")
+            {
+                bust = rows;
+                band += drop;
+                AddContour(part.Shape, lighting, 0);
+            }
+            else
+            {
+                bottom = Math.Max(bottom, hem + drop);
+                hipGrowth = Math.Max(hipGrowth, (Widest(rows) - Widest(anchors)) / 2);
+            }
+        }
+
+        bottom = Math.Min(size - 1, bottom);
+        // Keep enough room for the narrowing lower panel even on multi-row shapes.
+        band = Math.Min(band, bottom - 3);
+        var map = new Image<Rgba32>(size + 2 * padding, size + 2 * padding);
+        var pixels = map.GetPixelSpan();
+        for (var y = 0; y <= bottom; y++)
+        {
+            var row = y;
+            if (y >= neckline && y < band)
+                row = neckline + (y - neckline) * (seam - neckline) / (band - neckline);
+            else if (y >= band)
+                row = seam + (int) MathF.Round((float) (y - band) * (hem - seam) / (bottom - band));
+
+            var left = 0;
+            var right = size - 1;
+            while (left < size && coverage[row * size + left] < 128) left++;
+            while (right >= 0 && coverage[row * size + right] < 128) right--;
+            if (right < left) continue;
+
+            var start = left;
+            var end = right;
+            if (y >= neckline && y <= band && bust != null && bust[y].Y >= bust[y].X)
+            {
+                // Use this row's actual edge, without the surrounding arms or the
+                // smoothing falloff used for sleeved uniforms.
+                start = (int) bust[y].X;
+                end = (int) bust[y].Y;
+            }
+            else if (y > band)
+            {
+                var grow = (int) MathF.Round((float) hipGrowth * (bottom - y) / (bottom - band));
+                start = Math.Max(0, start - grow);
+                end = Math.Min(size - 1, end + grow);
+            }
+            for (var x = start; x <= end; x++)
+            {
+                var column = left + (int) ((x - start + .5f) * (right - left + 1) / (end - start + 1));
+                var sample = source[row * size + column];
+                sample.B = (byte) MathF.Round((1 + lighting[y * size + x].Z) * 128);
+                pixels[(y + padding) * map.Width + x + padding] = sample;
+            }
+        }
+        return map;
+
+        static int Widest(Vector2[] rows)
+        {
+            var width = 0;
+            foreach (var row in rows) width = Math.Max(width, (int) (row.Y - row.X + 1));
+            return width;
+        }
     }
 
     /// <summary>

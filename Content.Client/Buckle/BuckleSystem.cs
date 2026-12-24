@@ -1,3 +1,5 @@
+using Content.Client.Rendering;
+using Content.Shared._DeepLagoon.LustWish;
 using Content.Client.Rotation;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -35,6 +37,9 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
         }
     }
 
+    private bool HasSeparateFront(EntityUid uid) =>
+        HasComp<LustWishXStandComponent>(uid) || HasComp<LustWishPillowPileComponent>(uid);
+
     private void OnStrapMoveEvent(EntityUid uid, StrapComponent component, ref MoveEvent args)
     {
         // I'm moving this to the client-side system, but for the sake of posterity let's keep this comment:
@@ -50,7 +55,7 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
         // Give some of the sprite rotations their own drawdepth, maybe as an offset within the rsi, or something like this
         // And we won't ever need to set the draw depth manually
 
-        if (args.NewRotation == args.OldRotation)
+        if (args.NewRotation == args.OldRotation || HasSeparateFront(uid))
             return;
 
         //if (HasComp<VehicleComponent>(component.LastEntityBuckledTo)) // Umbra
@@ -90,6 +95,7 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
     /// </summary>
     private void OnBuckledEvent(Entity<BuckleComponent> ent, ref BuckledEvent args)
     {
+        if (HasSeparateFront(args.Strap)) return;
         if (!TryComp<SpriteComponent>(args.Strap, out var strapSprite))
             return;
 
@@ -110,7 +116,7 @@ internal sealed partial class BuckleSystem : SharedBuckleSystem
     /// </summary>
     private void OnUnbuckledEvent(Entity<BuckleComponent> ent, ref UnbuckledEvent args)
     {
-        EntityManager.System<TransformSystem>().SnapRenderTransform(ent.Owner, true);
+        EntityManager.CancelVisualInterpolation(ent.Owner);
         if (!TryComp<SpriteComponent>(ent.Owner, out var buckledSprite))
             return;
 

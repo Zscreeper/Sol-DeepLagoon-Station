@@ -2,9 +2,11 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Content.Server._DeepLagoon.Administration;
 using Content.Shared._DeepLagoon.Mapping;
 using Content.Shared.Administration;
 using Robust.Shared.EntitySerialization;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Markdown;
@@ -46,6 +48,26 @@ public sealed partial class GridEditorSystem
             if (draft.KnownEntities.TryGetValue(item.Id, out var uid) && Exists(uid)) Include(uid);
         var group = Guid.NewGuid().ToString();
         var result = new List<GridEditorItem>();
+        EntitySerializer CreateSerializer()
+        {
+            var serializer = new EntitySerializer(_exportDependencies, new SerializationOptions
+            {
+                MissingEntityBehaviour = MissingEntityBehaviour.Ignore, ErrorOnOrphan = false, ExpectPreInit = false,
+            });
+            serializer.YamlUidMap[draft.Grid] = 0;
+            serializer.YamlIds.Add(0);
+            foreach (var entity in reserved)
+            {
+                var id = GetNetEntity(entity).Id;
+                serializer.YamlUidMap[entity] = id;
+                serializer.YamlIds.Add(id);
+            }
+            return serializer;
+        }
+
+        // Nested grids can have separate tile tables and keep isolated serializers.
+        var canShareSerializer = reserved.All(uid => !HasComp<MapGridComponent>(uid) && !HasComp<MapComponent>(uid));
+        EntitySerializer? gridSerializer = null;
         foreach (var source in items)
         {
             var item = CopyItem(source);
@@ -57,22 +79,33 @@ public sealed partial class GridEditorSystem
                         throw new InvalidDataException("Исходный объект удалён; обновите выделение.");
                     if (MetaData(uid).EntityPrototype?.ID != item.Prototype)
                         throw new InvalidDataException("Прототип исходного объекта изменился.");
-                    var serializer = new EntitySerializer(_exportDependencies, new SerializationOptions
+                    // Same-grid objects share the stable UID table and prototype cache.
+                    // Keep a separate document for each root, including its contained entities.
+                    var reuse = canShareSerializer && Transform(uid).ParentUid == draft.Grid;
+                    var serializer = reuse ? gridSerializer ??= CreateSerializer() : CreateSerializer();
+                    try
                     {
-                        MissingEntityBehaviour = MissingEntityBehaviour.Ignore, ErrorOnOrphan = false, ExpectPreInit = false,
-                    });
-                    serializer.YamlUidMap[draft.Grid] = 0;
-                    serializer.YamlIds.Add(0);
-                    foreach (var entity in reserved)
-                    {
-                        var id = GetNetEntity(entity).Id;
-                        serializer.YamlUidMap[entity] = id;
-                        serializer.YamlIds.Add(id);
+                        serializer.SerializeEntityRecursive(uid);
+                        var data = EntityDocument(serializer.EntityData.Values.Select(entry => (MetaData(entry.Uid).EntityPrototype?.ID ?? "", entry.Node)));
+                        data["root"] = ExportNumber(serializer.YamlUidMap[uid]);
+                        item.EntityData = WriteExport(data);
                     }
-                    serializer.SerializeEntityRecursive(uid);
-                    var data = EntityDocument(serializer.EntityData.Values.Select(entry => (MetaData(entry.Uid).EntityPrototype?.ID ?? "", entry.Node)));
-                    data["root"] = ExportNumber(serializer.YamlUidMap[uid]);
-                    item.EntityData = WriteExport(data);
+                    catch
+                    {
+                        if (reuse) gridSerializer = null;
+                        throw;
+                    }
+                    if (reuse)
+                    {
+                        serializer.EntityData.Clear();
+                        serializer.Prototypes.Clear();
+                        serializer.Maps.Clear();
+                        serializer.Grids.Clear();
+                        serializer.Nullspace.Clear();
+                        serializer.Orphans.Clear();
+                        serializer.Truncated.Clear();
+                        serializer.ErroringEntities.Clear();
+                    }
                     if (item.EntityData.Length > 2 * 1024 * 1024) throw new InvalidDataException("Состояние объекта превышает 2 МиБ.");
                     item.EntityGroup = group;
                     item.GasPorts = CaptureGasPorts(uid);
@@ -87,13 +120,29 @@ public sealed partial class GridEditorSystem
     private static MappingDataNode EntityDocument(IEnumerable<(string Prototype, MappingDataNode Node)> entities)
     {
         var entries = entities.ToArray();
+        MappingDataNode CopyWithoutOrigin(MappingDataNode original)
+        {
+            var copy = (MappingDataNode) original.Copy();
+            if (!copy.TryGet<SequenceDataNode>("components", out var components))
+                return copy;
+
+            // Clipboard fragments are shared with the client. A paste receives its own server origin.
+            for (var i = components.Count - 1; i >= 0; i--)
+            {
+                if (components[i] is MappingDataNode component && component.TryGet<ValueDataNode>("type", out var type) &&
+                    type.Value == GridEditorOriginComponent.SerializationName)
+                    components.RemoveAt(i);
+            }
+            return copy;
+        }
+
         return new MappingDataNode
         {
             { "meta", new MappingDataNode { { "format", "7" }, { "category", "Unknown" }, { "entityCount", entries.Length.ToString(CultureInfo.InvariantCulture) } } },
             { "maps", new SequenceDataNode() }, { "grids", new SequenceDataNode() },
             { "orphans", new SequenceDataNode() }, { "nullspace", new SequenceDataNode() }, { "tilemap", new MappingDataNode() },
             { "entities", new SequenceDataNode(entries.GroupBy(entry => entry.Prototype).Select(group => (DataNode) new MappingDataNode
-                { { "proto", group.Key }, { "entities", new SequenceDataNode(group.Select(entry => (DataNode) entry.Node.Copy()).ToArray()) } }).ToArray()) },
+                { { "proto", group.Key }, { "entities", new SequenceDataNode(group.Select(entry => (DataNode) CopyWithoutOrigin(entry.Node)).ToArray()) } }).ToArray()) },
         };
     }
 
@@ -119,7 +168,8 @@ public sealed partial class GridEditorSystem
 
     // The native loader remaps component entity references before starting the scene.
     // Retry without the failing root, so one malformed machine cannot stop the queue.
-    private Dictionary<string, EntityUid> RestoreEntityData(EntityUid grid, IEnumerable<GridEditorItem> items, Action<GridEditorItem, Exception> failed)
+    private Dictionary<string, EntityUid> RestoreEntityData(EntityUid grid, IEnumerable<GridEditorItem> items,
+        Action<GridEditorItem, Exception> failed, Action<EntityUid>? recordPlacement = null)
     {
         var result = new Dictionary<string, EntityUid>();
         foreach (var group in items.Where(item => item.EntityData.Length > 0).GroupBy(item => item.EntityGroup.Length > 0 ? item.EntityGroup : item.Id))
@@ -164,6 +214,11 @@ public sealed partial class GridEditorSystem
                     }
                     Seed(data); loader.UidMap[0] = grid;
                     loader.CreateEntities(); loader.StartEntities();
+                    if (recordPlacement != null)
+                    {
+                        foreach (var entity in loader.Entities.Keys)
+                            recordPlacement(entity);
+                    }
                     foreach (var fragment in pending)
                     {
                         var uid = loader.UidMap[fragment.Root];

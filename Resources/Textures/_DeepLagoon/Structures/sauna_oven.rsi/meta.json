@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Sauna oven and fire animation by BlueMoon-Labs/BlueMoon-Station contributors. Converted from DMI to RSI with ping-pong frames expanded. https://github.com/BlueMoon-Labs/BlueMoon-Station/blob/babf0960bccdef36055deb8dd9704b1d134e8358/modular_bluemoon/icons/obj/aesthetics/sauna/sauna_oven.dmi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "sauna_oven"
+    },
+    {
+      "name": "sauna_oven_on_overlay",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "sauna_oven_on",
+      "delays": [
+        [
+          0.3,
+          0.3,
+          0.6,
+          0.3
+        ]
+      ]
+    }
+  ]
+}

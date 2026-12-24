@@ -17,3 +17,14 @@ dl-lustwish-ad-2 = Clothing and accessories for every taste!
 dl-lustwish-ad-3 = Remember your partner's comfort!
 dl-lustwish-ad-4 = LustWish — little pleasures among the stars!
 dl-lustwish-goodbye-1 = Thank you for shopping at LustWish!
+dl-lustwish-vending-clothing = Clothing
+dl-lustwish-vending-chemistry = Chemistry
+dl-lustwish-vending-furniture = Furniture
+dl-lustwish-vending-toys = Toys
+dl-lustwish-vending-special = Special
+dl-lustwish-vending-contraband = CONTRABAND
+
+ent-DLLustWishSleepInjector = LustWish sleep injector
+    .desc = A single-use hypospray. Deep sleep sets in three seconds after injection and lasts one minute. Further doses do not extend sleep.
+reagent-name-dl-lustwish-sedative = LustWish sedative
+reagent-desc-dl-lustwish-sedative = A formulation for the single-use LustWish sleep injector.

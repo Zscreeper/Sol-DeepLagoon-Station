@@ -46,6 +46,8 @@ public sealed partial class AdminLogsControl : Control
 
         SetImpacts(Enum.GetValues<LogImpact>().OrderBy(impact => impact).ToArray());
         SetTypes(Enum.GetValues<LogType>());
+        SetupItemTabs();
+        IncludeNonPlayerLogs = IncludeNonPlayersButton.Pressed = true;
     }
 
     private int CurrentRound { get; set; }
@@ -60,6 +62,7 @@ public sealed partial class AdminLogsControl : Control
     public HashSet<LogType> SelectedTypes { get; } = new();
 
     public HashSet<Guid> SelectedPlayers { get; } = new();
+    public bool AllPlayersSelected => SelectedPlayers.Count == PlayersContainer.ChildCount;
 
     public HashSet<LogImpact> SelectedImpacts { get; } = new();
 
@@ -79,6 +82,7 @@ public sealed partial class AdminLogsControl : Control
     private void RoundSpinBoxChanged(ValueChangedEventArgs args)
     {
         UpdateResetButton();
+        RoundChanged();
     }
 
     private void UpdateResetButton()
@@ -103,7 +107,7 @@ public sealed partial class AdminLogsControl : Control
 
     private void LogSearchChanged(LineEditEventArgs args)
     {
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void SelectAllTypes(ButtonEventArgs args)
@@ -121,7 +125,7 @@ public sealed partial class AdminLogsControl : Control
             SelectedTypes.Add(type.Type);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void SelectNoTypes(ButtonEventArgs args)
@@ -139,14 +143,14 @@ public sealed partial class AdminLogsControl : Control
             type.Visible = ShouldShowType(type);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void IncludeNonPlayers(ButtonEventArgs args)
     {
         IncludeNonPlayerLogs = args.Button.Pressed;
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void SelectAllPlayers(ButtonEventArgs args)
@@ -164,7 +168,7 @@ public sealed partial class AdminLogsControl : Control
             SelectedPlayers.Add(player.Id);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void SelectNoPlayers(ButtonEventArgs args)
@@ -181,7 +185,7 @@ public sealed partial class AdminLogsControl : Control
             player.Pressed = false;
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     public void SetTypesSelection(HashSet<LogType> selectedTypes, bool invert = false)
@@ -274,7 +278,7 @@ public sealed partial class AdminLogsControl : Control
         if (label.Log.Players.Length == 0)
             return SelectedPlayers.Count == 0 || IncludeNonPlayerLogs;
 
-        return SelectedPlayers.Overlaps(label.Log.Players);
+        return AllPlayersSelected || SelectedPlayers.Overlaps(label.Log.Players);
     }
 
     private bool ShouldShowLog(AdminLogLabel label)
@@ -310,7 +314,7 @@ public sealed partial class AdminLogsControl : Control
             SelectedTypes.Remove(button.Type);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void PlayerButtonPressed(ButtonEventArgs args)
@@ -325,7 +329,7 @@ public sealed partial class AdminLogsControl : Control
             SelectedPlayers.Remove(button.Id);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void ImpactButtonPressed(ButtonEventArgs args)
@@ -340,7 +344,7 @@ public sealed partial class AdminLogsControl : Control
             SelectedImpacts.Remove(button.Impact);
         }
 
-        UpdateLogs();
+        ScheduleLogs();
     }
 
     private void SetImpacts(LogImpact[] impacts)
@@ -430,6 +434,7 @@ public sealed partial class AdminLogsControl : Control
 
     public void SetPlayers(Dictionary<Guid, string> players)
     {
+        SelectedPlayers.IntersectWith(players.Keys);
         var buttons = new SortedSet<AdminLogPlayerButton>(_adminLogPlayerButtonComparer);
         var allSelected = true;
 
@@ -438,11 +443,10 @@ public sealed partial class AdminLogsControl : Control
             if (control is not AdminLogPlayerButton player)
                 continue;
 
-            if (!SelectedPlayers.Contains(player.Id))
-                allSelected = false;
-
             if (!players.Remove(player.Id))
                 continue;
+            if (!SelectedPlayers.Contains(player.Id))
+                allSelected = false;
 
             buttons.Add(player);
         }
@@ -473,6 +477,8 @@ public sealed partial class AdminLogsControl : Control
         UpdateLogs();
     }
 
+    public event Action<SharedAdminLog>? Review;
+
     public void AddLogs(List<SharedAdminLog> logs)
     {
         var span = CollectionsMarshal.AsSpan(logs);
@@ -482,6 +488,12 @@ public sealed partial class AdminLogsControl : Control
             var separator = new HSeparator();
             var label = new AdminLogLabel(ref log, separator);
             label.Visible = ShouldShowLog(label);
+            label.MouseFilter = MouseFilterMode.Pass;
+            label.OnKeyBindDown += ev =>
+            {
+                if (ReviewButton.Visible && ev.Function == Robust.Shared.Input.EngineKeyFunctions.UIRightClick)
+                    Review?.Invoke(label.Log);
+            };
 
             TotalLogs++;
             if (label.Visible)

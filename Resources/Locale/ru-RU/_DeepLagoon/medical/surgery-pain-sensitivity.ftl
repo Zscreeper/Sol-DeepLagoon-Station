@@ -1,0 +1,10 @@
+ent-DLSurgeryReducePainSensitivity = Притупление болевой чувствительности
+    .desc = Постоянно уменьшает воспринимаемую боль на 50%. Не лечит травмы.
+ent-DLSurgeryStepReducePainSensitivity = Снизить болевую чувствительность
+surgery-popup-step-DLSurgeryStepReducePainSensitivity = { $user } снижает болевую чувствительность у { $target }.
+dl-autodoc-reduce-pain = Притупление болевой чувствительности
+dl-surgery-marker-incision = Открытый разрез
+dl-surgery-marker-fracture = Перелом или трещина кости
+dl-surgery-marker-internal-bleeding = Повреждение внутренних сосудов
+dl-surgery-marker-shrapnel = Застрявшая шрапнель
+dl-surgery-marker-external-bleeding = Внешнее кровотечение

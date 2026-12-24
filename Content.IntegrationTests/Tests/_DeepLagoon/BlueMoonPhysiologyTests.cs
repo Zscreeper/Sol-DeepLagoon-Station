@@ -25,6 +25,92 @@ public sealed class BlueMoonPhysiologyTests
     }
 
     [Test]
+    public async Task OverflowUsesOneThirdFromTheCurrentContactOnly()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, Connected = true });
+        var map = await pair.CreateTestMap();
+        var e = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var a = e.System<InteractionPanelArousalSystem>();
+            var solutions = e.System<SharedSolutionContainerSystem>();
+            var now = pair.Server.ResolveDependency<IGameTiming>().CurTime;
+            var sender = e.SpawnEntity("MobHuman", map.GridCoords);
+            var partner = e.SpawnEntity("MobHuman", map.GridCoords);
+            e.GetComponent<HumanoidAppearanceComponent>(sender).BodyFeatures =
+                [Feature("penis"), Feature("testicles"), Feature("vagina"), Feature("womb"), Feature("breasts")];
+            e.GetComponent<HumanoidAppearanceComponent>(partner).BodyFeatures = [Feature("vagina"), Feature("womb")];
+            var receiver = e.GetComponent<InteractionPanelPreferencesComponent>(partner);
+            receiver.Profile = receiver.Profile.WithArousalPreferences(new BlueMoonPreferences { ReceiveFluids = true });
+            var state = e.GetComponent<BlueMoonPhysiologyComponent>(sender);
+            var meter = e.GetComponent<InteractionPanelArousalComponent>(sender);
+            var actions = InteractionPanelActionCatalog.WithAccessories(pair.Server.ProtoMan).ToDictionary(action => action.Id);
+            var start = now - TimeSpan.FromSeconds(150);
+            state.LastEmission["breasts"] = state.LastEmission["vagina"] = start;
+            void Fill()
+            {
+                state.LastEmission["penis"] = start;
+                meter.Current = a.Maximum(sender);
+            }
+            FixedPoint2 Spilled()
+            {
+                var volume = FixedPoint2.Zero;
+                var puddles = e.EntityQueryEnumerator<PuddleComponent, TransformComponent>();
+                while (puddles.MoveNext(out var uid, out var puddle, out var xform))
+                    if (xform.MapID == map.MapId && solutions.TryGetSolution(uid, puddle.SolutionName, out _, out var liquid))
+                        volume += liquid.Volume;
+                return volume;
+            }
+            Solution Inside(string part)
+            {
+                Assert.That(solutions.TryGetSolution(partner, "bluemoon-internal-" + part, out _, out var contents), Is.True, part);
+                return contents!;
+            }
+
+            Fill();
+            var direct = actions["molot-lewd-fuck"];
+            Assert.That(a.AdjustArousal(partner, sender, 12, bodyPart: direct.UserBodyPart,
+                fluidDestination: direct.UserFluidDestination), Is.True);
+            Assert.That(meter.Current, Is.Zero);
+            Assert.That(Inside("vagina").Volume, Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(Inside("vagina").GetTotalPrototypeQuantity("DLSemen"), Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(a.AvailableFluid(sender, "penis"), Is.Zero);
+            Assert.That(state.LastEmission["vagina"], Is.EqualTo(start));
+            Assert.That(state.LastEmission["breasts"], Is.EqualTo(start));
+            Assert.That(e.GetComponent<BlueMoonPhysiologyComponent>(partner).NextDrip,
+                Is.GreaterThanOrEqualTo(now + TimeSpan.FromSeconds(5)));
+
+            Fill();
+            var reverse = actions["molot-lewd-mountass"];
+            a.AdjustArousal(partner, sender, 12, bodyPart: reverse.TargetBodyPart,
+                fluidDestination: reverse.TargetFluidDestination);
+            Assert.That(Inside("anus").Volume, Is.EqualTo(FixedPoint2.New(10)));
+            meter.Current = a.Maximum(sender);
+            a.AdjustArousal(partner, sender, 12, bodyPart: "vagina", fluidDestination: "mouth");
+            Assert.That(Inside("mouth").GetTotalPrototypeQuantity("DLFemaleEjaculate"), Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(Spilled(), Is.EqualTo(FixedPoint2.Zero));
+
+            Fill();
+            a.AdjustArousal(partner, sender, 12, bodyPart: "penis");
+            Assert.That(Spilled(), Is.EqualTo(FixedPoint2.New(10)), "No previous contact or tool operator is a recipient.");
+            Fill();
+            receiver.Profile = receiver.Profile.WithArousalPreferences(new BlueMoonPreferences { ReceiveFluids = false });
+            a.AdjustArousal(partner, sender, 12, bodyPart: "penis", fluidDestination: "vagina");
+            Assert.That(Inside("vagina").Volume, Is.EqualTo(FixedPoint2.New(10)));
+            Assert.That(Spilled(), Is.EqualTo(FixedPoint2.New(20)));
+
+            Fill();
+            receiver.Profile = receiver.Profile.WithArousalPreferences(new BlueMoonPreferences { ReceiveFluids = true });
+            Assert.That(solutions.TryGetSolution(partner, "bluemoon-internal-vagina", out var reservoir, out _), Is.True);
+            Assert.That(solutions.TryAddReagent(reservoir!.Value, "Water", 287), Is.True);
+            a.AdjustArousal(partner, sender, 12, bodyPart: "penis", fluidDestination: "vagina");
+            Assert.That(Inside("vagina").Volume, Is.EqualTo(FixedPoint2.New(300)));
+            Assert.That(Spilled(), Is.EqualTo(FixedPoint2.New(27)), "Only the 7u that did not fit may spill.");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task ReferenceCycleConservesFluidsAndHonorsGrowthAndPregnancySettings()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Destructive = true, Connected = true });

@@ -43,8 +43,8 @@ public sealed class AdaptiveWorkBudgetTests
             clock += Stopwatch.Frequency / 100; // Uninterruptible ten-millisecond callback.
         }
         Assert.That(budget.UsedMilliseconds, Is.GreaterThan(budget.BudgetMilliseconds));
-        var turns = new bool[4];
-        for (var tick = 0; tick < 4; tick++)
+        var turns = new int[Enum.GetValues<AdaptiveWorkKind>().Length];
+        for (var tick = 0; tick < 8; tick++)
         {
             budget.Begin(true, .125, 70);
             clock += Stopwatch.Frequency; // Core workload exhausted the tick deadline.
@@ -52,11 +52,32 @@ public sealed class AdaptiveWorkBudgetTests
             {
                 using var slice = budget.Acquire((AdaptiveWorkKind)i, .001);
                 if (!slice.Granted) continue;
-                turns[i] = true;
+                turns[i]++;
                 clock = slice.Deadline;
             }
         }
-        Assert.That(turns, Is.All.True);
+        Assert.That(turns, Is.All.Positive);
+        Assert.That(turns[(int)AdaptiveWorkKind.MapDeletion], Is.EqualTo(2));
+        Assert.That(turns[(int)AdaptiveWorkKind.Generation], Is.EqualTo(2));
+    }
+
+    [TestCase(1.0, 20)]
+    [TestCase(.125, 70)]
+    public void MaintenanceFitsInOriginalTotalAndLeavesRoomForGridDeletion(double factor, double tick)
+    {
+        long clock = 0;
+        var budget = new AdaptiveWorkBudget(() => clock);
+        budget.Begin(true, factor, tick);
+        foreach (var kind in Enum.GetValues<AdaptiveWorkKind>())
+        {
+            using var slice = budget.Acquire(kind, .01);
+            Assert.That(slice.Granted, Is.True);
+            if (kind == AdaptiveWorkKind.MapDeletion)
+                Assert.That(slice.Seconds, Is.EqualTo(.001 * factor).Within(1.0 / Stopwatch.Frequency));
+            clock = slice.Deadline;
+        }
+        Assert.That(budget.UsedMilliseconds, Is.LessThanOrEqualTo(budget.BudgetMilliseconds));
+        Assert.That(budget.BudgetMilliseconds, Is.EqualTo(4 * factor).Within(1e-3));
     }
 
     [Test]

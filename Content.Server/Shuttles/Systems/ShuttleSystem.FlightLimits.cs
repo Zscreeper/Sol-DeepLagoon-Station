@@ -35,7 +35,13 @@ public sealed partial class ShuttleSystem
             // A docked unpowered grid must not clamp the ship towing it to the fallback T1 limit.
             _flightDockedGrids.Clear();
             GetAllDockedShuttlesIgnoringFTLLock(uid, _flightDockedGrids);
-            _flightDockedGrids.Add(uid);
+            if (_flightDockedGrids.Count == 1)
+            {
+                if (body.LinearVelocity != Vector2.Zero)
+                    ClampFlightVelocity(uid, body, ShuttleFlightLimits.GridMaxSpeed(shuttle, body.FixturesMass));
+                continue;
+            }
+
             var maximum = ShuttleFlightLimits.GridMaxSpeed(shuttle, body.FixturesMass);
             foreach (var docked in _flightDockedGrids)
             {
@@ -47,10 +53,15 @@ public sealed partial class ShuttleSystem
             foreach (var docked in _flightDockedGrids)
             {
                 _flightProcessedGrids.Add(docked);
-                if (TryComp<PhysicsComponent>(docked, out var otherBody) &&
-                    otherBody.LinearVelocity.LengthSquared() > maximum * maximum)
-                    _physics.SetLinearVelocity(docked, Vector2.Normalize(otherBody.LinearVelocity) * maximum, body: otherBody);
+                if (TryComp<PhysicsComponent>(docked, out var otherBody))
+                    ClampFlightVelocity(docked, otherBody, maximum);
             }
         }
+    }
+
+    private void ClampFlightVelocity(EntityUid uid, PhysicsComponent body, float maximum)
+    {
+        if (body.LinearVelocity.LengthSquared() > maximum * maximum)
+            _physics.SetLinearVelocity(uid, Vector2.Normalize(body.LinearVelocity) * maximum, body: body);
     }
 }
